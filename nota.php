@@ -39,7 +39,7 @@ if (!$data) die("Data nota tidak ditemukan.");
 
 <div class="struk">
     <div class="center">
-        <strong>UKOOMED - BILLING SAMIRAN</strong><br>
+        <strong>BILLING SAMIRAN</strong><br>
         Layanan Internet Wilayah Samiran
     </div>
     <div class="line"></div>

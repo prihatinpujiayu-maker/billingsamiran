@@ -1,7 +1,7 @@
 <?php
 session_start();
 require_once __DIR__ . '/db_salam.php';
-require_once __DIR__ . '/helpers_salam.php';
+require_once __DIR__ . '/salam_bootstrap.php';
 salamRequireLogin();
 header('Cache-Control: no-store, no-cache, must-revalidate, max-age=0');
 header('Pragma: no-cache');
@@ -14,6 +14,7 @@ $canAccessAnalitikSalam = $isSuperAdminSalam || $isAdminSemuaWilayahSalam || $is
 $canAccessAllWilayah = salamCanAccessAllWilayah();
 $dashboardWilayah = 'SAMIRAN';
 $alamatWilayahResmi = array_values(salamDaftarWilayahResmi());
+$detailAlamatTersedia = salamTableHasColumn($koneksi, 'detail_alamat');
 
 date_default_timezone_set('Asia/Jakarta');
 $dashboardCurrentMonth = date('m');
@@ -43,7 +44,7 @@ $dashboardYearOptions = range($dashboardMaxYear, $dashboardMinYear);
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Dashboard Billing <?= htmlspecialchars($dashboardWilayah); ?> / UKOOMED</title>
+    <title>Dashboard Billing <?= htmlspecialchars($dashboardWilayah); ?></title>
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
     <link rel="icon" href="logo_cleon.png" type="image/png">
     <link rel="shortcut icon" href="logo_cleon.png" type="image/png">
@@ -381,21 +382,23 @@ body.mode-biaya-instalasi #biaya-instalasi {
         color: var(--dark, #2c3e50);
         font-size: 13.5px;
         display: inline-block;
+        max-width: 100%;
+        overflow-wrap: anywhere;
     }
     .paket-badge-wrapper {
-        display: inline-flex;
-        align-items: center;
+        max-width: 100%;
     }
     .paket-badge {
-        display: inline-flex;
-        align-items: center;
-        gap: 4px;
+        display: inline-block;
+        box-sizing: border-box;
+        max-width: 100%;
         padding: 3px 8px;
         border-radius: 12px;
         font-size: 11px;
         font-weight: 700;
         line-height: 1.2;
-        white-space: nowrap;
+        white-space: normal;
+        overflow-wrap: anywhere;
         cursor: pointer;
         transition: all 0.2s ease;
         box-shadow: 0 1px 3px rgba(0,0,0,0.06);
@@ -2576,7 +2579,7 @@ body.mode-biaya-instalasi #biaya-instalasi {
 <body>
 
     <div class="header">
-        <h1><i class="fas fa-file-invoice-dollar"></i> Dashboard Billing <?= htmlspecialchars($dashboardWilayah); ?> / UKOOMED</h1>
+        <h1><i class="fas fa-file-invoice-dollar"></i> Dashboard Billing <?= htmlspecialchars($dashboardWilayah); ?></h1>
         <div class="header-actions">
             <div class="user-info">
                 <i class="fas fa-user-circle"></i>
@@ -2597,9 +2600,6 @@ body.mode-biaya-instalasi #biaya-instalasi {
                 </a>
             <?php endif; ?>
             <?php if ($isSuperAdminSalam): ?>
-                <a href="kelola_admin.php" class="manage-btn">
-                    <i class="fas fa-user-gear"></i> Kelola Admin
-                </a>
                 <a href="laporan_salam.php" class="report-btn">
                     <i class="fas fa-file-export"></i> Laporan
                 </a>
@@ -2734,7 +2734,7 @@ body.mode-biaya-instalasi #biaya-instalasi {
                                     <input type="text" name="kode_pelanggan" placeholder="Contoh: SLM001">
                                 </div>
                                 <div class="col">
-                                    <label class="small">Alamat</label>
+                                    <label class="small">Wilayah</label>
                                     <input type="text" name="alamat" list="alamat-salam-options" autocomplete="off" value="<?= $canAccessAllWilayah ? '' : htmlspecialchars(salamWilayahLogin()); ?>" placeholder="<?= $canAccessAllWilayah ? 'Pilih alamat atau ketik manual' : 'Wilayah akun'; ?>" <?= $canAccessAllWilayah ? '' : 'readonly'; ?>>
                                 </div>
                             </div>
@@ -2743,6 +2743,10 @@ body.mode-biaya-instalasi #biaya-instalasi {
                                     <option value="<?= htmlspecialchars($wilayahOption); ?>"></option>
                                 <?php endforeach; ?>
                             </datalist>
+                            <div class="col" style="margin-top:12px">
+                                <label class="small" for="add-detail-alamat">Detail alamat (opsional)</label>
+                                <input type="text" id="add-detail-alamat" name="detail_alamat" maxlength="255" placeholder="Contoh: Desa Samiran, RT 003/RW 002, dekat balai desa" <?= $detailAlamatTersedia ? '' : 'disabled'; ?>>
+                            </div>
                             <div class="grid" style="margin-top:12px">
                                 <div class="col">
                                     <label class="small">Tarif Langganan / Tagihan Awal</label>

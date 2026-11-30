@@ -138,12 +138,12 @@ $query_data = mysqli_query($conn, "
 <html lang="id">
 <head>
     <meta charset="UTF-8">
-    <title>Dashboard Billing Samiran / UKOOMED</title>
+    <title>Dashboard Billing Samiran</title>
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
 </head>
 <body class="bg-light">
 <nav class="navbar navbar-expand-lg navbar-dark bg-primary px-4">
-    <span class="navbar-brand fw-bold">Billing Samiran / UKOOMED</span>
+    <span class="navbar-brand fw-bold">Billing Samiran</span>
     <div class="navbar-nav me-auto">
         <a class="nav-link active fw-semibold" href="dashboard_samiran.php">Data Pelanggan & Jaringan</a>
         <a class="nav-link" href="kas_bagihasil.php?periode=<?= $periode_aktif ?>">Rekap Kas & Bagi Hasil</a>
@@ -259,7 +259,7 @@ $query_data = mysqli_query($conn, "
                 </thead>
                 <tbody>
                 <?php while ($r = mysqli_fetch_assoc($query_data)): 
-                    $pesan_wa = urlencode("Halo *{$r['nama_lengkap']}* ({$r['nama_dusun']}), rincian tagihan internet UKOOMED periode $periode_aktif:\n- Bulanan: " . rupiah($r['tagihan_bulanan']) . "\n- Tunggakan 2025: " . rupiah($r['tunggakan_2025']) . "\n- Instalasi/Router: " . rupiah($r['biaya_instalasi'] + $r['sewa_router']) . "\n- Diskon: -" . rupiah($r['diskon']) . "\n*Total: " . rupiah($r['total_bayar']) . "*\nStatus: *{$r['status_bayar']}*. Terima kasih.");
+                    $pesan_wa = urlencode("Halo *{$r['nama_lengkap']}* ({$r['nama_dusun']}), rincian tagihan internet periode $periode_aktif:\n- Bulanan: " . rupiah($r['tagihan_bulanan']) . "\n- Tunggakan 2025: " . rupiah($r['tunggakan_2025']) . "\n- Instalasi/Router: " . rupiah($r['biaya_instalasi'] + $r['sewa_router']) . "\n- Diskon: -" . rupiah($r['diskon']) . "\n*Total: " . rupiah($r['total_bayar']) . "*\nStatus: *{$r['status_bayar']}*. Terima kasih.");
                     $wa_num = preg_replace('/^0/', '62', $r['no_wa']);
                 ?>
                     <tr>

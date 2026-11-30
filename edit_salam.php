@@ -34,6 +34,7 @@ if (!$data) {
     exit('Tagihan pada periode yang dipilih tidak ditemukan atau bukan wilayah akun ini.');
 }
 $isHistorical = (($data['sumber_data'] ?? '') === 'riwayat');
+$detailAlamat = $masterData['detail_alamat'] ?? '';
 if (!salamDetailPelangganTableReady($koneksi)) {
     exit('Database fitur profil pelanggan belum dipasang. Import database_update_billing_pppoe_FINAL.sql terlebih dahulu.');
 }
@@ -244,6 +245,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['update'])) {
             if (!$stmt || !$stmt->execute()) {
                 throw new RuntimeException($stmt ? $stmt->error : $koneksi->error);
             }
+            salamSimpanDetailAlamat($koneksi, $id, $_POST['detail_alamat'] ?? null);
             if ($stmt) {
                 $stmt->close();
                 $stmt = null;
@@ -369,6 +371,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['update'])) {
     $data['status_bayar'] = $statusBayar;
     if (!$isHistorical) $detail['nama_ktp'] = $namaKtp ?? ($detail['nama_ktp'] ?? '');
     if (!$isHistorical) $detail['nik'] = $nik ?? ($detail['nik'] ?? '');
+    if (!$isHistorical && is_string($_POST['detail_alamat'] ?? null)) {
+        $detailAlamat = $_POST['detail_alamat'];
+    }
 }
 ?>
 <!doctype html>
@@ -502,7 +507,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['update'])) {
 
                 <div class="grid" style="margin-top:12px">
                     <div class="col">
-                        <label class="small">Alamat</label>
+                        <label class="small">Wilayah</label>
                         <input type="text" name="alamat" list="alamat-salam-options" autocomplete="off" value="<?= htmlspecialchars($canAccessAllWilayah ? salamNamaWilayahTampilan((string) ($data['alamat'] ?? '')) : salamWilayahLogin()); ?>" placeholder="Pilih alamat atau ketik manual" <?= ($canAccessAllWilayah && !$isHistorical) ? '' : 'readonly'; ?>>
                         <datalist id="alamat-salam-options">
                             <?php foreach (array_values(salamDaftarWilayahResmi()) as $wilayahOption): ?>
@@ -517,6 +522,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['update'])) {
                 </div>
 
                 <?php if (!$isHistorical): ?>
+                <div class="col" style="margin-top:12px">
+                    <label class="small" for="edit-detail-alamat">Detail alamat (opsional)</label>
+                    <input type="text" id="edit-detail-alamat" name="detail_alamat" maxlength="255" value="<?= htmlspecialchars($detailAlamat, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8'); ?>" placeholder="Contoh: Desa Samiran, RT 003/RW 002, dekat balai desa" <?= array_key_exists('detail_alamat', $masterData) ? '' : 'disabled'; ?>>
+                </div>
                 <div id="paket-change-note-box" style="margin-top:12px;padding:12px 14px;background:#f8fafc;border:1px dashed #cbd5e1;border-radius:8px;">
                     <div style="font-size:12px;font-weight:700;color:#334155;margin-bottom:8px;display:flex;align-items:center;gap:6px;">
                         <span>📋</span> Catatan Perubahan Paket (Jika Paket / Tarif Diubah)

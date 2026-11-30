@@ -407,7 +407,7 @@ $exportQuery = http_build_query([
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Laporan Billing SAMIRAN / UKOOMED</title>
+    <title>Laporan Billing SAMIRAN</title>
     <link rel="icon" href="logo_cleon.png" type="image/png">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
     <style>
@@ -1046,7 +1046,7 @@ $exportQuery = http_build_query([
     <div class="container">
         <div class="page-title">
             <div>
-                <h2>Laporan Billing SAMIRAN / UKOOMED</h2>
+                <h2>Laporan Billing SAMIRAN</h2>
 
             </div>
         </div>

@@ -45,7 +45,7 @@ function salamBuatConfigDefault(
 ): array {
     return [
         'wilayah' => $wilayah,
-        'nama_layanan' => 'Billing ' . $wilayah . ' / UKOOMED',
+        'nama_layanan' => 'Billing ' . $wilayah,
         'metode_pembayaran' => $metodePembayaran,
         'nomor_whatsapp' => $nomorWhatsApp,
         'catatan_pembayaran' => $catatanPembayaran
@@ -388,7 +388,7 @@ function salamSemuaConfigWilayah(): array
         }
 
         if (trim((string) ($config['nama_layanan'] ?? '')) === '') {
-            $config['nama_layanan'] = 'Billing ' . $namaWilayah . ' / UKOOMED';
+            $config['nama_layanan'] = 'Billing ' . $namaWilayah;
         }
 
         $config['metode_pembayaran'] = salamNormalisasiMetodePembayaran($config);
@@ -450,7 +450,7 @@ function salamSimpanConfigWilayah(string $wilayah, array $values): bool
         'nama_layanan' => trim((string) (
             $values['nama_layanan']
             ?? $current['nama_layanan']
-            ?? ('Billing ' . $wilayah . ' / UKOOMED')
+            ?? ('Billing ' . $wilayah)
         )),
         'metode_pembayaran' => $metodePembayaran,
         'nomor_whatsapp' => salamNormalisasiNomorConfig(
@@ -491,7 +491,7 @@ function salamPastikanConfigWilayah(string $wilayah): bool
     }
 
     return salamSimpanConfigWilayah($wilayah, [
-        'nama_layanan' => 'Billing ' . strtoupper(trim($wilayah)) . ' / UKOOMED',
+        'nama_layanan' => 'Billing ' . strtoupper(trim($wilayah)),
         'metode_pembayaran' => [],
         'catatan_pembayaran' => 'Konfirmasikan pembayaran kepada admin wilayah '
             . strtoupper(trim($wilayah)) . '.',

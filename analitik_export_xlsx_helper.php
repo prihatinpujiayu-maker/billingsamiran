@@ -204,7 +204,7 @@ function analitikXlsxBuildSheetXml(array $sheet): string
 
     $title = trim((string) ($sheet['title'] ?? 'Analitik Billing'));
     if ($title === '') $title = 'Analitik Billing';
-    $subtitle = trim((string) ($sheet['subtitle'] ?? 'Ringkasan data Billing / UKOOMED'));
+    $subtitle = trim((string) ($sheet['subtitle'] ?? 'Ringkasan data Billing'));
 
     $sheetRows[] = '<row r="1" ht="30" customHeight="1">'
         . analitikXlsxTextCell('A1', $title, 1)
@@ -405,8 +405,8 @@ function analitikXlsxCreate(array $sheets): string
         . '<cp:coreProperties xmlns:cp="http://schemas.openxmlformats.org/package/2006/metadata/core-properties" '
         . 'xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:dcterms="http://purl.org/dc/terms/" '
         . 'xmlns:dcmitype="http://purl.org/dc/dcmitype/" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">'
-        . '<dc:creator>Billing Salam / UKOOMED</dc:creator>'
-        . '<cp:lastModifiedBy>Billing Salam / UKOOMED</cp:lastModifiedBy>'
+        . '<dc:creator>Billing Salam</dc:creator>'
+        . '<cp:lastModifiedBy>Billing Salam</cp:lastModifiedBy>'
         . '<dcterms:created xsi:type="dcterms:W3CDTF">' . $nowIso . '</dcterms:created>'
         . '<dcterms:modified xsi:type="dcterms:W3CDTF">' . $nowIso . '</dcterms:modified>'
         . '</cp:coreProperties>';
@@ -414,7 +414,7 @@ function analitikXlsxCreate(array $sheets): string
     $appXml = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
         . '<Properties xmlns="http://schemas.openxmlformats.org/officeDocument/2006/extended-properties" '
         . 'xmlns:vt="http://schemas.openxmlformats.org/officeDocument/2006/docPropsVTypes">'
-        . '<Application>Billing Salam / UKOOMED</Application>'
+        . '<Application>Billing Salam</Application>'
         . '</Properties>';
 
     $tempFile = tempnam(sys_get_temp_dir(), 'analitik_xlsx_');

@@ -3,7 +3,7 @@ if (session_status() === PHP_SESSION_NONE) {
     session_start();
 }
 require_once __DIR__ . '/db_salam.php';
-require_once __DIR__ . '/helpers_salam.php';
+require_once __DIR__ . '/salam_bootstrap.php';
 require_once __DIR__ . '/config_salam.php';
 require_once __DIR__ . '/tagihan_periode_helper.php';
 require_once __DIR__ . '/riwayat_paket_helper.php';
@@ -20,6 +20,7 @@ $wilayahFilter = trim((string) ($_GET['wilayah'] ?? 'all'));
 $periode = salamPeriodeYm($_GET['periode'] ?? date('Y-m'));
 $periodeEsc = $koneksi->real_escape_string($periode);
 $isYear2025 = (substr($periode, 0, 4) === '2025');
+$detailAlamatSql = salamTableHasColumn($koneksi, 'detail_alamat') ? 'p.detail_alamat' : 'NULL';
 
 $sourceSql = "
     SELECT
@@ -30,6 +31,7 @@ $sourceSql = "
         p.nama,
         COALESCE(p.nomor_pelanggan,'') AS nomor_pelanggan,
         p.alamat,
+        {$detailAlamatSql} AS detail_alamat,
         COALESCE(p.tanggal_pasang, '-') AS tanggal_pasang,
         p.paket,
         p.tarif_langganan,
@@ -55,6 +57,7 @@ $sourceSql = "
         COALESCE(NULLIF(t.nama_snapshot,''),p.nama) AS nama,
         COALESCE(p.nomor_pelanggan,'') AS nomor_pelanggan,
         COALESCE(NULLIF(t.alamat_snapshot,''),p.alamat) AS alamat,
+        NULL AS detail_alamat,
         COALESCE(p.tanggal_pasang, '-') AS tanggal_pasang,
         COALESCE(NULLIF(t.paket_snapshot,''),p.paket) AS paket,
         COALESCE(NULLIF(t.tarif_snapshot,0),p.tarif_langganan,t.nominal_tagihan,0) AS tarif_langganan,
@@ -89,6 +92,7 @@ if ($search !== '') {
         OR q.nomor_pelanggan LIKE '%{$escaped}%' 
         OR q.paket LIKE '%{$escaped}%' 
         OR q.alamat LIKE '%{$escaped}%'
+        OR q.detail_alamat LIKE '%{$escaped}%'
         OR EXISTS (
             SELECT 1 FROM diskon_pelanggan_salam dps 
             WHERE dps.pelanggan_id = q.pelanggan_id 
@@ -160,7 +164,7 @@ if (!function_exists('salamPesanTagihanPeriode')) {
         $nominalValue = (float) ($row['tagihan'] ?? 0);
         if ($nominalValue <= 0) $nominalValue = (float) ($row['tarif_langganan'] ?? 0);
         $nominal = salamRupiah($nominalValue);
-        $layanan = 'Billing SAMIRAN / UKOOMED';
+        $layanan = 'Billing SAMIRAN';
         $pembayaran = salamBlokPembayaranSamiran();
         $isTunggakanLama = $periodeYm < date('Y-m') && (($row['status_bayar'] ?? 'Belum Lunas') !== 'Lunas');
 
@@ -181,7 +185,7 @@ if (!function_exists('salamPesanTagihanPeriode')) {
 }
 if (!function_exists('salamPesanSemuaTunggakan')) {
 function salamPesanSemuaTunggakan(array $row, array $tunggakan): string {
-    $layanan = 'Billing SAMIRAN / UKOOMED';
+    $layanan = 'Billing SAMIRAN';
     $pembayaran = salamBlokPembayaranSamiran();
     $lines = [];
     $total = 0.0;
@@ -241,7 +245,12 @@ ob_start();
 <td><?= $no++; ?></td>
 <td><span class="id-pill"><?= esc($row['id_pelanggan'] ?: '-'); ?></span></td>
 <td><div class="name-cell"><?= esc($row['nama']); ?></div><small class="muted"><?= esc($row['nomor_pelanggan'] ?: '-'); ?></small></td>
-<td><?= esc(salamNamaWilayahTampilan($row['alamat'] ?: '-')); ?></td>
+<td>
+    <?= esc(salamNamaWilayahTampilan($row['alamat'] ?: '-')); ?>
+    <?php if (($row['detail_alamat'] ?? '') !== ''): ?>
+        <br><small class="muted"><?= esc($row['detail_alamat']); ?></small>
+    <?php endif; ?>
+</td>
 <td><?= esc($row['tanggal_pasang'] ?: '-'); ?></td>
 <td><button type="button" class="badge <?= $statusPelanggan === 'Aktif' ? 'badge-success' : 'badge-danger'; ?>" onclick="updateStatusPelanggan(<?= $pelangganId; ?>, '<?= $statusPelanggan; ?>')" title="Klik untuk mengubah status pelanggan" style="border:0;cursor:pointer;"><?= esc($statusPelanggan); ?></button></td>
 <td>

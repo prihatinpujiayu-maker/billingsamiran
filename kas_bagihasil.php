@@ -40,7 +40,7 @@ $operasional_val = $kas['biaya_operasional_5persen'] ?? round($pemasukan_val * 0
 </head>
 <body class="bg-light">
 <nav class="navbar navbar-expand-lg navbar-dark bg-primary px-4">
-    <span class="navbar-brand fw-bold">Billing Samiran / UKOOMED</span>
+    <span class="navbar-brand fw-bold">Billing Samiran</span>
     <div class="navbar-nav me-auto">
         <a class="nav-link" href="dashboard_samiran.php?periode=<?= $periode ?>">Data Pelanggan & Jaringan</a>
         <a class="nav-link active fw-semibold" href="kas_bagihasil.php">Rekap Kas & Bagi Hasil</a>
