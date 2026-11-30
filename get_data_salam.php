@@ -137,44 +137,52 @@ if ($result instanceof mysqli_result && $result->num_rows > 0) {
 }
 $paketStatusMap = $isYear2025 ? [] : salamGetLatestPaketStatusMap($koneksi, $pagePelangganIds);
 $diskonMap = $isYear2025 ? [] : salamGetDiskonPeriodeMap($koneksi, $pagePelangganIds, $isYear2025 ? '2025-12' : $periode);
-
 if (!function_exists('esc')) {
     function esc($value): string { return htmlspecialchars((string) $value, ENT_QUOTES, 'UTF-8'); }
 }
-if (!function_exists('salamPesanTagihanPeriode')) {
-function salamPesanTagihanPeriode(array $row): string {
-    $periodeYm = salamPeriodeYm((string) ($row['waktu'] ?? date('Y-m')), date('Y-m'));
-    $is2025 = substr($periodeYm, 0, 4) === '2025';
-    $periodeLabel = $is2025 ? 'Sisa Tagihan 2025' : salamBulananIndonesia(($periodeYm . '-01'), false);
-    $masaAktif = salamBulananIndonesia($row['langganan_selesai'] ?? null, true);
-    $nominalValue = (float) ($row['tagihan'] ?? 0);
-    if ($nominalValue <= 0) $nominalValue = (float) ($row['tarif_langganan'] ?? 0);
-    $nominal = salamRupiah($nominalValue);
-    $layanan = salamNamaLayananUntukAlamat($row['alamat'] ?? '');
-    $pembayaran = salamInfoPembayaranUntukAlamat($row['alamat'] ?? '');
-    $isTunggakanLama = $periodeYm < date('Y-m') && (($row['status_bayar'] ?? 'Belum Lunas') !== 'Lunas');
-
-    $pembuka = $isTunggakanLama
-        ? "Kami informasikan bahwa hingga saat ini masih terdapat tunggakan tagihan layanan {$layanan} untuk {$periodeLabel} yang belum dilunasi."
-        : "Berikut informasi tagihan layanan {$layanan}.";
-
-    return "Halo Bapak/Ibu " . ($row['nama'] ?? '-') . ",\n\n"
-        . $pembuka . "\n\n"
-        . "ID Pelanggan: " . ($row['id_pelanggan'] ?? '-') . "\n"
-        . "Paket: " . ($row['paket'] ?? '-') . "\n"
-        . "Periode: {$periodeLabel}\n"
-        . "Masa Aktif Sampai: {$masaAktif}\n"
-        . "Nominal Tagihan: {$nominal}\n"
-        . "Status: " . ($row['status_bayar'] ?? 'Belum Lunas') . "\n\n"
-        . $pembayaran . "\n\n"
-        . "Mohon mengirimkan bukti pembayaran untuk proses konfirmasi.\n"
-        . "Terima kasih.";
+if (!function_exists('salamBlokPembayaranSamiran')) {
+    function salamBlokPembayaranSamiran(): string {
+        return "Pembayaran dapat dilakukan melalui:\n"
+            . "Bank BRI - No. rek 23469980000 atas nama SUSANTI\n\n"
+            . "Konfirmasikan pembayaran ke WhatsApp admin:\n"
+            . "wa.me/628997788000\n\n"
+            . "Konfirmasikan pembayaran kepada admin wilayah SAMIRAN.\n\n"
+            . "Silakan mengirimkan bukti pembayaran untuk konfirmasi.\n"
+            . "Terima kasih.";
+    }
 }
+if (!function_exists('salamPesanTagihanPeriode')) {
+    function salamPesanTagihanPeriode(array $row): string {
+        $periodeYm = salamPeriodeYm((string) ($row['waktu'] ?? date('Y-m')), date('Y-m'));
+        $is2025 = substr($periodeYm, 0, 4) === '2025';
+        $periodeLabel = $is2025 ? 'Sisa Tagihan 2025' : salamBulananIndonesia(($periodeYm . '-01'), false);
+        $masaAktif = salamBulananIndonesia($row['langganan_selesai'] ?? null, true);
+        $nominalValue = (float) ($row['tagihan'] ?? 0);
+        if ($nominalValue <= 0) $nominalValue = (float) ($row['tarif_langganan'] ?? 0);
+        $nominal = salamRupiah($nominalValue);
+        $layanan = 'Billing SAMIRAN / UKOOMED';
+        $pembayaran = salamBlokPembayaranSamiran();
+        $isTunggakanLama = $periodeYm < date('Y-m') && (($row['status_bayar'] ?? 'Belum Lunas') !== 'Lunas');
+
+        $pembuka = $isTunggakanLama
+            ? "Kami informasikan bahwa hingga saat ini masih terdapat tunggakan tagihan layanan {$layanan} untuk {$periodeLabel} yang belum dilunasi."
+            : "Berikut informasi tagihan layanan {$layanan}.";
+
+        return "Halo Bapak/Ibu " . ($row['nama'] ?? '-') . ",\n\n"
+            . $pembuka . "\n\n"
+            . "ID Pelanggan: " . ($row['id_pelanggan'] ?? '-') . "\n"
+            . "Paket: " . ($row['paket'] ?? '-') . "\n"
+            . "Periode: {$periodeLabel}\n"
+            . "Masa Aktif Sampai: {$masaAktif}\n"
+            . "Nominal Tagihan: {$nominal}\n"
+            . "Status: " . ($row['status_bayar'] ?? 'Belum Lunas') . "\n\n"
+            . $pembayaran;
+    }
 }
 if (!function_exists('salamPesanSemuaTunggakan')) {
 function salamPesanSemuaTunggakan(array $row, array $tunggakan): string {
-    $layanan = salamNamaLayananUntukAlamat($row['alamat'] ?? '');
-    $pembayaran = salamInfoPembayaranUntukAlamat($row['alamat'] ?? '');
+    $layanan = 'Billing SAMIRAN / UKOOMED';
+    $pembayaran = salamBlokPembayaranSamiran();
     $lines = [];
     $total = 0.0;
     foreach ($tunggakan as $item) {
@@ -190,9 +198,7 @@ function salamPesanSemuaTunggakan(array $row, array $tunggakan): string {
         . "Rincian tunggakan:\n"
         . implode("\n", $lines) . "\n\n"
         . "Total Tunggakan: " . salamRupiah($total) . "\n\n"
-        . $pembayaran . "\n\n"
-        . "Mohon mengirimkan bukti pembayaran untuk proses konfirmasi.\n"
-        . "Terima kasih.";
+        . $pembayaran;
 }
 }
 

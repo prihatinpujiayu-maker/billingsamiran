@@ -14,6 +14,11 @@ $canAccessAnalitikSalam = $isSuperAdminSalam || $isAdminSemuaWilayahSalam || $is
 $canAccessAllWilayah = salamCanAccessAllWilayah();
 $dashboardWilayah = 'SAMIRAN';
 $alamatWilayahResmi = array_values(salamDaftarWilayahResmi());
+
+date_default_timezone_set('Asia/Jakarta');
+$dashboardCurrentMonth = date('m');
+$dashboardCurrentYear = (int) date('Y');
+
 $dashboardBulanOptions = [
     '01'=>'Januari','02'=>'Februari','03'=>'Maret','04'=>'April','05'=>'Mei','06'=>'Juni',
     '07'=>'Juli','08'=>'Agustus','09'=>'September','10'=>'Oktober','11'=>'November','12'=>'Desember'
@@ -2304,10 +2309,56 @@ body.mode-biaya-instalasi #biaya-instalasi {
     outline: none;
     transition: border-color .15s ease, box-shadow .15s ease;
 }
+
+#biaya-instalasi table select{
+    width: auto;
+    min-width: 102px;
+    min-height: 32px !important;
+    padding: 6px 8px !important;
+    margin-top: 0 !important;
+    font-size: 11.5px !important;
+}
+#biaya-instalasi table button {
+    width: auto !important;
+    min-height: 32px !important;
+    padding: 7px 9px !important;
+    margin-top: 0 !important;
+    flex: 0 0 auto !important;
+}
+#biaya-instalasi table th:last-child {
+    text-align: center !important;
+    white-space: nowrap !important;
+    padding-right: 16px !important;
+    padding-left: 8px !important;
+}
+#biaya-instalasi table td:last-child {
+    text-align: right !important;
+    white-space: nowrap !important;
+    padding-right: 16px !important;
+    padding-left: 8px !important;
+}
 #biaya-instalasi input:focus,
 #biaya-instalasi select:focus {
     border-color: #3498db;
     box-shadow: 0 0 0 3px rgba(52,152,219,.13);
+}
+#biaya-instalasi #toolbar-biaya-instalasi .search-box input {
+    width: 100%;
+    min-width: 0;
+    min-height: 0 !important;
+    height: auto;
+    font: revert;
+    margin-top: 0 !important;
+    padding: 5px !important;
+    background: transparent !important;
+    border: 0 !important;
+    border-radius: 0 !important;
+    box-shadow: none !important;
+}
+#biaya-instalasi #toolbar-biaya-instalasi .search-box input:focus {
+    border: 0 !important;
+    box-shadow: none !important;
+    outline: none !important;
 }
 #form-biaya-instalasi button[type="submit"] {
     min-height: 43px;
@@ -2333,11 +2384,7 @@ body.mode-biaya-instalasi #biaya-instalasi {
 }
 #biaya-instalasi #panel-data-aktif,
 #biaya-instalasi #panel-riwayat-biaya {
-    background: #fff;
-    border: 1px solid #e5ebf3;
-    border-radius: 12px;
-    box-shadow: 0 5px 18px rgba(31,55,82,.06);
-    padding: 12px;
+    overflow-x: auto !important;
 }
 #biaya-instalasi #panel-riwayat-biaya {
     margin-top: 16px !important;
@@ -2348,15 +2395,12 @@ body.mode-biaya-instalasi #biaya-instalasi {
     margin: 4px 4px 14px;
 }
 #biaya-instalasi table {
-    width: 100%;
-    min-width: 850px;
-    border-collapse: separate !important;
-    border-spacing: 0;
-    color: #334155;
-    font-size: 13px;
+    width: 100% !important;
+    min-width: 960px !important;
+    table-layout: auto !important;
 }
 #biaya-instalasi table thead tr {
-    background: #287fbd !important;
+    background: #3498db !important;
     color: #fff;
 }
 #biaya-instalasi table thead th {
@@ -2383,6 +2427,111 @@ body.mode-biaya-instalasi #biaya-instalasi {
 }
 #biaya-instalasi table tbody tr:hover {
     background: #edf6ff;
+}
+#biaya-instalasi #panel-data-aktif .biaya-instalasi-data-table {
+    width: 100% !important;
+    min-width: 1320px !important;
+    table-layout: fixed !important;
+    font-family: inherit !important;
+}
+#biaya-instalasi #panel-data-aktif .biaya-instalasi-data-table th,
+#biaya-instalasi #panel-data-aktif .biaya-instalasi-data-table td,
+#biaya-instalasi #panel-data-aktif .biaya-instalasi-data-table select,
+#biaya-instalasi #panel-data-aktif .biaya-instalasi-data-table button {
+    font-family: inherit !important;
+}
+#biaya-instalasi #panel-data-aktif .biaya-instalasi-data-table th {
+    padding: 12px 8px !important;
+    font-size: 13px;
+    font-weight: 600;
+    letter-spacing: .4px;
+}
+#biaya-instalasi #panel-data-aktif .biaya-instalasi-data-table td {
+    padding: 12px 8px !important;
+}
+#biaya-instalasi #panel-data-aktif .biaya-instalasi-data-table th:nth-child(1),
+#biaya-instalasi #panel-data-aktif .biaya-instalasi-data-table td:nth-child(1) {
+    width: 5%;
+    text-align: center !important;
+}
+#biaya-instalasi #panel-data-aktif .biaya-instalasi-data-table th:nth-child(2),
+#biaya-instalasi #panel-data-aktif .biaya-instalasi-data-table td:nth-child(2) {
+    width: 11%;
+    text-align: center !important;
+    white-space: nowrap;
+}
+#biaya-instalasi #panel-data-aktif .biaya-instalasi-data-table th:nth-child(3),
+#biaya-instalasi #panel-data-aktif .biaya-instalasi-data-table td:nth-child(3) {
+    width: 17%;
+    text-align: left !important;
+}
+#biaya-instalasi #panel-data-aktif .biaya-instalasi-data-table th:nth-child(4),
+#biaya-instalasi #panel-data-aktif .biaya-instalasi-data-table td:nth-child(4) {
+    width: 10%;
+    text-align: center !important;
+    white-space: nowrap;
+}
+#biaya-instalasi #panel-data-aktif .biaya-instalasi-data-table th:nth-child(5),
+#biaya-instalasi #panel-data-aktif .biaya-instalasi-data-table td:nth-child(5) {
+    width: 12%;
+    text-align: center;
+    white-space: nowrap;
+}
+#biaya-instalasi #panel-data-aktif .biaya-instalasi-data-table th:nth-child(6),
+#biaya-instalasi #panel-data-aktif .biaya-instalasi-data-table td:nth-child(6) {
+    width: 10%;
+    text-align: center;
+    white-space: nowrap;
+}
+#biaya-instalasi #panel-data-aktif .biaya-instalasi-data-table th:nth-child(7),
+#biaya-instalasi #panel-data-aktif .biaya-instalasi-data-table td:nth-child(7) {
+    width: 12%;
+    text-align: center;
+    white-space: nowrap;
+}
+#biaya-instalasi #panel-data-aktif .biaya-instalasi-data-table th:nth-child(8),
+#biaya-instalasi #panel-data-aktif .biaya-instalasi-data-table td:nth-child(8) {
+    width: 10%;
+    text-align: left !important;
+}
+#biaya-instalasi #panel-data-aktif .biaya-instalasi-data-table th:nth-child(9),
+#biaya-instalasi #panel-data-aktif .biaya-instalasi-data-table td:nth-child(9) {
+    width: 13%;
+    text-align: center !important;
+}
+#biaya-instalasi #panel-data-aktif .biaya-instalasi-data-table th:nth-child(1),
+#biaya-instalasi #panel-data-aktif .biaya-instalasi-data-table th:nth-child(2),
+#biaya-instalasi #panel-data-aktif .biaya-instalasi-data-table th:nth-child(4),
+#biaya-instalasi #panel-data-aktif .biaya-instalasi-data-table th:nth-child(5),
+#biaya-instalasi #panel-data-aktif .biaya-instalasi-data-table th:nth-child(6),
+#biaya-instalasi #panel-data-aktif .biaya-instalasi-data-table th:nth-child(7),
+#biaya-instalasi #panel-data-aktif .biaya-instalasi-data-table th:nth-child(8),
+#biaya-instalasi #panel-data-aktif .biaya-instalasi-data-table th:nth-child(9) {
+    text-align: center !important;
+}
+#biaya-instalasi #panel-data-aktif .biaya-instalasi-data-table td:nth-child(8) {
+    text-align: center !important;
+}
+#biaya-instalasi #panel-data-aktif .biaya-instalasi-data-table select {
+    min-width: 0 !important;
+}
+#biaya-instalasi #panel-data-aktif .biaya-instalasi-data-table select[data-role="status-biaya"] {
+    width: 104px !important;
+    min-width: 104px !important;
+    color: #fff !important;
+    text-align: center;
+    text-align-last: center;
+}
+#biaya-instalasi #panel-data-aktif .biaya-instalasi-data-table td:last-child {
+    padding-right: 4px !important;
+    padding-left: 4px !important;
+    text-align: center !important;
+}
+#biaya-instalasi #panel-data-aktif .biaya-instalasi-data-table select[data-role="status-biaya"][data-status="Lunas"] {
+    background: #3498db !important;
+}
+#biaya-instalasi #panel-data-aktif .biaya-instalasi-data-table select[data-role="status-biaya"][data-status="Belum Lunas"] {
+    background: #e74c3c !important;
 }
 #modal-edit-biaya-instalasi > div {
     border: 1px solid #e5ebf3;
@@ -2514,15 +2663,15 @@ body.mode-biaya-instalasi #biaya-instalasi {
         <div class="table-actions">
                 <div class="search-box" style="min-width:150px;">
                     <i class="fas fa-calendar-alt"></i>
-                    <select id="periode-bulan" aria-label="Bulan tagihan" style="width:100%;border:0;outline:0;background:transparent;padding:8px 4px;">
+                    <select id="periode-bulan" autocomplete="off" aria-label="Bulan tagihan" style="width:100%;border:0;outline:0;background:transparent;padding:8px 4px;">
                         <?php foreach ($dashboardBulanOptions as $bulanKey => $bulanLabel): ?>
-                            <option value="<?= htmlspecialchars($bulanKey); ?>" <?= $bulanKey === date('m') ? 'selected' : ''; ?>><?= htmlspecialchars($bulanLabel); ?></option>
+                            <option value="<?= htmlspecialchars($bulanKey); ?>" <?= $bulanKey === $dashboardCurrentMonth ? 'selected' : ''; ?>><?= htmlspecialchars($bulanLabel); ?></option>
                         <?php endforeach; ?>
                     </select>
                 </div>
                 <div class="search-box" style="min-width:115px;">
                     <i class="fas fa-calendar"></i>
-                    <select id="periode-tahun" aria-label="Tahun tagihan" style="width:100%;border:0;outline:0;background:transparent;padding:8px 4px;">
+                    <select id="periode-tahun" autocomplete="off" aria-label="Tahun tagihan" style="width:100%;border:0;outline:0;background:transparent;padding:8px 4px;">
                         <?php foreach ($dashboardYearOptions as $tahunOption): ?>
                             <option value="<?= (int)$tahunOption; ?>" <?= (int)$tahunOption === (int)date('Y') ? 'selected' : ''; ?>><?= (int)$tahunOption; ?></option>
                         <?php endforeach; ?>
@@ -2741,12 +2890,20 @@ body.mode-biaya-instalasi #biaya-instalasi {
         Biaya Instalasi Pelanggan
     </h2>
 
-    <button type="button"
-        onclick="document.body.classList.remove('mode-biaya-instalasi'); window.location.hash=''; window.scrollTo(0,0);"
-        style="padding:11px 18px;background:#3498db;color:white;border:0;border-radius:7px;cursor:pointer;font-weight:bold;">
-        <i class="fas fa-arrow-left"></i>
-        Kembali ke Dashboard
-    </button>
+    <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
+        <?php if ($isSuperAdminSalam): ?>
+        <button type="button" onclick="bukaImportBiayaInstalasi()"
+            style="padding:11px 18px;background:#16a085;color:white;border:0;border-radius:7px;cursor:pointer;font-weight:bold;">
+            <i class="fas fa-file-excel"></i> Import Excel
+        </button>
+        <?php endif; ?>
+        <button type="button"
+            onclick="document.body.classList.remove('mode-biaya-instalasi'); window.location.hash=''; window.scrollTo(0,0);"
+            style="padding:11px 18px;background:#3498db;color:white;border:0;border-radius:7px;cursor:pointer;font-weight:bold;">
+            <i class="fas fa-arrow-left"></i>
+            Kembali ke Dashboard
+        </button>
+    </div>
 </div>
 
     <p style="color:#666;">
@@ -2836,24 +2993,73 @@ body.mode-biaya-instalasi #biaya-instalasi {
         </div>
     </form>
 
+<?php if ($isSuperAdminSalam): ?>
+<div id="modal-import-biaya-instalasi"
+     style="display:none;position:fixed;inset:0;background:rgba(0,0,0,.55);z-index:10000;align-items:center;justify-content:center;padding:15px;">
+    <div style="background:#fff;padding:24px;border-radius:12px;width:100%;max-width:760px;max-height:90vh;overflow-y:auto;">
+        <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:12px;">
+            <h3 style="margin:0;color:#2c3e50;"><i class="fas fa-file-excel"></i> Import Biaya Instalasi</h3>
+            <button type="button" onclick="tutupImportBiayaInstalasi()"
+                aria-label="Tutup import biaya instalasi" title="Tutup"
+                style="width:36px;height:36px;background:#f1f5f9;color:#475569;border:0;border-radius:8px;cursor:pointer;">
+                <i class="fas fa-times"></i>
+            </button>
+        </div>
+        <p style="color:#64748b;margin:0 0 16px;">
+            Pilih file .xlsx. Pencocokan menggunakan ID Pelanggan; baris tanpa nominal dilewati.
+            Biaya yang sudah ada akan diperbarui. Periksa pratinjau sebelum menyimpan.
+        </p>
+        <form id="form-import-biaya-instalasi" enctype="multipart/form-data">
+            <label for="file-import-biaya">File Excel (.xlsx)</label>
+            <input type="file" id="file-import-biaya" name="file_import" accept=".xlsx" required
+                style="width:100%;padding:10px;margin:6px 0 16px;border:1px solid #d5deea;border-radius:7px;box-sizing:border-box;">
+            <div id="hasil-pratinjau-biaya" style="display:none;margin-bottom:16px;"></div>
+            <div style="display:flex;gap:10px;flex-wrap:wrap;justify-content:flex-end;">
+                <button type="button" onclick="tutupImportBiayaInstalasi()"
+                    style="padding:10px 16px;background:#8795a6;color:#fff;border:0;border-radius:7px;cursor:pointer;">
+                    Batal
+                </button>
+                <button type="button" id="btn-pratinjau-biaya" onclick="pratinjauImportBiayaInstalasi()"
+                    style="padding:10px 16px;background:#3498db;color:#fff;border:0;border-radius:7px;cursor:pointer;">
+                    <i class="fas fa-magnifying-glass"></i> Pratinjau
+                </button>
+                <button type="button" id="btn-simpan-import-biaya" onclick="simpanImportBiayaInstalasi()"
+                    style="display:none;padding:10px 16px;background:#16a085;color:#fff;border:0;border-radius:7px;cursor:pointer;">
+                    <i class="fas fa-check"></i> Simpan Data
+                </button>
+            </div>
+        </form>
+    </div>
+</div>
+<?php endif; ?>
+
 <!-- POPUP EDIT BIAYA INSTALASI -->
 <div id="modal-edit-biaya-instalasi"
      style="display:none;position:fixed;inset:0;background:rgba(0,0,0,0.55);z-index:9999;align-items:center;justify-content:center;padding:15px;">
 
     <div style="background:white;padding:25px;border-radius:12px;width:100%;max-width:600px;max-height:90vh;overflow-y:auto;">
 
-        <h3 style="margin-top:0;color:#2c3e50;">
-            <i class="fas fa-edit"></i> Edit Biaya Instalasi
-        </h3>
+        <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:16px;">
+            <h3 style="margin:0;color:#2c3e50;">
+                <i class="fas fa-edit"></i> Edit Biaya Instalasi
+            </h3>
+            <button type="button" onclick="tutupEditBiayaInstalasi()"
+                aria-label="Tutup form edit biaya instalasi" title="Tutup"
+                style="width:36px;height:36px;display:inline-flex;align-items:center;justify-content:center;background:#f1f5f9;color:#475569;border:0;border-radius:8px;cursor:pointer;font-size:16px;">
+                <i class="fas fa-times"></i>
+            </button>
+        </div>
 
         <form id="form-edit-biaya-instalasi">
             <input type="hidden" name="id">
 
             <div style="margin-bottom:12px;">
-                <label>Pilih Pelanggan</label>
-                <select name="pelanggan_id" required
-                    style="width:100%;padding:11px;margin-top:6px;">
-                    <option value="">-- Pilih Pelanggan --</option>
+                <label for="edit-nama-pelanggan">Nama Pelanggan</label>
+                <input type="text" id="edit-nama-pelanggan" list="daftar-pelanggan-edit"
+                    autocomplete="off" placeholder="Ketik nama pelanggan" required
+                    style="width:100%;padding:11px;margin-top:6px;box-sizing:border-box;">
+                <input type="hidden" name="pelanggan_id" id="edit-pelanggan-id">
+                <datalist id="daftar-pelanggan-edit">
                     <?php
                     $daftarPelangganEdit = $koneksi->query(
                         "SELECT id, id_pelanggan, nama
@@ -2864,21 +3070,30 @@ body.mode-biaya-instalasi #biaya-instalasi {
                     if ($daftarPelangganEdit):
                         while ($pel = $daftarPelangganEdit->fetch_assoc()):
                     ?>
-                        <option value="<?= (int) $pel['id']; ?>">
-                            <?= htmlspecialchars($pel['nama']); ?>
-                            (<?= htmlspecialchars($pel['id_pelanggan']); ?>)
-                        </option>
+                        <option value="<?= htmlspecialchars($pel['nama'], ENT_QUOTES, 'UTF-8'); ?>"
+                            label="<?= htmlspecialchars($pel['id_pelanggan'], ENT_QUOTES, 'UTF-8'); ?>"
+                            data-pelanggan-id="<?= (int) $pel['id']; ?>"
+                            data-id-pelanggan="<?= htmlspecialchars($pel['id_pelanggan'], ENT_QUOTES, 'UTF-8'); ?>"></option>
                     <?php
                         endwhile;
                     endif;
                     ?>
-                </select>
+                </datalist>
+            </div>
+
+            <div style="margin-bottom:12px;">
+                <label for="edit-id-pelanggan">ID Pelanggan</label>
+                <input type="text" id="edit-id-pelanggan" readonly
+                    style="width:100%;padding:11px;margin-top:6px;box-sizing:border-box;background:#f8fafc;color:#475569;">
             </div>
 
             <div style="margin-bottom:12px;">
                 <label>Nominal Biaya (Rp)</label>
-                <input type="number" name="nominal" min="1" step="any" required
+                <input type="number" name="nominal" min="1" step="any"
                     style="width:100%;padding:11px;margin-top:6px;box-sizing:border-box;">
+                <small style="display:block;margin-top:5px;color:#64748b;">
+                    Kosongkan nominal untuk mereset biaya instalasi pelanggan.
+                </small>
             </div>
 
             <div style="margin-bottom:12px;">
@@ -2926,28 +3141,22 @@ body.mode-biaya-instalasi #biaya-instalasi {
 <!-- AKHIR POPUP EDIT -->
 
 
-    <h3>Daftar Biaya Instalasi</h3>
-
-<div style="display:flex;gap:10px;margin:15px 0;flex-wrap:wrap;">
-    <button type="button" id="btn-data-aktif"
-        onclick="tampilkanTabBiaya('aktif')"
-        style="padding:10px 16px;background:#3498db;color:white;border:none;border-radius:6px;cursor:pointer;">
-        Data Aktif
-    </button>
-
-    <button type="button" id="btn-riwayat-biaya"
-        onclick="tampilkanTabBiaya('riwayat')"
-        style="padding:10px 16px;background:#3498db;color:white;border:none;border-radius:6px;cursor:pointer;">
-        Riwayat Terhapus
-    </button>
+<div id="panel-data-aktif" style="overflow-x:auto;">
+<div id="toolbar-biaya-instalasi" style="display:grid;grid-template-columns:minmax(0,87fr) minmax(0,13fr);align-items:center;min-width:1320px;margin:20px 0 14px;">
+    <h3 id="judul-daftar-biaya-instalasi" style="margin:0;font-size:21px;font-weight:700;color:#2c3e50;display:inline-flex;align-items:center;gap:8px;white-space:nowrap;">
+        <i class="fas fa-list"></i> Daftar Biaya Instalasi
+    </h3>
+    <div class="search-box" style="width:300px;min-width:0;box-sizing:border-box;justify-self:end;">
+        <i class="fas fa-search"></i>
+        <input type="text" id="search-biaya-instalasi" placeholder="Cari pelanggan / alamat..." aria-label="Cari pelanggan atau alamat">
+    </div>
 </div>
-
-    <div id="panel-data-aktif" style="overflow-x:auto;">
-    <table style="width:100%;border-collapse:collapse;min-width:750px;">
+    <table class="biaya-instalasi-data-table" style="width:100%;border-collapse:collapse;min-width:750px;">
             <thead>
                 
 <tr style="background:#3498db;color:white;">
     <th style="padding:12px;">No.</th>
+    <th style="padding:12px;">ID Pelanggan</th>
     <th style="padding:12px;">Pelanggan</th>
     <th style="padding:12px;">Nominal</th>
     <th style="padding:12px;">Tanggal Instalasi</th>
@@ -2959,7 +3168,7 @@ body.mode-biaya-instalasi #biaya-instalasi {
             </thead>
             <tbody id="daftar-biaya-instalasi">
                 <tr>
-                    <td colspan="7" style="padding:15px;text-align:center;">
+                    <td colspan="9" style="padding:15px;text-align:center;">
                         Memuat data...
                     </td>
                 </tr>
@@ -3571,8 +3780,17 @@ window.pulihkanBiayaInstalasi = async function(id) {
             });
             const periodeBulan = document.getElementById('periode-bulan');
             const periodeTahun = document.getElementById('periode-tahun');
-            if (periodeBulan) periodeBulan.addEventListener('change', () => syncPeriodFromSelectors(true));
-            if (periodeTahun) periodeTahun.addEventListener('change', () => syncPeriodFromSelectors(true));
+            const defaultBulan = <?= json_encode($dashboardCurrentMonth); ?>;
+            const defaultTahun = <?= json_encode((string) $dashboardCurrentYear); ?>;
+
+            if (periodeBulan) {
+                periodeBulan.value = defaultBulan;
+                periodeBulan.addEventListener('change', () => syncPeriodFromSelectors(true));
+            }
+            if (periodeTahun) {
+                periodeTahun.value = defaultTahun;
+                periodeTahun.addEventListener('change', () => syncPeriodFromSelectors(true));
+            }
             syncPeriodFromSelectors(false);
 
             const wilayahSelect = document.getElementById('wilayah-filter');
@@ -4206,6 +4424,183 @@ function escapeInstalasi(teks) {
     });
 }
 
+window.bukaImportBiayaInstalasi = function() {
+    const form = document.getElementById('form-import-biaya-instalasi');
+    if (!form) return;
+
+    form.reset();
+    document.getElementById('hasil-pratinjau-biaya').style.display = 'none';
+    document.getElementById('btn-simpan-import-biaya').style.display = 'none';
+    window.pratinjauDataBiayaInstalasi = null;
+    document.getElementById('modal-import-biaya-instalasi').style.display = 'flex';
+};
+
+window.tutupImportBiayaInstalasi = function() {
+    const modal = document.getElementById('modal-import-biaya-instalasi');
+    if (modal) modal.style.display = 'none';
+};
+
+function tampilkanPratinjauImportBiaya(data) {
+    const summary = data.summary;
+    const container = document.getElementById('hasil-pratinjau-biaya');
+    const rows = Array.isArray(data.preview) ? data.preview : [];
+    const errors = Array.isArray(data.errors) ? data.errors : [];
+
+    let html = `
+        <div style="padding:14px;background:#f3f8fc;border:1px solid #dce8f3;border-radius:8px;">
+            <strong>Ringkasan pratinjau</strong>
+            <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:7px;margin-top:8px;">
+                <span>Baris data: ${Number(summary.total_rows) || 0}</span>
+                <span>Siap diproses: ${Number(summary.ready) || 0}</span>
+                <span>Data baru: ${Number(summary.new) || 0}</span>
+                <span>Data diperbarui: ${Number(summary.update) || 0}</span>
+                <span>Tanpa nominal (dilewati): ${Number(summary.skipped_no_nominal) || 0}</span>
+                <span>Baris bermasalah: ${Number(summary.invalid) || 0}</span>
+            </div>
+        </div>`;
+
+    if (Number(summary.name_mismatches) > 0) {
+        html += `<p style="color:#9a6700;">${Number(summary.name_mismatches)} nama di file berbeda dari database. Pencocokan tetap menggunakan ID Pelanggan.</p>`;
+    }
+
+    if (rows.length) {
+        html += `
+            <div style="overflow-x:auto;margin-top:12px;">
+                <table style="width:100%;border-collapse:collapse;min-width:560px;">
+                    <thead><tr style="background:#e8eef5;text-align:left;">
+                        <th style="padding:8px;">ID Pelanggan</th>
+                        <th style="padding:8px;">Pelanggan</th>
+                        <th style="padding:8px;">Nominal</th>
+                        <th style="padding:8px;">Status</th>
+                        <th style="padding:8px;">Proses</th>
+                    </tr></thead><tbody>`;
+        rows.forEach(function(row) {
+            const name = row.nama_database || row.nama_file || '-';
+            const mismatch = row.nama_tidak_cocok
+                ? `<small style="display:block;color:#9a6700;">Nama file: ${escapeInstalasi(row.nama_file)}</small>`
+                : '';
+            html += `
+                <tr style="border-bottom:1px solid #e5eaf0;">
+                    <td style="padding:8px;">${escapeInstalasi(row.id_pelanggan)}</td>
+                    <td style="padding:8px;">${escapeInstalasi(name)}${mismatch}</td>
+                    <td style="padding:8px;">${escapeInstalasi(formatRupiahInstalasi(row.nominal))}</td>
+                    <td style="padding:8px;">${escapeInstalasi(row.status_bayar)}</td>
+                    <td style="padding:8px;">${escapeInstalasi(row.action)}</td>
+                </tr>`;
+        });
+        html += '</tbody></table></div>';
+        if (Number(summary.ready) > rows.length) {
+            html += `<small>Menampilkan ${rows.length} dari ${Number(summary.ready)} baris yang siap diproses.</small>`;
+        }
+    }
+
+    if (errors.length) {
+        html += `<details style="margin-top:12px;"><summary style="cursor:pointer;color:#b42318;">Lihat ${Number(summary.invalid) || errors.length} baris bermasalah</summary><ul style="max-height:180px;overflow:auto;padding-left:22px;">`;
+        errors.forEach(function(error) {
+            html += `<li>${escapeInstalasi(error)}</li>`;
+        });
+        html += '</ul></details>';
+    }
+
+    container.innerHTML = html;
+    container.style.display = 'block';
+    document.getElementById('btn-simpan-import-biaya').style.display =
+        Number(summary.ready) > 0 ? 'inline-flex' : 'none';
+    window.pratinjauDataBiayaInstalasi = data;
+}
+
+window.pratinjauImportBiayaInstalasi = async function() {
+    const form = document.getElementById('form-import-biaya-instalasi');
+    const fileInput = document.getElementById('file-import-biaya');
+    const button = document.getElementById('btn-pratinjau-biaya');
+
+    if (!fileInput || !fileInput.files.length) {
+        await Swal.fire('Pilih file', 'Pilih file Excel .xlsx terlebih dahulu.', 'warning');
+        return;
+    }
+
+    button.disabled = true;
+    button.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Memeriksa...';
+    try {
+        const formData = new FormData(form);
+        formData.set('action', 'preview');
+        const response = await fetch('import_biaya_instalasi_samiran.php', {
+            method: 'POST',
+            body: formData
+        });
+        const result = await response.json();
+
+        if (!response.ok || !result.success) {
+            throw new Error(result.message || 'Gagal memeriksa file Excel.');
+        }
+
+        tampilkanPratinjauImportBiaya(result.data);
+    } catch (error) {
+        await Swal.fire('Pratinjau gagal', error.message, 'error');
+    } finally {
+        button.disabled = false;
+        button.innerHTML = '<i class="fas fa-magnifying-glass"></i> Pratinjau';
+    }
+};
+
+window.simpanImportBiayaInstalasi = async function() {
+    const form = document.getElementById('form-import-biaya-instalasi');
+    const preview = window.pratinjauDataBiayaInstalasi;
+    if (!preview || !Number(preview.summary.ready)) {
+        await Swal.fire('Pratinjau belum tersedia', 'Lakukan pratinjau file terlebih dahulu.', 'warning');
+        return;
+    }
+
+    const confirmation = await Swal.fire({
+        title: 'Simpan data biaya instalasi?',
+        text: `${preview.summary.ready} baris valid akan dibuat atau diperbarui. Baris tanpa nominal dan baris bermasalah tidak akan diimpor.`,
+        icon: 'warning',
+        showCancelButton: true,
+        confirmButtonText: 'Ya, simpan',
+        cancelButtonText: 'Batal'
+    });
+    if (!confirmation.isConfirmed) return;
+
+    const button = document.getElementById('btn-simpan-import-biaya');
+    button.disabled = true;
+    button.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Menyimpan...';
+    try {
+        const formData = new FormData(form);
+        formData.set('action', 'import');
+        const response = await fetch('import_biaya_instalasi_samiran.php', {
+            method: 'POST',
+            body: formData
+        });
+        const result = await response.json();
+
+        if (!response.ok || !result.success) {
+            throw new Error(result.message || 'Gagal menyimpan data import.');
+        }
+
+        window.tutupImportBiayaInstalasi();
+        await muatBiayaInstalasi();
+        await Swal.fire({
+            title: 'Import selesai',
+            text: result.message,
+            icon: result.data.summary.invalid > 0 ? 'warning' : 'success'
+        });
+    } catch (error) {
+        await Swal.fire('Import gagal', error.message, 'error');
+    } finally {
+        button.disabled = false;
+        button.innerHTML = '<i class="fas fa-check"></i> Simpan Data';
+    }
+};
+
+const fileImportBiayaInput = document.getElementById('file-import-biaya');
+if (fileImportBiayaInput) {
+    fileImportBiayaInput.addEventListener('change', function() {
+        window.pratinjauDataBiayaInstalasi = null;
+        document.getElementById('hasil-pratinjau-biaya').style.display = 'none';
+        document.getElementById('btn-simpan-import-biaya').style.display = 'none';
+    });
+}
+
 let halamanBiayaInstalasi = 1;
 const jumlahPerHalamanBiayaInstalasi = 10;
 
@@ -4219,7 +4614,10 @@ function renderPaginationBiayaInstalasi(totalData) {
 
     if (!totalData) {
         wadah.innerHTML = '';
-        info.textContent = 'Belum ada pelanggan untuk ditampilkan.';
+        const inputCari = document.getElementById('search-biaya-instalasi');
+        info.textContent = inputCari && inputCari.value.trim()
+            ? 'Pelanggan tidak ditemukan.'
+            : 'Belum ada pelanggan untuk ditampilkan.';
         return;
     }
 
@@ -4257,15 +4655,27 @@ function renderPaginationBiayaInstalasi(totalData) {
 }
 
 window.gantiHalamanBiayaInstalasi = function(nomor) {
-    const totalData = (window.dataBiayaInstalasi || []).length;
+    const totalData = dataBiayaInstalasiTerfilter().length;
     const totalHalaman = Math.max(1, Math.ceil(totalData / jumlahPerHalamanBiayaInstalasi));
     halamanBiayaInstalasi = Math.min(Math.max(1, Number(nomor) || 1), totalHalaman);
     tampilkanHalamanBiayaInstalasi();
 };
 
+function dataBiayaInstalasiTerfilter() {
+    const input = document.getElementById('search-biaya-instalasi');
+    const kataKunci = input ? input.value.trim().toLowerCase() : '';
+
+    return (window.dataBiayaInstalasi || []).filter(item => {
+        const dataPelanggan = [item.nama, item.alamat, item.id_pelanggan]
+            .map(nilai => String(nilai || '').toLowerCase())
+            .join(' ');
+        return dataPelanggan.includes(kataKunci);
+    });
+}
+
 function tampilkanHalamanBiayaInstalasi() {
     const tbody = document.getElementById('daftar-biaya-instalasi');
-    const semuaData = window.dataBiayaInstalasi || [];
+    const semuaData = dataBiayaInstalasiTerfilter();
     const totalHalaman = Math.max(1, Math.ceil(semuaData.length / jumlahPerHalamanBiayaInstalasi));
     halamanBiayaInstalasi = Math.min(Math.max(1, halamanBiayaInstalasi), totalHalaman);
     const awal = (halamanBiayaInstalasi - 1) * jumlahPerHalamanBiayaInstalasi;
@@ -4273,8 +4683,10 @@ function tampilkanHalamanBiayaInstalasi() {
 
     if (!semuaData.length) {
         tbody.innerHTML = `
-            <tr><td colspan="8" style="padding:15px;text-align:center;">
-                Belum ada data pelanggan.
+            <tr><td colspan="9" style="padding:15px;text-align:center;">
+                ${window.dataBiayaInstalasi && window.dataBiayaInstalasi.length
+                    ? 'Pelanggan tidak ditemukan.'
+                    : 'Belum ada data pelanggan.'}
             </td></tr>`;
         renderPaginationBiayaInstalasi(0);
         return;
@@ -4288,54 +4700,80 @@ function tampilkanHalamanBiayaInstalasi() {
             ? formatRupiahInstalasi(item.nominal)
             : '<span style="color:#94a3b8;">Belum diatur</span>';
         const status = sudahDiatur
-            ? `<strong style="color:${item.status_bayar === 'Lunas' ? '#16a085' : '#e67e22'};">${escapeInstalasi(item.status_bayar || 'Belum Lunas')}</strong>`
-            : '<span style="color:#94a3b8;">Belum diatur</span>';
+            ? `<span style="display:inline-block;padding:5px 12px;border-radius:999px;font-size:12px;font-weight:700;color:#fff;background:${item.status_bayar === 'Lunas' ? '#27ae60' : '#f39c12'};white-space:nowrap;">${escapeInstalasi(item.status_bayar || 'Belum Lunas')}</span>`
+            : '<span style="color:#94a3b8;">-</span>';
+        const idPelangganBadge = item.id_pelanggan
+            ? `<span style="display:inline-block;padding:5px 12px;border-radius:999px;background:#e9ecef;color:#2c3e50;font-weight:600;font-size:12px;line-height:1.2;white-space:nowrap;">${escapeInstalasi(item.id_pelanggan)}</span>`
+            : '<span style="color:#94a3b8;">-</span>';
+        const statusBayarAktif = item.status_bayar === 'Lunas' ? 'Lunas' : 'Belum Lunas';
 
         const aksi = sudahDiatur ? `
-            <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+            <div style="display:inline-flex;align-items:center;justify-content:center;gap:4px;flex-wrap:nowrap;white-space:nowrap;">
                 <button type="button" onclick="editBiayaInstalasi(${Number(item.id)})"
                     title="Edit data biaya instalasi"
-                    style="background:#f39c12;color:white;border:none;border-radius:6px;padding:9px 11px;cursor:pointer;">
+                    style="background:#f39c12;color:white;border:none;border-radius:6px;padding:8px 10px;cursor:pointer;line-height:1;">
                     <i class="fas fa-edit"></i>
                 </button>
-                <select onchange="ubahStatusBiayaInstalasi(${Number(item.id)}, this.value)"
-                    style="padding:8px 10px;border:0;border-radius:6px;cursor:pointer;font-weight:bold;color:white;background:${item.status_bayar === 'Lunas' ? '#3498db' : '#e74c3c'};">
-                    <option value="Belum Lunas" ${item.status_bayar === 'Belum Lunas' ? 'selected' : ''}>Belum Lunas</option>
-                    <option value="Lunas" ${item.status_bayar === 'Lunas' ? 'selected' : ''}>Lunas</option>
+                <select onchange="this.dataset.status = this.value; ubahStatusBiayaInstalasi(${Number(item.id)}, this.value)"
+                    data-role="status-biaya"
+                    data-status="${statusBayarAktif}"
+                    style="padding:6px 8px;border:0;border-radius:6px;cursor:pointer;font-weight:700;font-size:12px;">
+                    <option value="Belum Lunas" ${statusBayarAktif === 'Belum Lunas' ? 'selected' : ''}>Belum Lunas</option>
+                    <option value="Lunas" ${statusBayarAktif === 'Lunas' ? 'selected' : ''}>Lunas</option>
                 </select>
                 <button type="button" onclick="hapusBiayaInstalasi(${Number(item.id)})"
                     title="Pindahkan ke riwayat terhapus"
-                    style="background:#e74c3c;color:white;border:none;border-radius:6px;padding:9px 11px;cursor:pointer;">
+                    style="background:#e74c3c;color:white;border:none;border-radius:6px;padding:8px 10px;cursor:pointer;line-height:1;">
                     <i class="fas fa-trash"></i>
                 </button>
             </div>` : `
-            <button type="button" onclick="pilihPelangganInstalasi(${Number(item.pelanggan_id)})"
-                style="background:#3498db;color:white;border:0;border-radius:6px;padding:9px 12px;cursor:pointer;font-weight:600;">
-                <i class="fas fa-plus"></i> Isi Biaya
-            </button>`;
+            <div style="display:inline-flex;align-items:center;justify-content:center;gap:4px;flex-wrap:nowrap;white-space:nowrap;">
+                <button type="button" onclick="pilihPelangganInstalasi(${Number(item.pelanggan_id)})"
+                    title="Isi biaya instalasi pelanggan"
+                    style="background:#f39c12;color:white;border:none;border-radius:6px;padding:8px 10px;cursor:pointer;line-height:1;">
+                    <i class="fas fa-edit"></i>
+                </button>
+                <select onchange="this.dataset.status = this.value; pilihPelangganInstalasi(${Number(item.pelanggan_id)}, this.value)"
+                    data-role="status-biaya"
+                    data-status="Belum Lunas"
+                    style="padding:6px 8px;border:0;border-radius:6px;cursor:pointer;font-weight:700;font-size:12px;">
+                    <option value="Belum Lunas" selected>Belum Lunas</option>
+                    <option value="Lunas">Lunas</option>
+                </select>
+                <button type="button" onclick="Swal.fire('Info', 'Biaya instalasi pelanggan ini belum diatur.', 'info')"
+                    title="Belum ada data biaya instalasi"
+                    style="background:#e74c3c;color:white;border:none;border-radius:6px;padding:8px 10px;cursor:pointer;line-height:1;opacity:0.75;">
+                    <i class="fas fa-trash"></i>
+                </button>
+            </div>`;
 
         return `
             <tr data-id="${item.id === null ? '' : Number(item.id)}" style="border-bottom:1px solid #eee;">
                 <td style="padding:12px;text-align:center;">${nomor}</td>
+                <td style="padding:12px;text-align:center;">
+                    ${idPelangganBadge}
+                </td>
                 <td style="padding:12px;">
-                    <strong>${escapeInstalasi(item.nama)}</strong><br>
-                    <small>${escapeInstalasi(item.id_pelanggan || '-')}</small>
+                    <span style="font-weight:600;">${escapeInstalasi(item.nama)}</span>
                 </td>
                 <td style="padding:12px;">${nominal}</td>
                 <td style="padding:12px;">${escapeInstalasi(item.tanggal_instalasi || '-')}</td>
                 <td class="status-bayar" style="padding:12px;">${status}</td>
                 <td style="padding:12px;">${escapeInstalasi(item.tanggal_bayar || '-')}</td>
                 <td style="padding:12px;">${escapeInstalasi(item.keterangan || '-')}</td>
-                <td style="padding:12px;">${aksi}</td>
+                <td style="padding:12px;text-align:center;">${aksi}</td>
             </tr>`;
     }).join('');
 
     renderPaginationBiayaInstalasi(semuaData.length);
 }
 
-window.pilihPelangganInstalasi = function(pelangganId) {
+window.pilihPelangganInstalasi = function(pelangganId, statusDipilih = '') {
     const form = document.getElementById('form-biaya-instalasi');
     form.elements['pelanggan_id'].value = String(pelangganId);
+    if (statusDipilih && form.elements['status_bayar']) {
+        form.elements['status_bayar'].value = statusDipilih;
+    }
     form.scrollIntoView({ behavior: 'smooth', block: 'center' });
     form.elements['nominal'].focus();
 };
@@ -4360,7 +4798,7 @@ async function muatBiayaInstalasi() {
     } catch (error) {
         tbody.innerHTML = `
             <tr>
-                <td colspan="8" style="padding:15px;text-align:center;color:red;">
+                <td colspan="9" style="padding:15px;text-align:center;color:red;">
                     ${escapeInstalasi(error.message)}
                 </td>
             </tr>`;
@@ -4385,6 +4823,8 @@ window.editBiayaInstalasi = function(id) {
 
     form.elements['id'].value = data.id;
     form.elements['pelanggan_id'].value = data.pelanggan_id;
+    document.getElementById('edit-nama-pelanggan').value = data.nama || '';
+    document.getElementById('edit-id-pelanggan').value = data.id_pelanggan || '';
     form.elements['nominal'].value = data.nominal;
     form.elements['tanggal_instalasi'].value = data.tanggal_instalasi || '';
     form.elements['status_bayar'].value = data.status_bayar;
@@ -4393,6 +4833,27 @@ window.editBiayaInstalasi = function(id) {
 
     modal.style.display = 'flex';
 };
+
+document.getElementById('edit-nama-pelanggan')
+    .addEventListener('input', function() {
+        const namaPelanggan = this.value.trim().toLocaleLowerCase();
+        const opsiPelanggan = Array.from(
+            document.getElementById('daftar-pelanggan-edit').options
+        ).filter(option =>
+            option.value.trim().toLocaleLowerCase() === namaPelanggan
+        );
+
+        if (opsiPelanggan.length === 1) {
+            document.getElementById('edit-pelanggan-id').value =
+                opsiPelanggan[0].dataset.pelangganId;
+            document.getElementById('edit-id-pelanggan').value =
+                opsiPelanggan[0].dataset.idPelanggan || '';
+            return;
+        }
+
+        document.getElementById('edit-pelanggan-id').value = '';
+        document.getElementById('edit-id-pelanggan').value = '';
+    });
 
 // MENUTUP POPUP EDIT
 window.tutupEditBiayaInstalasi = function() {
@@ -4405,8 +4866,31 @@ document.getElementById('form-edit-biaya-instalasi')
         event.preventDefault();
 
         const form = this;
+        if (!form.elements['pelanggan_id'].value) {
+            await Swal.fire(
+                'Nama pelanggan tidak dikenali',
+                'Ketik nama pelanggan terdaftar secara lengkap.',
+                'warning'
+            );
+            return;
+        }
+
+        const nominalKosong = form.elements['nominal'].value.trim() === '';
+        if (nominalKosong) {
+            const konfirmasiReset = await Swal.fire({
+                title: 'Reset biaya instalasi?',
+                text: 'Pengaturan biaya instalasi beserta status, tanggal, dan keterangannya akan direset. Data pelanggan tetap tersimpan.',
+                icon: 'warning',
+                showCancelButton: true,
+                confirmButtonText: 'Ya, reset',
+                cancelButtonText: 'Batal'
+            });
+
+            if (!konfirmasiReset.isConfirmed) return;
+        }
+
         const formData = new FormData(form);
-        formData.append('action', 'edit');
+        formData.append('action', nominalKosong ? 'reset' : 'edit');
 
         try {
             const response = await fetch(apiBiayaInstalasi, {
@@ -4543,7 +5027,20 @@ async function hapusBiayaInstalasi(id) {
     }
 }
 
-document.addEventListener('DOMContentLoaded', muatBiayaInstalasi);
+document.addEventListener('DOMContentLoaded', function() {
+    const inputCariBiayaInstalasi = document.getElementById('search-biaya-instalasi');
+    let waktuTungguPencarian;
+
+    inputCariBiayaInstalasi.addEventListener('input', function() {
+        clearTimeout(waktuTungguPencarian);
+        waktuTungguPencarian = setTimeout(function() {
+            halamanBiayaInstalasi = 1;
+            tampilkanHalamanBiayaInstalasi();
+        }, 300);
+    });
+
+    muatBiayaInstalasi();
+});
 </script>
 
 </body>

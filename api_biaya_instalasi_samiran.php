@@ -85,7 +85,7 @@ if ($method === 'GET') {
             b.tanggal_instalasi,
             b.tanggal_bayar,
             b.keterangan,
-            CASE WHEN b.id IS NULL THEN 0 ELSE 1 END AS has_biaya
+            CASE WHEN b.id IS NULL OR b.nominal <= 0 THEN 0 ELSE 1 END AS has_biaya
         FROM pelanggan_salam p
         LEFT JOIN biaya_instalasi_samiran b
             ON b.pelanggan_id = p.id
@@ -116,6 +116,44 @@ if ($method === 'GET') {
 // PROSES SIMPAN / UBAH DATA
 if ($method === 'POST') {
     $action = $_POST['action'] ?? '';
+
+    if ($action === 'reset') {
+        $id = (int) ($_POST['id'] ?? 0);
+        $pelangganId = (int) ($_POST['pelanggan_id'] ?? 0);
+        $nominal = trim((string) ($_POST['nominal'] ?? ''));
+
+        if ($id <= 0 || $pelangganId <= 0 || $nominal !== '') {
+            kirimJson(false, 'Data reset biaya instalasi tidak valid.');
+        }
+
+        $stmt = $koneksi->prepare(
+            "UPDATE biaya_instalasi_samiran
+             SET nominal = 0,
+                 status_bayar = 'Belum Lunas',
+                 tanggal_instalasi = NULL,
+                 tanggal_bayar = NULL,
+                 keterangan = NULL
+             WHERE id = ? AND pelanggan_id = ? AND deleted_at IS NULL"
+        );
+
+        if (!$stmt) {
+            kirimJson(false, 'Gagal menyiapkan reset biaya instalasi.');
+        }
+
+        $stmt->bind_param('ii', $id, $pelangganId);
+
+        if (!$stmt->execute()) {
+            kirimJson(false, 'Gagal mereset biaya instalasi: ' . $stmt->error);
+        }
+
+        if ($stmt->affected_rows === 0) {
+            $stmt->close();
+            kirimJson(false, 'Data biaya instalasi tidak ditemukan atau sudah direset.');
+        }
+
+        $stmt->close();
+        kirimJson(true, 'Biaya instalasi berhasil direset.');
+    }
 
     // SIMPAN BIAYA INSTALASI
     if ($action === 'simpan') {
