@@ -2,17 +2,26 @@
 session_start();
 require_once __DIR__ . '/db_salam.php';
 require_once __DIR__ . '/helpers_salam.php';
+require_once __DIR__ . '/keuangan_bagihasil_helper.php';
 salamRequireSuperAdmin();
 
 date_default_timezone_set('Asia/Jakarta');
 
-function salamBindParams(mysqli_stmt $stmt, string $types, array &$params): void {
-    $refs = [];
-    foreach ($params as $key => &$value) {
-        $refs[$key] = &$value;
+if (!function_exists('salamBindParams')) {
+    function salamBindParams(mysqli_stmt $stmt, string $types, array &$params): void {
+        $refs = [];
+        foreach ($params as $key => &$value) {
+            $refs[$key] = &$value;
+        }
+        array_unshift($refs, $types);
+        call_user_func_array([$stmt, 'bind_param'], $refs);
     }
-    array_unshift($refs, $types);
-    call_user_func_array([$stmt, 'bind_param'], $refs);
+}
+
+if (!function_exists('numberPlain')) {
+    function numberPlain($value): string {
+        return number_format((float) $value, 0, ',', '.');
+    }
 }
 
 $bulanOptions = [
@@ -45,21 +54,13 @@ $rawTahunAwal = trim($_GET['tahun_awal'] ?? substr($periode, 0, 4));
 $rawBulanAkhir = trim($_GET['bulan_akhir'] ?? substr($periode, 5, 2));
 $rawTahunAkhir = trim($_GET['tahun_akhir'] ?? substr($periode, 0, 4));
 
-$periodeAwal = (preg_match('/^(0?[1-9]|1[0-2])$/', $rawBulanAwal) && preg_match('/^\d{4}$/', $rawTahunAwal))
-    ? sprintf('%04d-%02d', (int) $rawTahunAwal, (int) $rawBulanAwal)
-    : $periode;
-$periodeAkhir = (preg_match('/^(0?[1-9]|1[0-2])$/', $rawBulanAkhir) && preg_match('/^\d{4}$/', $rawTahunAkhir))
-    ? sprintf('%04d-%02d', (int) $rawTahunAkhir, (int) $rawBulanAkhir)
-    : $periode;
+$selectedTahunAwal = (preg_match('/^\d{4}$/', $rawTahunAwal)) ? (int) $rawTahunAwal : (int) substr($periode, 0, 4);
+$selectedBulanAwal = (preg_match('/^(0?[1-9]|1[0-2])$/', $rawBulanAwal)) ? sprintf('%02d', (int) $rawBulanAwal) : substr($periode, 5, 2);
+$selectedTahunAkhir = (preg_match('/^\d{4}$/', $rawTahunAkhir)) ? (int) $rawTahunAkhir : (int) substr($periode, 0, 4);
+$selectedBulanAkhir = (preg_match('/^(0?[1-9]|1[0-2])$/', $rawBulanAkhir)) ? sprintf('%02d', (int) $rawBulanAkhir) : substr($periode, 5, 2);
 
-if (strcmp($periodeAwal, $periodeAkhir) > 0) {
-    [$periodeAwal, $periodeAkhir] = [$periodeAkhir, $periodeAwal];
-}
-
-$selectedTahunAwal = (int) substr($periodeAwal, 0, 4);
-$selectedBulanAwal = substr($periodeAwal, 5, 2);
-$selectedTahunAkhir = (int) substr($periodeAkhir, 0, 4);
-$selectedBulanAkhir = substr($periodeAkhir, 5, 2);
+$periodeAwal = sprintf('%04d-%02d', $selectedTahunAwal, (int) $selectedBulanAwal);
+$periodeAkhir = sprintf('%04d-%02d', $selectedTahunAkhir, (int) $selectedBulanAkhir);
 
 $today = date('Y-m-d');
 $rawTanggalAwal = trim((string) ($_GET['tanggal_awal'] ?? $today));
@@ -70,9 +71,11 @@ $validDate = static function (string $value): bool {
 };
 $tanggalAwal = $validDate($rawTanggalAwal) ? $rawTanggalAwal : $today;
 $tanggalAkhir = $validDate($rawTanggalAkhir) ? $rawTanggalAkhir : $today;
-if ($tanggalAwal > $tanggalAkhir) {
-    [$tanggalAwal, $tanggalAkhir] = [$tanggalAkhir, $tanggalAwal];
-}
+
+// Validasi urutan rentang tanpa menukar posisi dropdown secara otomatis
+$isRentangTidakValid = ($filterMode === 'tanggal_bayar')
+    ? ($tanggalAwal > $tanggalAkhir)
+    : (strcmp($periodeAwal, $periodeAkhir) > 0);
 
 $statusBayar = $_GET['status_bayar'] ?? 'all';
 if ($filterMode === 'tanggal_bayar') {
@@ -146,47 +149,53 @@ if ($yearResult instanceof mysqli_result) {
 }
 $yearOptions = range($maxYear, $minYear);
 
-function salamNormalizeText(string $value): string {
-    $value = strtolower(trim($value));
-    $value = preg_replace('/[^a-z0-9]+/i', ' ', $value);
-    return trim(preg_replace('/\s+/', ' ', $value));
+if (!function_exists('salamNormalizeText')) {
+    function salamNormalizeText(string $value): string {
+        $value = strtolower(trim($value));
+        $value = preg_replace('/[^a-z0-9]+/i', ' ', $value);
+        return trim(preg_replace('/\s+/', ' ', $value));
+    }
 }
 
-function salamTextFuzzyMatch(string $needle, string $haystack): bool {
-    $needle = salamNormalizeText($needle);
-    $haystack = salamNormalizeText($haystack);
-    if ($needle === '') return true;
-    if ($haystack === '') return false;
-    if (strpos($haystack, $needle) !== false) return true;
+if (!function_exists('salamTextFuzzyMatch')) {
+    function salamTextFuzzyMatch(string $needle, string $haystack): bool {
+        $needle = salamNormalizeText($needle);
+        $haystack = salamNormalizeText($haystack);
+        if ($needle === '') return true;
+        if ($haystack === '') return false;
+        if (strpos($haystack, $needle) !== false) return true;
 
-    $needleWords = array_filter(explode(' ', $needle));
-    $haystackWords = array_filter(explode(' ', $haystack));
-    foreach ($needleWords as $needleWord) {
-        if (strlen($needleWord) < 4) continue;
-        foreach ($haystackWords as $haystackWord) {
-            if (abs(strlen($needleWord) - strlen($haystackWord)) > 2) continue;
-            if (levenshtein($needleWord, $haystackWord) <= 2) return true;
-            similar_text($needleWord, $haystackWord, $percent);
-            if ($percent >= 78) return true;
+        $needleWords = array_filter(explode(' ', $needle));
+        $haystackWords = array_filter(explode(' ', $haystack));
+        foreach ($needleWords as $needleWord) {
+            if (strlen($needleWord) < 4) continue;
+            foreach ($haystackWords as $haystackWord) {
+                if (abs(strlen($needleWord) - strlen($haystackWord)) > 2) continue;
+                if (levenshtein($needleWord, $haystackWord) <= 2) return true;
+                similar_text($needleWord, $haystackWord, $percent);
+                if ($percent >= 78) return true;
+            }
         }
+        return false;
     }
-    return false;
 }
 
-function salamRowMatchesSearch(array $row, string $search): bool {
-    if ($search === '') return true;
-    $fields = [
-        $row['nama'] ?? '',
-        $row['id_pelanggan'] ?? '',
-        $row['kode_pelanggan'] ?? '',
-        $row['nomor_pelanggan'] ?? '',
-        $row['paket'] ?? '',
-        $row['alamat'] ?? '',
-    ];
-    foreach ($fields as $field) {
-        if (salamTextFuzzyMatch($search, (string) $field)) return true;
+if (!function_exists('salamRowMatchesSearch')) {
+    function salamRowMatchesSearch(array $row, string $search): bool {
+        if ($search === '') return true;
+        $fields = [
+            $row['nama'] ?? '',
+            $row['id_pelanggan'] ?? '',
+            $row['kode_pelanggan'] ?? '',
+            $row['nomor_pelanggan'] ?? '',
+            $row['paket'] ?? '',
+            $row['alamat'] ?? '',
+        ];
+        foreach ($fields as $field) {
+            if (salamTextFuzzyMatch($search, (string) $field)) return true;
+        }
+        return false;
     }
-    return false;
 }
 
 $currentRangeSql = $filterMode === 'tanggal_bayar'
@@ -286,18 +295,21 @@ if ($alamatFilter !== 'all' && $alamatFilter !== '') {
 
 $where = 'WHERE ' . implode(' AND ', $conditions);
 $sql = "SELECT * FROM ({$baseLaporanSql}) AS laporan {$where} ORDER BY waktu ASC, alamat ASC, nama ASC, pelanggan_id ASC, id ASC";
-$stmt = $koneksi->prepare($sql);
-if (!$stmt) {
-    die('Query laporan multiwilayah gagal disiapkan: ' . $koneksi->error);
-}
-salamBindParams($stmt, $types, $params);
-$stmt->execute();
-$result = $stmt->get_result();
 $rows = [];
-while ($row = $result->fetch_assoc()) {
-    $rows[] = $row;
+
+if (!$isRentangTidakValid) {
+    $stmt = $koneksi->prepare($sql);
+    if (!$stmt) {
+        die('Query laporan multiwilayah gagal disiapkan: ' . $koneksi->error);
+    }
+    salamBindParams($stmt, $types, $params);
+    $stmt->execute();
+    $result = $stmt->get_result();
+    while ($row = $result->fetch_assoc()) {
+        $rows[] = $row;
+    }
+    $stmt->close();
 }
-$stmt->close();
 
 if ($search !== '') {
     $rows = array_values(array_filter($rows, function ($row) use ($search) {
@@ -370,7 +382,13 @@ if ($perPage === 'all') {
     $showingTo = min($offset + $perPage, $totalRows);
 }
 
+$activeTab = trim((string) ($_GET['tab'] ?? 'billing'));
+if (!in_array($activeTab, ['billing', 'keuangan', 'bagihasil'], true)) {
+    $activeTab = 'billing';
+}
+
 $filterParams = [
+    'tab' => $activeTab,
     'filter_mode' => $filterMode,
     'bulan_awal' => $selectedBulanAwal,
     'tahun_awal' => $selectedTahunAwal,
@@ -387,6 +405,66 @@ $filterParams = [
 $pageUrl = function (int $page) use ($filterParams): string {
     return 'laporan_salam.php?' . http_build_query(array_merge($filterParams, ['page' => $page]));
 };
+
+$tabUrl = function (string $tabName) use ($filterParams): string {
+    return 'laporan_salam.php?' . http_build_query(array_merge($filterParams, ['tab' => $tabName, 'page' => 1]));
+};
+
+// Data Rekapitulasi Keuangan & Bagi Hasil Internal
+$tglAwalFilter = $filterMode === 'tanggal_bayar' ? $tanggalAwal : null;
+$tglAkhirFilter = $filterMode === 'tanggal_bayar' ? $tanggalAkhir : null;
+
+$daftarBagiHasilConfig = salamGetKonfigurasiBagiHasil($koneksi);
+
+if ($isRentangTidakValid) {
+    $ringkasanKeuangan = [
+        'pemasukan' => [
+            'internet' => 0.0,
+            'instalasi' => 0.0,
+            'wifi_koin' => 0.0,
+            'lainnya' => 0.0,
+            'total_aktual' => 0.0,
+        ],
+        'pengeluaran' => [
+            'operasional' => 0.0,
+            'freelance' => 0.0,
+            'bagi_hasil' => 0.0,
+            'lainnya' => 0.0,
+            'total_aktual' => 0.0,
+        ],
+        'saldo_kas' => 0.0,
+        'bagi_hasil' => [
+            'alokasi_operasional_persen' => 5.0,
+            'alokasi_operasional_nominal' => 0.0,
+            'dasar_pendapatan_bersih' => 0.0,
+            'total_alokasi' => 0.0,
+            'total_dibayar' => 0.0,
+            'total_belum_dibayar' => 0.0,
+        ],
+    ];
+    $hitungBagiHasil = [
+        'periode_awal' => $periodeAwal,
+        'periode_akhir' => $periodeAkhir,
+        'pemasukan_kotor' => 0.0,
+        'persen_operasional' => 5.0,
+        'alokasi_operasional' => 0.0,
+        'dasar_bersih' => 0.0,
+        'items' => [],
+    ];
+    $riwayatPembayaranBagiHasil = [];
+    $transaksiKasList = [];
+} else {
+    $ringkasanKeuangan = salamGetRingkasanKeuanganLengkap($koneksi, $periodeAwal, $periodeAkhir, $filterMode, $tglAwalFilter, $tglAkhirFilter);
+    $hitungBagiHasil = salamHitungBagiHasilPeriode($koneksi, $periodeAwal, $periodeAkhir, $filterMode, $tglAwalFilter, $tglAkhirFilter);
+    $riwayatPembayaranBagiHasil = salamGetRiwayatPembayaranBagiHasil($koneksi, $periodeAwal, $periodeAkhir);
+    $transaksiKasList = salamGetDaftarTransaksiKas($koneksi, [
+        'periode_awal' => $periodeAwal,
+        'periode_akhir' => $periodeAkhir,
+        'tanggal_awal' => $tglAwalFilter,
+        'tanggal_akhir' => $tglAkhirFilter,
+        'limit' => 100,
+    ]);
+}
 
 $exportQuery = http_build_query([
     'filter_mode' => $filterMode,
@@ -410,6 +488,7 @@ $exportQuery = http_build_query([
     <title>Laporan Billing SAMIRAN / UKOOMED</title>
     <link rel="icon" href="logo_cleon.png" type="image/png">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
     <style>
         :root {
             --primary:#3498db;
@@ -1032,6 +1111,346 @@ $exportQuery = http_build_query([
             .table-actions .btn { flex-basis: 100%; }
             .period-selects { grid-template-columns: 1fr; }
         }
+
+        /* TAB NAVIGATION */
+        .report-nav-tabs {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            margin-bottom: 22px;
+            border-bottom: 2px solid #e2e8f0;
+            padding-bottom: 2px;
+            flex-wrap: wrap;
+        }
+        .report-nav-tab {
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            padding: 11px 20px;
+            background: #ffffff;
+            color: #4a5568;
+            font-size: 14px;
+            font-weight: 700;
+            text-decoration: none;
+            border-radius: 9px 9px 0 0;
+            border: 1px solid #e2e8f0;
+            border-bottom: none;
+            transition: all .2s ease;
+            position: relative;
+            bottom: -2px;
+        }
+        .report-nav-tab:hover {
+            color: var(--primary);
+            background: #f8fafc;
+        }
+        .report-nav-tab.active {
+            color: #ffffff;
+            background: var(--primary);
+            border-color: var(--primary);
+            box-shadow: 0 4px 12px rgba(52, 152, 219, .25);
+        }
+
+        /* 7 FINANCIAL STAT CARDS */
+        .stats-cards-7 {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+            gap: 12px;
+            margin-bottom: 24px;
+        }
+        .stat-card-sm {
+            background: #ffffff;
+            padding: 16px 14px;
+            border-radius: 10px;
+            box-shadow: 0 4px 12px rgba(0,0,0,.05);
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            text-align: center;
+            border-left: 4px solid var(--primary);
+            transition: transform .15s ease, box-shadow .15s ease;
+            min-height: 86px;
+        }
+        .stat-card-sm:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 6px 16px rgba(0,0,0,.08);
+        }
+        .stat-card-sm.border-primary { border-left-color: var(--primary); }
+        .stat-card-sm.border-success { border-left-color: var(--success); }
+        .stat-card-sm.border-danger { border-left-color: var(--danger); }
+        .stat-card-sm.border-purple { border-left-color: var(--purple); }
+        .stat-card-sm.border-warning { border-left-color: var(--warning); }
+        .stat-card-sm h4 {
+            margin: 0;
+            font-size: 18px;
+            font-weight: 800;
+            color: var(--secondary);
+            line-height: 1.25;
+            text-align: center;
+            word-break: break-word;
+        }
+        .stat-card-sm p {
+            margin: 6px 0 0;
+            font-size: 11.5px;
+            font-weight: 600;
+            color: var(--gray);
+            line-height: 1.25;
+            text-align: center;
+        }
+
+        /* BREAKDOWN CARDS */
+        .breakdown-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 18px;
+            margin-bottom: 26px;
+        }
+        .breakdown-card {
+            background: #ffffff;
+            border-radius: 12px;
+            padding: 20px;
+            box-shadow: 0 4px 12px rgba(0,0,0,.05);
+            border: 1px solid #edf2f7;
+        }
+        .breakdown-card-head {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding-bottom: 12px;
+            border-bottom: 1px solid #edf2f7;
+            margin-bottom: 14px;
+        }
+        .breakdown-card-head h3 {
+            margin: 0;
+            font-size: 16px;
+            color: var(--secondary);
+            font-weight: 700;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+        .breakdown-list {
+            list-style: none;
+            padding: 0;
+            margin: 0;
+        }
+        .breakdown-item {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 10px 0;
+            border-bottom: 1px solid #f1f5f9;
+            font-size: 13px;
+        }
+        .breakdown-item:last-child {
+            border-bottom: none;
+        }
+        .breakdown-label {
+            color: #475569;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            font-weight: 500;
+        }
+        .breakdown-val {
+            font-weight: 700;
+            color: var(--dark);
+        }
+        .breakdown-total {
+            margin-top: 14px;
+            padding: 12px 14px;
+            background: #f8fafc;
+            border-radius: 8px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            font-weight: 800;
+            font-size: 14.5px;
+            color: var(--secondary);
+            border: 1px dashed #cbd5e1;
+        }
+
+        /* BAGI HASIL FLOW STEP BAR */
+        .flow-steps {
+            background: #ffffff;
+            border-radius: 12px;
+            padding: 20px 24px;
+            box-shadow: 0 4px 12px rgba(0,0,0,.05);
+            border: 1px solid #edf2f7;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 12px;
+            margin-bottom: 24px;
+            flex-wrap: wrap;
+        }
+        .flow-step-box {
+            flex: 1;
+            min-width: 190px;
+            background: #f8fafc;
+            border: 1px solid #e2e8f0;
+            border-radius: 9px;
+            padding: 14px 16px;
+            text-align: center;
+        }
+        .flow-step-box.highlight {
+            background: #f0fdf4;
+            border-color: #86efac;
+        }
+        .flow-step-title {
+            font-size: 12px;
+            font-weight: 700;
+            color: var(--gray);
+            text-transform: uppercase;
+            letter-spacing: .5px;
+            margin-bottom: 6px;
+        }
+        .flow-step-val {
+            font-size: 19px;
+            font-weight: 800;
+            color: var(--secondary);
+        }
+        .flow-step-box.highlight .flow-step-val {
+            color: #15803d;
+        }
+        .flow-arrow {
+            font-size: 20px;
+            color: #94a3b8;
+            flex-shrink: 0;
+        }
+
+        /* SECTION BAR & BUTTONS */
+        .section-bar {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 14px;
+            flex-wrap: wrap;
+            gap: 10px;
+        }
+        .section-bar h2 {
+            margin: 0;
+            font-size: 19px;
+            color: var(--secondary);
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+        .section-bar-actions {
+            display: flex;
+            gap: 8px;
+            align-items: center;
+            flex-wrap: wrap;
+        }
+
+        /* CUSTOM MODAL */
+        .modal-overlay {
+            display: none;
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(15, 23, 42, .6);
+            z-index: 9999;
+            align-items: center;
+            justify-content: center;
+            padding: 16px;
+            backdrop-filter: blur(2px);
+        }
+        .modal-overlay.open {
+            display: flex;
+        }
+        .modal-card {
+            background: #ffffff;
+            border-radius: 14px;
+            width: 100%;
+            max-width: 580px;
+            max-height: 90vh;
+            overflow-y: auto;
+            box-shadow: 0 20px 40px rgba(0,0,0,.25);
+            animation: modalFadeIn .2s ease-out;
+        }
+        @keyframes modalFadeIn {
+            from { opacity: 0; transform: scale(.95); }
+            to { opacity: 1; transform: scale(1); }
+        }
+        .modal-card-head {
+            padding: 16px 22px;
+            border-bottom: 1px solid #e2e8f0;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            background: #f8fafc;
+            border-radius: 14px 14px 0 0;
+        }
+        .modal-card-head h3 {
+            margin: 0;
+            font-size: 17px;
+            color: var(--secondary);
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+        .modal-card-close {
+            background: transparent;
+            border: 0;
+            font-size: 20px;
+            color: var(--gray);
+            cursor: pointer;
+            padding: 4px;
+            line-height: 1;
+        }
+        .modal-card-close:hover {
+            color: var(--danger);
+        }
+        .modal-card-body {
+            padding: 20px 22px;
+        }
+        .modal-card-foot {
+            padding: 14px 22px;
+            border-top: 1px solid #e2e8f0;
+            background: #f8fafc;
+            display: flex;
+            justify-content: flex-end;
+            gap: 10px;
+            border-radius: 0 0 14px 14px;
+        }
+        .form-row {
+            margin-bottom: 14px;
+        }
+        .form-row label {
+            display: block;
+            margin-bottom: 6px;
+            font-weight: 700;
+            font-size: 12.5px;
+            color: #334155;
+        }
+        .form-row input,
+        .form-row select,
+        .form-row textarea {
+            width: 100%;
+            border: 1px solid #cbd5e1;
+            border-radius: 8px;
+            padding: 9px 12px;
+            font-size: 13.5px;
+            color: var(--dark);
+        }
+        .form-row textarea {
+            min-height: 70px;
+            resize: vertical;
+        }
+        .form-row-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 12px;
+        }
+
+        @media (max-width: 900px) {
+            .breakdown-grid { grid-template-columns: 1fr; }
+            .flow-steps { flex-direction: column; align-items: stretch; }
+            .flow-arrow { transform: rotate(90deg); margin: 6px auto; }
+        }
     </style>
 </head>
 <body>
@@ -1047,14 +1466,27 @@ $exportQuery = http_build_query([
         <div class="page-title">
             <div>
                 <h2>Laporan Billing SAMIRAN / UKOOMED</h2>
-
             </div>
+        </div>
+
+        <!-- NAVIGASI TAB UTAMA -->
+        <div class="report-nav-tabs">
+            <a href="<?= htmlspecialchars($tabUrl('billing')); ?>" class="report-nav-tab <?= $activeTab === 'billing' ? 'active' : ''; ?>">
+                <i class="fas fa-file-invoice-dollar"></i> Laporan Billing
+            </a>
+            <a href="<?= htmlspecialchars($tabUrl('keuangan')); ?>" class="report-nav-tab <?= $activeTab === 'keuangan' ? 'active' : ''; ?>">
+                <i class="fas fa-wallet"></i> Rekapitulasi Keuangan
+            </a>
+            <a href="<?= htmlspecialchars($tabUrl('bagihasil')); ?>" class="report-nav-tab <?= $activeTab === 'bagihasil' ? 'active' : ''; ?>">
+                <i class="fas fa-hand-holding-usd"></i> Bagi Hasil Internal
+            </a>
         </div>
 
         <div class="filter-panel">
             <form method="get" id="filterForm">
+                <input type="hidden" name="tab" value="<?= htmlspecialchars($activeTab); ?>">
                 <input type="hidden" name="page" value="1">
-                <div class="filter-grid">
+                <div class="filter-grid" style="<?= $activeTab !== 'billing' ? 'grid-template-columns: 1fr 1.3fr 1.3fr auto;' : ''; ?>">
                     <div>
                         <label for="filter_mode">Filter Berdasarkan</label>
                         <select id="filter_mode" name="filter_mode">
@@ -1100,211 +1532,1063 @@ $exportQuery = http_build_query([
                         <label for="tanggal_akhir">Sampai Tanggal Bayar</label>
                         <input type="date" id="tanggal_akhir" name="tanggal_akhir" value="<?= htmlspecialchars($tanggalAkhir); ?>">
                     </div>
-                    <div>
-                        <label for="status_bayar">Status Bayar</label>
-                        <select id="status_bayar" name="status_bayar">
-                            <option value="all" <?= $statusBayar === 'all' ? 'selected' : ''; ?>>Semua</option>
-                            <option value="Lunas" <?= $statusBayar === 'Lunas' ? 'selected' : ''; ?>>Lunas</option>
-                            <option value="Belum Lunas" <?= $statusBayar === 'Belum Lunas' ? 'selected' : ''; ?>>Belum Lunas</option>
-                        </select>
-                    </div>
-                    <div>
-                        <label for="status_pelanggan">Status Pelanggan</label>
-                        <select id="status_pelanggan" name="status_pelanggan">
-                            <option value="all" <?= $statusPelanggan === 'all' ? 'selected' : ''; ?>>Semua</option>
-                            <option value="Aktif" <?= $statusPelanggan === 'Aktif' ? 'selected' : ''; ?>>Aktif</option>
-                            <option value="Tidak Aktif" <?= $statusPelanggan === 'Tidak Aktif' ? 'selected' : ''; ?>>Tidak Aktif</option>
-                        </select>
-                    </div>
 
-                    <div>
-                        <label for="search">Cari Pelanggan</label>
-                        <input type="text" id="search" name="search" value="<?= htmlspecialchars($search); ?>" placeholder="Nama / ID / alamat / paket">
-                    </div>
+                    <?php if ($activeTab === 'billing'): ?>
+                        <div>
+                            <label for="status_bayar">Status Bayar</label>
+                            <select id="status_bayar" name="status_bayar">
+                                <option value="all" <?= $statusBayar === 'all' ? 'selected' : ''; ?>>Semua</option>
+                                <option value="Lunas" <?= $statusBayar === 'Lunas' ? 'selected' : ''; ?>>Lunas</option>
+                                <option value="Belum Lunas" <?= $statusBayar === 'Belum Lunas' ? 'selected' : ''; ?>>Belum Lunas</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label for="status_pelanggan">Status Pelanggan</label>
+                            <select id="status_pelanggan" name="status_pelanggan">
+                                <option value="all" <?= $statusPelanggan === 'all' ? 'selected' : ''; ?>>Semua</option>
+                                <option value="Aktif" <?= $statusPelanggan === 'Aktif' ? 'selected' : ''; ?>>Aktif</option>
+                                <option value="Tidak Aktif" <?= $statusPelanggan === 'Tidak Aktif' ? 'selected' : ''; ?>>Tidak Aktif</option>
+                            </select>
+                        </div>
+
+                        <div>
+                            <label for="search">Cari Pelanggan</label>
+                            <input type="text" id="search" name="search" value="<?= htmlspecialchars($search); ?>" placeholder="Nama / ID / alamat / paket">
+                        </div>
+                    <?php endif; ?>
+
                     <div class="filter-actions">
                         <button type="submit" class="btn btn-primary"><i class="fas fa-filter"></i> Tampilkan</button>
-                        <a class="btn btn-muted" href="laporan_salam.php"><i class="fas fa-sync-alt"></i> Reset</a>
+                        <a class="btn btn-muted" href="laporan_salam.php?tab=<?= htmlspecialchars($activeTab); ?>"><i class="fas fa-sync-alt"></i> Reset</a>
                     </div>
                 </div>
             </form>
         </div>
 
-        <div class="stats-cards">
-            <div class="stat-card"><div class="icon bg-primary"><i class="fas fa-users"></i></div><div><h3><?= $totalPelanggan; ?></h3><p>Total data</p></div></div>
-            <div class="stat-card"><div class="icon bg-success"><i class="fas fa-check-circle"></i></div><div><h3><?= $totalLunas; ?></h3><p>Lunas</p></div></div>
-            <div class="stat-card"><div class="icon bg-danger"><i class="fas fa-clock"></i></div><div><h3><?= $totalBelumLunas; ?></h3><p>Belum lunas</p></div></div>
-            <div class="stat-card"><div class="icon bg-purple"><i class="fas fa-money-bill-wave"></i></div><div><h3><?= salamRupiah($totalTagihan); ?></h3><p>Total tagihan berjalan</p></div></div>
-            <div class="stat-card"><div class="icon bg-warning"><i class="fas fa-receipt"></i></div><div><h3><?= salamRupiah($totalDibayar); ?></h3><p>Total nominal dibayar</p></div></div>
-        </div>
-
-        <div class="table-section">
-            <div class="table-header">
+        <?php if ($isRentangTidakValid): ?>
+            <div style="background:#fff3cd; color:#856404; border:1px solid #ffeeba; border-left:4px solid #f39c12; padding:14px 18px; border-radius:8px; margin-bottom:20px; display:flex; align-items:center; gap:12px; font-size:14px;">
+                <i class="fas fa-exclamation-triangle" style="font-size:22px; color:#d97706; flex-shrink:0;"></i>
                 <div>
-                    <h2><i class="fas fa-list-ul"></i> Detail Laporan <?= htmlspecialchars($periodeLabel); ?></h2>
-                </div>
-                <div class="table-actions">
-                    <form method="get" class="rows-control">
-                        <input type="hidden" name="filter_mode" value="<?= htmlspecialchars($filterMode); ?>">
-                        <input type="hidden" name="bulan_awal" value="<?= htmlspecialchars($selectedBulanAwal); ?>">
-                        <input type="hidden" name="tahun_awal" value="<?= htmlspecialchars((string) $selectedTahunAwal); ?>">
-                        <input type="hidden" name="bulan_akhir" value="<?= htmlspecialchars($selectedBulanAkhir); ?>">
-                        <input type="hidden" name="tahun_akhir" value="<?= htmlspecialchars((string) $selectedTahunAkhir); ?>">
-                        <input type="hidden" name="tanggal_awal" value="<?= htmlspecialchars($tanggalAwal); ?>">
-                        <input type="hidden" name="tanggal_akhir" value="<?= htmlspecialchars($tanggalAkhir); ?>">
-                        <input type="hidden" name="status_bayar" value="<?= htmlspecialchars($statusBayar); ?>">
-                        <input type="hidden" name="status_pelanggan" value="<?= htmlspecialchars($statusPelanggan); ?>">
-                        <input type="hidden" name="alamat" value="<?= htmlspecialchars($alamatFilter); ?>">
-                        <input type="hidden" name="search" value="<?= htmlspecialchars($search); ?>">
-                        <input type="hidden" name="page" value="1">
-                        <label for="per_page">Tampilkan</label>
-                        <select id="per_page" name="per_page" onchange="this.form.submit()">
-                            <option value="10" <?= $perPage === 10 ? 'selected' : ''; ?>>10</option>
-                            <option value="25" <?= $perPage === 25 ? 'selected' : ''; ?>>25</option>
-                            <option value="50" <?= $perPage === 50 ? 'selected' : ''; ?>>50</option>
-                            <option value="100" <?= $perPage === 100 ? 'selected' : ''; ?>>100</option>
-                            <option value="all" <?= $perPage === 'all' ? 'selected' : ''; ?>>Semua</option>
-                        </select>
-                    </form>
-                    <a class="btn btn-excel" href="export_laporan_salam.php?format=excel&<?= htmlspecialchars($exportQuery); ?>"><i class="fas fa-file-excel"></i> Excel Keuangan</a>
-                    <a class="btn btn-pdf" target="_blank" href="export_laporan_salam.php?format=pdf&<?= htmlspecialchars($exportQuery); ?>"><i class="fas fa-file-pdf"></i> PDF Keuangan</a>
-                    <a class="btn btn-excel" href="export_data_pelanggan_salam.php?format=excel&<?= htmlspecialchars($exportQuery); ?>"><i class="fas fa-address-book"></i> Excel Data Lengkap</a>
-                    <a class="btn btn-pdf" target="_blank" href="export_data_pelanggan_salam.php?format=pdf&<?= htmlspecialchars($exportQuery); ?>"><i class="fas fa-file-pdf"></i> PDF Data Lengkap</a>
+                    <strong>Rentang Periode Tidak Valid:</strong>
+                    Periode awal (<strong><?= htmlspecialchars($filterMode === 'tanggal_bayar' ? $tanggalAwalLabel : salamBulananIndonesia($periodeAwal . '-01', false)); ?></strong>) lebih besar dari periode akhir (<strong><?= htmlspecialchars($filterMode === 'tanggal_bayar' ? $tanggalAkhirLabel : salamBulananIndonesia($periodeAkhir . '-01', false)); ?></strong>). Data tidak ditemukan. Silakan sesuaikan kembali pilihan Dari Periode dan Sampai Periode.
                 </div>
             </div>
+        <?php endif; ?>
 
-            <div class="table-wrap">
-                <table class="modern-table">
-                    <colgroup>
-                        <col class="col-no">
-                        <col class="col-id">
-                        <col class="col-kode">
-                        <col class="col-nama">
-                        <col class="col-alamat">
-                        <col class="col-wa">
-                        <col class="col-paket">
-                        <col class="col-periode">
-                        <col class="col-masa">
-                        <col class="col-tarif">
-                        <col class="col-status-bayar">
-                        <col class="col-status-pelanggan">
-                        <col class="col-tanggal">
-                        <col class="col-dibayar">
-                    </colgroup>
-                    <thead>
-                        <tr>
-                            <th>No</th>
-                            <th>ID<br>Pelanggan</th>
-                            <th>Kode</th>
-                            <th>Nama</th>
-                            <th>Alamat</th>
-                            <th>No.<br>WhatsApp</th>
-                            <th>Paket</th>
-                            <th>Periode</th>
-                            <th>Masa<br>Aktif</th>
-                            <th>Tarif</th>
-                            <th>Status<br>Bayar</th>
-                            <th>Status<br>Pelanggan</th>
-                            <th>Tanggal<br>Bayar</th>
-                            <th>Nominal<br>Dibayar</th>
-                        </tr>
-                    </thead>
-                    <tbody>
-                        <?php if (!$pagedRows): ?>
-                            <tr><td colspan="14" class="empty-state">Tidak ada data untuk filter ini.</td></tr>
-                        <?php else: ?>
-                            <?php $no = $startNo; foreach ($pagedRows as $row): ?>
+        <?php if ($activeTab === 'billing'): ?>
+            <div class="stats-cards">
+                <div class="stat-card"><div class="icon bg-primary"><i class="fas fa-users"></i></div><div><h3><?= $totalPelanggan; ?></h3><p>Total data</p></div></div>
+                <div class="stat-card"><div class="icon bg-success"><i class="fas fa-check-circle"></i></div><div><h3><?= $totalLunas; ?></h3><p>Lunas</p></div></div>
+                <div class="stat-card"><div class="icon bg-danger"><i class="fas fa-clock"></i></div><div><h3><?= $totalBelumLunas; ?></h3><p>Belum lunas</p></div></div>
+                <div class="stat-card"><div class="icon bg-purple"><i class="fas fa-money-bill-wave"></i></div><div><h3><?= salamRupiah($totalTagihan); ?></h3><p>Total tagihan berjalan</p></div></div>
+                <div class="stat-card"><div class="icon bg-warning"><i class="fas fa-receipt"></i></div><div><h3><?= salamRupiah($totalDibayar); ?></h3><p>Total nominal dibayar</p></div></div>
+            </div>
+
+            <div class="table-section">
+                <div class="table-header">
+                    <div>
+                        <h2><i class="fas fa-list-ul"></i> Detail Laporan <?= htmlspecialchars($periodeLabel); ?></h2>
+                    </div>
+                    <div class="table-actions">
+                        <form method="get" class="rows-control">
+                            <input type="hidden" name="tab" value="billing">
+                            <input type="hidden" name="filter_mode" value="<?= htmlspecialchars($filterMode); ?>">
+                            <input type="hidden" name="bulan_awal" value="<?= htmlspecialchars($selectedBulanAwal); ?>">
+                            <input type="hidden" name="tahun_awal" value="<?= htmlspecialchars((string) $selectedTahunAwal); ?>">
+                            <input type="hidden" name="bulan_akhir" value="<?= htmlspecialchars($selectedBulanAkhir); ?>">
+                            <input type="hidden" name="tahun_akhir" value="<?= htmlspecialchars((string) $selectedTahunAkhir); ?>">
+                            <input type="hidden" name="tanggal_awal" value="<?= htmlspecialchars($tanggalAwal); ?>">
+                            <input type="hidden" name="tanggal_akhir" value="<?= htmlspecialchars($tanggalAkhir); ?>">
+                            <input type="hidden" name="status_bayar" value="<?= htmlspecialchars($statusBayar); ?>">
+                            <input type="hidden" name="status_pelanggan" value="<?= htmlspecialchars($statusPelanggan); ?>">
+                            <input type="hidden" name="alamat" value="<?= htmlspecialchars($alamatFilter); ?>">
+                            <input type="hidden" name="search" value="<?= htmlspecialchars($search); ?>">
+                            <input type="hidden" name="page" value="1">
+                            <label for="per_page">Tampilkan</label>
+                            <select id="per_page" name="per_page" onchange="this.form.submit()">
+                                <option value="10" <?= $perPage === 10 ? 'selected' : ''; ?>>10</option>
+                                <option value="25" <?= $perPage === 25 ? 'selected' : ''; ?>>25</option>
+                                <option value="50" <?= $perPage === 50 ? 'selected' : ''; ?>>50</option>
+                                <option value="100" <?= $perPage === 100 ? 'selected' : ''; ?>>100</option>
+                                <option value="all" <?= $perPage === 'all' ? 'selected' : ''; ?>>Semua</option>
+                            </select>
+                        </form>
+                        <a class="btn btn-excel" href="export_laporan_salam.php?format=excel&<?= htmlspecialchars($exportQuery); ?>"><i class="fas fa-file-excel"></i> Excel Keuangan</a>
+                        <a class="btn btn-pdf" target="_blank" href="export_laporan_salam.php?format=pdf&<?= htmlspecialchars($exportQuery); ?>"><i class="fas fa-file-pdf"></i> PDF Keuangan</a>
+                        <a class="btn btn-excel" href="export_data_pelanggan_salam.php?format=excel&<?= htmlspecialchars($exportQuery); ?>"><i class="fas fa-address-book"></i> Excel Data Lengkap</a>
+                        <a class="btn btn-pdf" target="_blank" href="export_data_pelanggan_salam.php?format=pdf&<?= htmlspecialchars($exportQuery); ?>"><i class="fas fa-file-pdf"></i> PDF Data Lengkap</a>
+                    </div>
+                </div>
+
+                <div class="table-wrap">
+                    <table class="modern-table">
+                        <colgroup>
+                            <col class="col-no">
+                            <col class="col-id">
+                            <col class="col-kode">
+                            <col class="col-nama">
+                            <col class="col-alamat">
+                            <col class="col-wa">
+                            <col class="col-paket">
+                            <col class="col-periode">
+                            <col class="col-masa">
+                            <col class="col-tarif">
+                            <col class="col-status-bayar">
+                            <col class="col-status-pelanggan">
+                            <col class="col-tanggal">
+                            <col class="col-dibayar">
+                        </colgroup>
+                        <thead>
+                            <tr>
+                                <th>No</th>
+                                <th>ID<br>Pelanggan</th>
+                                <th>Kode</th>
+                                <th>Nama</th>
+                                <th>Alamat</th>
+                                <th>No.<br>WhatsApp</th>
+                                <th>Paket</th>
+                                <th>Periode</th>
+                                <th>Masa<br>Aktif</th>
+                                <th>Tarif</th>
+                                <th>Status<br>Bayar</th>
+                                <th>Status<br>Pelanggan</th>
+                                <th>Tanggal<br>Bayar</th>
+                                <th>Nominal<br>Dibayar</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <?php if (!$pagedRows): ?>
                                 <tr>
-                                    <td><?= $no++; ?></td>
-                                    <td><span class="id-pill"><?= htmlspecialchars($row['id_pelanggan'] ?: '-'); ?></span></td>
-                                    <td><?= htmlspecialchars($row['kode_pelanggan'] ?: '-'); ?></td>
-                                    <td><span class="name-cell"><?= htmlspecialchars($row['nama']); ?></span></td>
-                                    <td><?= htmlspecialchars($row['alamat'] ?: '-'); ?></td>
-                                    <td><?= htmlspecialchars($row['nomor_pelanggan'] ?: '-'); ?></td>
-                                    <td><?= htmlspecialchars($row['paket']); ?></td>
-                                    <td><?= htmlspecialchars(salamBulananIndonesia($row['waktu'] ?? null, false)); ?></td>
-                                    <td><?= htmlspecialchars(salamBulananIndonesia($row['langganan_selesai'] ?? null, true)); ?></td>
-                                    <td><span class="money"><?= htmlspecialchars(salamRupiah($row['tarif_langganan'] ?? 0)); ?></span></td>
-                                    <td><span class="badge <?= ($row['status_bayar'] ?? '') === 'Lunas' ? 'badge-success' : 'badge-danger'; ?>"><?= htmlspecialchars($row['status_bayar'] ?? '-'); ?></span></td>
-                                    <td><span class="badge <?= ($row['status_pelanggan'] ?? '') === 'Aktif' ? 'badge-success' : 'badge-muted'; ?>"><?= htmlspecialchars($row['status_pelanggan'] ?? '-'); ?></span></td>
-                                    <td><?= htmlspecialchars(salamBulananIndonesia($row['tanggal_bayar'] ?? null, true)); ?></td>
-                                    <td><span class="money"><?= htmlspecialchars(salamRupiah($row['nominal_dibayar'] ?? 0)); ?></span></td>
+                                    <td colspan="14" class="empty-state">
+                                        <i class="fas fa-search" style="font-size:28px; margin-bottom:10px; display:block; color:#cbd5e1;"></i>
+                                        <div style="font-size:15px; font-weight:700; color:var(--dark);">Data Tidak Ditemukan</div>
+                                        <div style="font-size:13px; color:var(--gray); margin-top:4px;">
+                                            <?= $isRentangTidakValid ? 'Rentang periode tidak valid. Silakan sesuaikan Dari Periode dan Sampai Periode.' : 'Tidak ada data billing pelanggan untuk periode ' . htmlspecialchars($periodeLabel) . '.'; ?>
+                                        </div>
+                                    </td>
                                 </tr>
-                            <?php endforeach; ?>
-                        <?php endif; ?>
-                    </tbody>
-                </table>
-            </div>
+                            <?php else: ?>
+                                <?php $no = $startNo; foreach ($pagedRows as $row): ?>
+                                    <tr>
+                                        <td><?= $no++; ?></td>
+                                        <td><span class="id-pill"><?= htmlspecialchars($row['id_pelanggan'] ?: '-'); ?></span></td>
+                                        <td><?= htmlspecialchars($row['kode_pelanggan'] ?: '-'); ?></td>
+                                        <td><span class="name-cell"><?= htmlspecialchars($row['nama']); ?></span></td>
+                                        <td><?= htmlspecialchars($row['alamat'] ?: '-'); ?></td>
+                                        <td><?= htmlspecialchars($row['nomor_pelanggan'] ?: '-'); ?></td>
+                                        <td><?= htmlspecialchars($row['paket']); ?></td>
+                                        <td><?= htmlspecialchars(salamBulananIndonesia($row['waktu'] ?? null, false)); ?></td>
+                                        <td><?= htmlspecialchars(salamBulananIndonesia($row['langganan_selesai'] ?? null, true)); ?></td>
+                                        <td><span class="money"><?= htmlspecialchars(salamRupiah($row['tarif_langganan'] ?? 0)); ?></span></td>
+                                        <td><span class="badge <?= ($row['status_bayar'] ?? '') === 'Lunas' ? 'badge-success' : 'badge-danger'; ?>"><?= htmlspecialchars($row['status_bayar'] ?? '-'); ?></span></td>
+                                        <td><span class="badge <?= ($row['status_pelanggan'] ?? '') === 'Aktif' ? 'badge-success' : 'badge-muted'; ?>"><?= htmlspecialchars($row['status_pelanggan'] ?? '-'); ?></span></td>
+                                        <td><?= htmlspecialchars(salamBulananIndonesia($row['tanggal_bayar'] ?? null, true)); ?></td>
+                                        <td><span class="money"><?= htmlspecialchars(salamRupiah($row['nominal_dibayar'] ?? 0)); ?></span></td>
+                                    </tr>
+                                <?php endforeach; ?>
+                            <?php endif; ?>
+                        </tbody>
+                    </table>
+                </div>
 
-            <div class="mobile-report-list">
-                <?php if (!$pagedRows): ?>
-                    <div class="report-card empty-state">Tidak ada data untuk filter ini.</div>
-                <?php else: ?>
-                    <?php $mobileNo = $startNo; foreach ($pagedRows as $row): ?>
-                        <div class="report-card">
-                            <div class="report-card-head">
-                                <div>
-                                    <div class="report-card-name"><?= $mobileNo++; ?>. <?= htmlspecialchars($row['nama']); ?></div>
-                                    <span class="report-card-id"><?= htmlspecialchars($row['id_pelanggan'] ?: '-'); ?> / <?= htmlspecialchars($row['kode_pelanggan'] ?: '-'); ?></span>
-                                </div>
-                                <div class="report-card-status">
-                                    <span class="badge <?= ($row['status_bayar'] ?? '') === 'Lunas' ? 'badge-success' : 'badge-danger'; ?>"><?= htmlspecialchars($row['status_bayar'] ?? '-'); ?></span>
-                                    <span class="badge <?= ($row['status_pelanggan'] ?? '') === 'Aktif' ? 'badge-success' : 'badge-muted'; ?>"><?= htmlspecialchars($row['status_pelanggan'] ?? '-'); ?></span>
-                                </div>
-                            </div>
-                            <div class="report-card-body">
-                                <div class="report-row"><span class="report-info-label">Alamat</span><span class="report-info-value"><?= htmlspecialchars($row['alamat'] ?: '-'); ?></span></div>
-                                <div class="report-row"><span class="report-info-label">No. WhatsApp</span><span class="report-info-value"><?= htmlspecialchars($row['nomor_pelanggan'] ?: '-'); ?></span></div>
-                                <div class="report-row"><span class="report-info-label">Paket</span><span class="report-info-value"><?= htmlspecialchars($row['paket']); ?></span></div>
-                                <div class="report-row"><span class="report-info-label">Periode</span><span class="report-info-value"><?= htmlspecialchars(salamBulananIndonesia($row['waktu'] ?? null, false)); ?></span></div>
-                                <div class="report-row"><span class="report-info-label">Masa Aktif</span><span class="report-info-value"><?= htmlspecialchars(salamBulananIndonesia($row['langganan_selesai'] ?? null, true)); ?></span></div>
-                                <div class="report-row"><span class="report-info-label">Tanggal Bayar</span><span class="report-info-value"><?= htmlspecialchars(salamBulananIndonesia($row['tanggal_bayar'] ?? null, true)); ?></span></div>
-                                <div class="report-row money-row"><span class="report-info-label">Tarif</span><span class="report-info-value money"><?= htmlspecialchars(salamRupiah($row['tarif_langganan'] ?? 0)); ?></span></div>
-                                <div class="report-row money-row"><span class="report-info-label">Nominal Dibayar</span><span class="report-info-value money"><?= htmlspecialchars(salamRupiah($row['nominal_dibayar'] ?? 0)); ?></span></div>
+                <div class="mobile-report-list">
+                    <?php if (!$pagedRows): ?>
+                        <div class="report-card empty-state">
+                            <i class="fas fa-search" style="font-size:24px; margin-bottom:8px; display:block; color:#cbd5e1;"></i>
+                            <div style="font-size:14px; font-weight:700; color:var(--dark);">Data Tidak Ditemukan</div>
+                            <div style="font-size:12px; color:var(--gray); margin-top:4px;">
+                                <?= $isRentangTidakValid ? 'Rentang periode tidak valid.' : 'Tidak ada data billing pelanggan untuk periode ' . htmlspecialchars($periodeLabel) . '.'; ?>
                             </div>
                         </div>
-                    <?php endforeach; ?>
+                    <?php else: ?>
+                        <?php $mobileNo = $startNo; foreach ($pagedRows as $row): ?>
+                            <div class="report-card">
+                                <div class="report-card-head">
+                                    <div>
+                                        <div class="report-card-name"><?= $mobileNo++; ?>. <?= htmlspecialchars($row['nama']); ?></div>
+                                        <span class="report-card-id"><?= htmlspecialchars($row['id_pelanggan'] ?: '-'); ?> / <?= htmlspecialchars($row['kode_pelanggan'] ?: '-'); ?></span>
+                                    </div>
+                                    <div class="report-card-status">
+                                        <span class="badge <?= ($row['status_bayar'] ?? '') === 'Lunas' ? 'badge-success' : 'badge-danger'; ?>"><?= htmlspecialchars($row['status_bayar'] ?? '-'); ?></span>
+                                        <span class="badge <?= ($row['status_pelanggan'] ?? '') === 'Aktif' ? 'badge-success' : 'badge-muted'; ?>"><?= htmlspecialchars($row['status_pelanggan'] ?? '-'); ?></span>
+                                    </div>
+                                </div>
+                                <div class="report-card-body">
+                                    <div class="report-row"><span class="report-info-label">Alamat</span><span class="report-info-value"><?= htmlspecialchars($row['alamat'] ?: '-'); ?></span></div>
+                                    <div class="report-row"><span class="report-info-label">No. WhatsApp</span><span class="report-info-value"><?= htmlspecialchars($row['nomor_pelanggan'] ?: '-'); ?></span></div>
+                                    <div class="report-row"><span class="report-info-label">Paket</span><span class="report-info-value"><?= htmlspecialchars($row['paket']); ?></span></div>
+                                    <div class="report-row"><span class="report-info-label">Periode</span><span class="report-info-value"><?= htmlspecialchars(salamBulananIndonesia($row['waktu'] ?? null, false)); ?></span></div>
+                                    <div class="report-row"><span class="report-info-label">Masa Aktif</span><span class="report-info-value"><?= htmlspecialchars(salamBulananIndonesia($row['langganan_selesai'] ?? null, true)); ?></span></div>
+                                    <div class="report-row"><span class="report-info-label">Tanggal Bayar</span><span class="report-info-value"><?= htmlspecialchars(salamBulananIndonesia($row['tanggal_bayar'] ?? null, true)); ?></span></div>
+                                    <div class="report-row money-row"><span class="report-info-label">Tarif</span><span class="report-info-value money"><?= htmlspecialchars(salamRupiah($row['tarif_langganan'] ?? 0)); ?></span></div>
+                                    <div class="report-row money-row"><span class="report-info-label">Nominal Dibayar</span><span class="report-info-value money"><?= htmlspecialchars(salamRupiah($row['nominal_dibayar'] ?? 0)); ?></span></div>
+                                </div>
+                            </div>
+                        <?php endforeach; ?>
+                    <?php endif; ?>
+                </div>
+
+                <?php if ($perPage !== 'all' && $totalPages > 1): ?>
+                    <div class="pagination">
+                        <?php if ($currentPage > 1): ?>
+                            <a href="<?= htmlspecialchars($pageUrl($currentPage - 1)); ?>"><i class="fas fa-chevron-left"></i></a>
+                        <?php else: ?>
+                            <span class="disabled"><i class="fas fa-chevron-left"></i></span>
+                        <?php endif; ?>
+
+                        <?php
+                            $startPage = max(1, $currentPage - 2);
+                            $endPage = min($totalPages, $currentPage + 2);
+                            if ($startPage > 1) {
+                                echo '<a href="' . htmlspecialchars($pageUrl(1)) . '">1</a>';
+                                if ($startPage > 2) echo '<span class="disabled">...</span>';
+                            }
+                            for ($i = $startPage; $i <= $endPage; $i++) {
+                                if ($i === $currentPage) {
+                                    echo '<span class="active">' . $i . '</span>';
+                                } else {
+                                    echo '<a href="' . htmlspecialchars($pageUrl($i)) . '">' . $i . '</a>';
+                                }
+                            }
+                            if ($endPage < $totalPages) {
+                                if ($endPage < $totalPages - 1) echo '<span class="disabled">...</span>';
+                                echo '<a href="' . htmlspecialchars($pageUrl($totalPages)) . '">' . $totalPages . '</a>';
+                            }
+                        ?>
+
+                        <?php if ($currentPage < $totalPages): ?>
+                            <a href="<?= htmlspecialchars($pageUrl($currentPage + 1)); ?>"><i class="fas fa-chevron-right"></i></a>
+                        <?php else: ?>
+                            <span class="disabled"><i class="fas fa-chevron-right"></i></span>
+                        <?php endif; ?>
+                    </div>
                 <?php endif; ?>
             </div>
 
-            <?php if ($perPage !== 'all' && $totalPages > 1): ?>
-                <div class="pagination">
-                    <?php if ($currentPage > 1): ?>
-                        <a href="<?= htmlspecialchars($pageUrl($currentPage - 1)); ?>"><i class="fas fa-chevron-left"></i></a>
-                    <?php else: ?>
-                        <span class="disabled"><i class="fas fa-chevron-left"></i></span>
-                    <?php endif; ?>
-
-                    <?php
-                        $startPage = max(1, $currentPage - 2);
-                        $endPage = min($totalPages, $currentPage + 2);
-                        if ($startPage > 1) {
-                            echo '<a href="' . htmlspecialchars($pageUrl(1)) . '">1</a>';
-                            if ($startPage > 2) echo '<span class="disabled">...</span>';
-                        }
-                        for ($i = $startPage; $i <= $endPage; $i++) {
-                            if ($i === $currentPage) {
-                                echo '<span class="active">' . $i . '</span>';
-                            } else {
-                                echo '<a href="' . htmlspecialchars($pageUrl($i)) . '">' . $i . '</a>';
-                            }
-                        }
-                        if ($endPage < $totalPages) {
-                            if ($endPage < $totalPages - 1) echo '<span class="disabled">...</span>';
-                            echo '<a href="' . htmlspecialchars($pageUrl($totalPages)) . '">' . $totalPages . '</a>';
-                        }
-                    ?>
-
-                    <?php if ($currentPage < $totalPages): ?>
-                        <a href="<?= htmlspecialchars($pageUrl($currentPage + 1)); ?>"><i class="fas fa-chevron-right"></i></a>
-                    <?php else: ?>
-                        <span class="disabled"><i class="fas fa-chevron-right"></i></span>
-                    <?php endif; ?>
+        <?php elseif ($activeTab === 'keuangan'): ?>
+            <!-- TAB 2: REKAPITULASI KEUANGAN -->
+            <div class="section-bar">
+                <div>
+                    <h2><i class="fas fa-wallet" style="color:var(--primary);"></i> Rekapitulasi Keuangan & Arus Kas</h2>
+                    <p style="margin:4px 0 0; color:var(--gray); font-size:13px;">
+                        Ringkasan kas riil, pengelompokan sumber pemasukan, biaya operasional, dan saldo berjalan periode: <strong><?= htmlspecialchars($periodeLabel); ?></strong>
+                    </p>
                 </div>
-            <?php endif; ?>
+                <div class="section-bar-actions">
+                    <a class="btn btn-excel" href="export_laporan_salam.php?format=excel&type=keuangan&<?= htmlspecialchars($exportQuery); ?>">
+                        <i class="fas fa-file-excel"></i> Excel Rekap Keuangan
+                    </a>
+                    <a class="btn btn-pdf" target="_blank" href="export_laporan_salam.php?format=pdf&type=keuangan&<?= htmlspecialchars($exportQuery); ?>">
+                        <i class="fas fa-file-pdf"></i> PDF Rekap Keuangan
+                    </a>
+                </div>
+            </div>
+
+            <!-- 7 STAT CARDS -->
+            <div class="stats-cards-7">
+                <div class="stat-card-sm border-success">
+                    <h4><?= salamRupiah($ringkasanKeuangan['pemasukan']['total_aktual']); ?></h4>
+                    <p>1. Total Pemasukan Aktual</p>
+                </div>
+                <div class="stat-card-sm border-danger">
+                    <h4><?= salamRupiah($ringkasanKeuangan['pengeluaran']['total_aktual']); ?></h4>
+                    <p>2. Total Pengeluaran Aktual</p>
+                </div>
+                <div class="stat-card-sm border-primary">
+                    <h4><?= salamRupiah($ringkasanKeuangan['saldo_kas']); ?></h4>
+                    <p>3. Saldo Kas / Total Penyetoran</p>
+                </div>
+                <div class="stat-card-sm border-purple">
+                    <h4><?= salamRupiah($ringkasanKeuangan['bagi_hasil']['alokasi_operasional_nominal']); ?></h4>
+                    <p>4. Alokasi Biaya Op (5%)</p>
+                </div>
+                <div class="stat-card-sm border-warning">
+                    <h4><?= salamRupiah($ringkasanKeuangan['bagi_hasil']['total_alokasi']); ?></h4>
+                    <p>5. Total Alokasi Bagi Hasil</p>
+                </div>
+                <div class="stat-card-sm border-success">
+                    <h4><?= salamRupiah($ringkasanKeuangan['bagi_hasil']['total_dibayar']); ?></h4>
+                    <p>6. Bagi Hasil Sudah Dibayar</p>
+                </div>
+                <div class="stat-card-sm border-danger">
+                    <h4><?= salamRupiah($ringkasanKeuangan['bagi_hasil']['total_belum_dibayar']); ?></h4>
+                    <p>7. Bagi Hasil Belum Dibayar</p>
+                </div>
+            </div>
+
+            <!-- BREAKDOWN GRID -->
+            <div class="breakdown-grid">
+                <div class="breakdown-card">
+                    <div class="breakdown-card-head">
+                        <h3><i class="fas fa-arrow-circle-down" style="color:var(--success);"></i> Rincian Sumber Pemasukan Kas Riil</h3>
+                        <span class="badge badge-success">Kas Masuk</span>
+                    </div>
+                    <ul class="breakdown-list">
+                        <li class="breakdown-item">
+                            <span class="breakdown-label"><i class="fas fa-wifi" style="color:var(--primary);"></i> Pembayaran Internet Bulanan (Lunas)</span>
+                            <span class="breakdown-val"><?= salamRupiah($ringkasanKeuangan['pemasukan']['internet']); ?></span>
+                        </li>
+                        <li class="breakdown-item">
+                            <span class="breakdown-label"><i class="fas fa-tools" style="color:var(--warning);"></i> Penyetoran Biaya Instalasi</span>
+                            <span class="breakdown-val"><?= salamRupiah($ringkasanKeuangan['pemasukan']['instalasi']); ?></span>
+                        </li>
+                        <li class="breakdown-item">
+                            <span class="breakdown-label"><i class="fas fa-coins" style="color:#d97706;"></i> Penyetoran WiFi Koin</span>
+                            <span class="breakdown-val"><?= salamRupiah($ringkasanKeuangan['pemasukan']['wifi_koin']); ?></span>
+                        </li>
+                        <li class="breakdown-item">
+                            <span class="breakdown-label"><i class="fas fa-plus-square" style="color:var(--success);"></i> Pemasukan Operasional Lainnya</span>
+                            <span class="breakdown-val"><?= salamRupiah($ringkasanKeuangan['pemasukan']['lainnya']); ?></span>
+                        </li>
+                    </ul>
+                    <div class="breakdown-total">
+                        <span>Total Pemasukan Kas Aktual:</span>
+                        <span style="color:var(--success);"><?= salamRupiah($ringkasanKeuangan['pemasukan']['total_aktual']); ?></span>
+                    </div>
+                </div>
+
+                <div class="breakdown-card">
+                    <div class="breakdown-card-head">
+                        <h3><i class="fas fa-arrow-circle-up" style="color:var(--danger);"></i> Rincian Pengeluaran Kas Riil</h3>
+                        <span class="badge badge-danger">Kas Keluar</span>
+                    </div>
+                    <ul class="breakdown-list">
+                        <li class="breakdown-item">
+                            <span class="breakdown-label"><i class="fas fa-cogs" style="color:var(--purple);"></i> 5% Operasional (Biaya Operasional)</span>
+                            <span class="breakdown-val"><?= salamRupiah($ringkasanKeuangan['pengeluaran']['operasional']); ?></span>
+                        </li>
+                        <li class="breakdown-item">
+                            <span class="breakdown-label"><i class="fas fa-handshake" style="color:var(--warning);"></i> Bagi Hasil Penarik / Kolektor</span>
+                            <span class="breakdown-val"><?= salamRupiah($ringkasanKeuangan['pengeluaran']['bagi_hasil']); ?></span>
+                        </li>
+                        <li class="breakdown-item">
+                            <span class="breakdown-label"><i class="fas fa-user-ninja" style="color:var(--primary);"></i> Upah Tenaga Freelance / Teknisi (Eksan)</span>
+                            <span class="breakdown-val"><?= salamRupiah($ringkasanKeuangan['pengeluaran']['freelance']); ?></span>
+                        </li>
+                        <li class="breakdown-item">
+                            <span class="breakdown-label"><i class="fas fa-minus-square" style="color:var(--danger);"></i> Pengeluaran Operasional Lainnya</span>
+                            <span class="breakdown-val"><?= salamRupiah($ringkasanKeuangan['pengeluaran']['lainnya']); ?></span>
+                        </li>
+                    </ul>
+                    <div class="breakdown-total">
+                        <span>Total Pengeluaran Kas Aktual:</span>
+                        <span style="color:var(--danger);"><?= salamRupiah($ringkasanKeuangan['pengeluaran']['total_aktual']); ?></span>
+                    </div>
+                </div>
+            </div>
+
+            <!-- JURNAL BUKU KAS -->
+            <div class="table-section">
+                <div class="table-header">
+                    <div>
+                        <h2><i class="fas fa-book"></i> Jurnal Transaksi Kas Operasional (<?= htmlspecialchars($periodeLabel); ?>)</h2>
+                        <p class="muted">Catatan kas masuk dan keluar manual untuk periode yang dipilih.</p>
+                    </div>
+                    <div class="table-actions">
+                        <button type="button" class="btn btn-primary" onclick="bukaModalCatatKas()">
+                            <i class="fas fa-plus"></i> Tambah Transaksi Kas
+                        </button>
+                    </div>
+                </div>
+
+                <div class="table-wrap">
+                    <table class="modern-table">
+                        <thead>
+                            <tr>
+                                <th style="width:40px; text-align:center;">No</th>
+                                <th style="width:105px;">Tanggal</th>
+                                <th style="width:95px;">Jenis</th>
+                                <th style="width:130px;">Kategori</th>
+                                <th>Keterangan</th>
+                                <th style="width:140px;">Sumber / Ref</th>
+                                <th style="width:140px;">Pihak Terkait</th>
+                                <th style="width:120px; text-align:right;">Nominal (Rp)</th>
+                                <th style="width:70px; text-align:center;">Aksi</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <?php if (empty($transaksiKasList)): ?>
+                                <tr>
+                                    <td colspan="9" class="empty-state">
+                                        <i class="fas fa-inbox" style="font-size:28px; margin-bottom:8px; display:block; color:#cbd5e1;"></i>
+                                        <div style="font-size:15px; font-weight:700; color:var(--dark);">Data Tidak Ditemukan</div>
+                                        <div style="font-size:13px; color:var(--gray); margin-top:4px;">
+                                            <?= $isRentangTidakValid ? 'Rentang periode tidak valid. Silakan sesuaikan Dari Periode dan Sampai Periode.' : 'Belum ada pencatatan kas manual untuk periode ' . htmlspecialchars($periodeLabel) . '. Klik <strong>Tambah Transaksi Kas</strong> untuk menambahkan.'; ?>
+                                        </div>
+                                    </td>
+                                </tr>
+                            <?php else: ?>
+                                <?php $kNo = 1; foreach ($transaksiKasList as $tx): ?>
+                                    <tr>
+                                        <td style="text-align:center;"><?= $kNo++; ?></td>
+                                        <td><?= htmlspecialchars(salamBulananIndonesia($tx['tanggal_transaksi'], true)); ?></td>
+                                        <td>
+                                            <span class="badge <?= $tx['jenis_transaksi'] === 'pemasukan' ? 'badge-success' : 'badge-danger'; ?>">
+                                                <?= $tx['jenis_transaksi'] === 'pemasukan' ? 'Pemasukan' : 'Pengeluaran'; ?>
+                                            </span>
+                                        </td>
+                                        <td><strong><?= htmlspecialchars(ucwords(str_replace('_', ' ', $tx['kategori']))); ?></strong></td>
+                                        <td><?= htmlspecialchars($tx['keterangan'] ?: '-'); ?></td>
+                                        <td><span class="id-pill"><?= htmlspecialchars($tx['sumber_transaksi'] ?: '-'); ?></span></td>
+                                        <td><?= htmlspecialchars($tx['penerima_pembayar'] ?: '-'); ?></td>
+                                        <td style="text-align:right; font-weight:800; color:<?= $tx['jenis_transaksi'] === 'pemasukan' ? 'var(--success)' : 'var(--danger)'; ?>;">
+                                            <?= ($tx['jenis_transaksi'] === 'pemasukan' ? '+ ' : '- ') . salamRupiah($tx['nominal']); ?>
+                                        </td>
+                                        <td style="text-align:center;">
+                                            <button type="button" class="btn btn-muted" style="padding:4px 8px; min-height:auto; color:var(--danger);" title="Hapus Transaksi" onclick="hapusTransaksiKas(<?= (int)$tx['id']; ?>)">
+                                                <i class="fas fa-trash-alt"></i>
+                                            </button>
+                                        </td>
+                                    </tr>
+                                <?php endforeach; ?>
+                            <?php endif; ?>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+
+        <?php elseif ($activeTab === 'bagihasil'): ?>
+            <!-- TAB 3: BAGI HASIL INTERNAL -->
+            <div class="section-bar">
+                <div>
+                    <h2><i class="fas fa-hand-holding-usd" style="color:var(--warning);"></i> Perhitungan & Pembagian Hasil Internal</h2>
+                    <p style="margin:4px 0 0; color:var(--gray); font-size:13px;">
+                        Simulasi perhitungan hak penerimaan, pemotongan biaya operasional 5%, dan pencatatan pembayaran bagi hasil periode: <strong><?= htmlspecialchars($periodeLabel); ?></strong>
+                    </p>
+                </div>
+                <div class="section-bar-actions">
+                    <button type="button" class="btn btn-muted" onclick="bukaModalKonfigurasiBagiHasil()">
+                        <i class="fas fa-sliders-h"></i> Pengaturan Persentase
+                    </button>
+                    <button type="button" class="btn btn-primary" onclick="simpanSnapshotBagiHasil()">
+                        <i class="fas fa-lock"></i> Kunci / Simpan Snapshot Periode
+                    </button>
+                    <a class="btn btn-excel" href="export_laporan_salam.php?format=excel&type=bagihasil&<?= htmlspecialchars($exportQuery); ?>">
+                        <i class="fas fa-file-excel"></i> Excel Bagi Hasil
+                    </a>
+                    <a class="btn btn-pdf" target="_blank" href="export_laporan_salam.php?format=pdf&type=bagihasil&<?= htmlspecialchars($exportQuery); ?>">
+                        <i class="fas fa-file-pdf"></i> PDF Bagi Hasil
+                    </a>
+                </div>
+            </div>
+
+            <!-- STEP FLOW BANNER -->
+            <div class="flow-steps">
+                <div class="flow-step-box">
+                    <div class="flow-step-title">1. Penerimaan Tagihan Internet (Lunas)</div>
+                    <div class="flow-step-val"><?= salamRupiah($hitungBagiHasil['pemasukan_kotor']); ?></div>
+                </div>
+                <div class="flow-arrow"><i class="fas fa-minus"></i></div>
+                <div class="flow-step-box">
+                    <div class="flow-step-title">2. Alokasi Biaya Operasional (5%)</div>
+                    <div class="flow-step-val" style="color:var(--purple);">- <?= salamRupiah($hitungBagiHasil['alokasi_operasional']); ?></div>
+                </div>
+                <div class="flow-arrow"><i class="fas fa-equals"></i></div>
+                <div class="flow-step-box highlight">
+                    <div class="flow-step-title">3. Dasar Bersih Bagi Hasil</div>
+                    <div class="flow-step-val"><?= salamRupiah($hitungBagiHasil['dasar_bersih']); ?></div>
+                </div>
+            </div>
+
+            <!-- 3 SUMMARY STAT CARDS -->
+            <div class="stats-cards" style="grid-template-columns: repeat(3, 1fr); margin-bottom:24px;">
+                <div class="stat-card">
+                    <div class="icon bg-warning"><i class="fas fa-coins"></i></div>
+                    <div>
+                        <h3><?= salamRupiah($ringkasanKeuangan['bagi_hasil']['total_alokasi']); ?></h3>
+                        <p>Total Hak Bagi Hasil Bersih</p>
+                    </div>
+                </div>
+                <div class="stat-card">
+                    <div class="icon bg-success"><i class="fas fa-check-circle"></i></div>
+                    <div>
+                        <h3><?= salamRupiah($ringkasanKeuangan['bagi_hasil']['total_dibayar']); ?></h3>
+                        <p>Sudah Dibayarkan (Cair)</p>
+                    </div>
+                </div>
+                <div class="stat-card">
+                    <div class="icon bg-danger"><i class="fas fa-hourglass-half"></i></div>
+                    <div>
+                        <h3><?= salamRupiah($ringkasanKeuangan['bagi_hasil']['total_belum_dibayar']); ?></h3>
+                        <p>Sisa Kewajiban Belum Dibayar</p>
+                    </div>
+                </div>
+            </div>
+
+            <!-- TABEL RINCIAN PENERIMA BAGI HASIL -->
+            <div class="table-section">
+                <div class="table-header">
+                    <div>
+                        <h2><i class="fas fa-users-cog"></i> Rincian Hak Penerima Bagi Hasil Periode <?= htmlspecialchars($periodeLabel); ?></h2>
+                        <p class="muted">Perhitungan pembagian sesuai konfigurasi aktif. Klik <strong>Bayar</strong> untuk merekam pencairan ke penerima.</p>
+                    </div>
+                </div>
+
+                <div class="table-wrap">
+                    <table class="modern-table">
+                        <thead>
+                            <tr>
+                                <th style="width:40px; text-align:center;">No</th>
+                                <th>Penerima / Pihak</th>
+                                <th style="width:140px;">Peran</th>
+                                <th style="width:130px; text-align:right;">Dasar Bersih</th>
+                                <th style="width:80px; text-align:center;">Porsi (%)</th>
+                                <th style="width:130px; text-align:right;">Hak Bagi Hasil</th>
+                                <th style="width:130px; text-align:right;">Sudah Dibayar</th>
+                                <th style="width:130px; text-align:right;">Sisa Kewajiban</th>
+                                <th style="width:120px; text-align:center;">Status</th>
+                                <th style="width:90px; text-align:center;">Aksi</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <?php 
+                            $hasActiveBagiHasil = !empty($hitungBagiHasil['items']) 
+                                && ($hitungBagiHasil['pemasukan_kotor'] > 0 || !empty(array_filter($hitungBagiHasil['items'], fn($it) => !empty($it['is_saved']))));
+                            ?>
+                            <?php if (!$hasActiveBagiHasil): ?>
+                                <tr>
+                                    <td colspan="10" class="empty-state">
+                                        <i class="fas fa-hand-holding-usd" style="font-size:28px; margin-bottom:8px; display:block; color:#cbd5e1;"></i>
+                                        <div style="font-size:15px; font-weight:700; color:var(--dark);">Data Tidak Ditemukan</div>
+                                        <div style="font-size:13px; color:var(--gray); margin-top:4px;">
+                                            <?= $isRentangTidakValid ? 'Rentang periode tidak valid. Silakan sesuaikan Dari Periode dan Sampai Periode.' : 'Tidak ada penerimaan internet pada periode ' . htmlspecialchars($periodeLabel) . ' sebagai dasar bagi hasil.'; ?>
+                                        </div>
+                                    </td>
+                                </tr>
+                            <?php else: ?>
+                                <?php $bNo = 1; foreach ($hitungBagiHasil['items'] as $item): ?>
+                                    <tr>
+                                        <td style="text-align:center;"><?= $bNo++; ?></td>
+                                        <td><strong><?= htmlspecialchars($item['nama_penerima']); ?></strong></td>
+                                        <td><span class="id-pill"><?= htmlspecialchars($item['peran']); ?></span></td>
+                                        <td style="text-align:right; font-weight:600;"><?= salamRupiah($item['dasar_bersih']); ?></td>
+                                        <td style="text-align:center;"><span class="badge" style="background:#0284c7;"><?= (float)$item['persentase']; ?>%</span></td>
+                                        <td style="text-align:right; font-weight:800; color:var(--secondary);"><?= salamRupiah($item['nominal_bagi_hasil']); ?></td>
+                                        <td style="text-align:right; font-weight:700; color:var(--success);"><?= salamRupiah($item['nominal_dibayar']); ?></td>
+                                        <td style="text-align:right; font-weight:800; color:<?= $item['sisa_kewajiban'] > 0 ? 'var(--danger)' : 'var(--success)'; ?>;">
+                                            <?= salamRupiah($item['sisa_kewajiban']); ?>
+                                        </td>
+                                        <td style="text-align:center;">
+                                            <?php if ($item['status_bayar'] === 'Sudah Dibayar'): ?>
+                                                <span class="badge badge-success">Sudah Dibayar</span>
+                                            <?php elseif ($item['status_bayar'] === 'Dibayar Sebagian'): ?>
+                                                <span class="badge" style="background:#eab308;">Dibayar Sebagian</span>
+                                            <?php else: ?>
+                                                <span class="badge badge-danger">Belum Dibayar</span>
+                                            <?php endif; ?>
+                                        </td>
+                                        <td style="text-align:center;">
+                                            <?php if ($item['sisa_kewajiban'] > 0): ?>
+                                                <button type="button" class="btn btn-primary" style="padding:5px 10px; font-size:12px; min-height:auto;" onclick="bukaModalBayarBagiHasil(<?= (int)$item['konfigurasi_id']; ?>, '<?= htmlspecialchars(addslashes($item['nama_penerima'])); ?>', <?= (float)$item['nominal_bagi_hasil']; ?>, <?= (float)$item['sisa_kewajiban']; ?>)">
+                                                    <i class="fas fa-money-bill-wave"></i> Bayar
+                                                </button>
+                                            <?php else: ?>
+                                                <span style="color:var(--success); font-weight:700; font-size:12px;"><i class="fas fa-check"></i> Lunas</span>
+                                            <?php endif; ?>
+                                        </td>
+                                    </tr>
+                                <?php endforeach; ?>
+                            <?php endif; ?>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+
+            <!-- TABEL RIWAYAT PEMBAYARAN BAGI HASIL -->
+            <div class="table-section">
+                <div class="table-header">
+                    <div>
+                        <h2><i class="fas fa-history"></i> Riwayat Pembayaran / Pencairan Bagi Hasil (Audit Trail)</h2>
+                        <p class="muted">Setiap pembayaran bagi hasil otomatis tercatat sebagai pengeluaran pada Tab Rekapitulasi Keuangan.</p>
+                    </div>
+                </div>
+
+                <div class="table-wrap">
+                    <table class="modern-table">
+                        <thead>
+                            <tr>
+                                <th style="width:40px; text-align:center;">No</th>
+                                <th style="width:110px;">Tanggal Bayar</th>
+                                <th>Penerima</th>
+                                <th style="width:130px; text-align:right;">Nominal (Rp)</th>
+                                <th style="width:120px;">Metode</th>
+                                <th style="width:140px;">No. Referensi / Bukti</th>
+                                <th style="width:130px;">Dicatat Oleh</th>
+                                <th>Catatan</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <?php if (empty($riwayatPembayaranBagiHasil)): ?>
+                                <tr>
+                                    <td colspan="8" class="empty-state">
+                                        <i class="fas fa-receipt" style="font-size:28px; margin-bottom:8px; display:block; color:#cbd5e1;"></i>
+                                        <div style="font-size:15px; font-weight:700; color:var(--dark);">Data Tidak Ditemukan</div>
+                                        <div style="font-size:13px; color:var(--gray); margin-top:4px;">
+                                            <?= $isRentangTidakValid ? 'Rentang periode tidak valid.' : 'Belum ada riwayat pembayaran bagi hasil untuk periode ' . htmlspecialchars($periodeLabel) . '.'; ?>
+                                        </div>
+                                    </td>
+                                </tr>
+                            <?php else: ?>
+                                <?php $rNo = 1; foreach ($riwayatPembayaranBagiHasil as $rw): ?>
+                                    <tr>
+                                        <td style="text-align:center;"><?= $rNo++; ?></td>
+                                        <td><?= htmlspecialchars(salamBulananIndonesia($rw['tanggal_bayar'], true)); ?></td>
+                                        <td><strong><?= htmlspecialchars($rw['nama_penerima']); ?></strong></td>
+                                        <td style="text-align:right; font-weight:800; color:var(--success);"><?= salamRupiah($rw['nominal_bayar']); ?></td>
+                                        <td><span class="id-pill"><?= htmlspecialchars($rw['metode_pembayaran']); ?></span></td>
+                                        <td><code><?= htmlspecialchars($rw['referensi_bukti'] ?: '-'); ?></code></td>
+                                        <td><?= htmlspecialchars($rw['dicatat_oleh'] ?: '-'); ?></td>
+                                        <td><?= htmlspecialchars($rw['catatan'] ?: '-'); ?></td>
+                                    </tr>
+                                <?php endforeach; ?>
+                            <?php endif; ?>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        <?php endif; ?>
+
+    </div> <!-- /container -->
+
+    <!-- MODAL 1: CATAT TRANSAKSI KAS -->
+    <div id="modalCatatKas" class="modal-overlay">
+        <div class="modal-card">
+            <div class="modal-card-head">
+                <h3><i class="fas fa-coins" style="color:var(--primary);"></i> Catat Transaksi Kas Operasional</h3>
+                <button type="button" class="modal-card-close" onclick="tutupModal('modalCatatKas')">&times;</button>
+            </div>
+            <form id="formCatatKas" onsubmit="submitCatatKas(event)">
+                <div class="modal-card-body">
+                    <div class="form-row-grid">
+                        <div class="form-row">
+                            <label for="kas_tanggal">Tanggal Transaksi</label>
+                            <input type="date" id="kas_tanggal" name="tanggal_transaksi" value="<?= date('Y-m-d'); ?>" required>
+                        </div>
+                        <div class="form-row">
+                            <label for="kas_jenis">Jenis Transaksi</label>
+                            <select id="kas_jenis" name="jenis_transaksi" onchange="sesuaikanKategoriKas()" required>
+                                <option value="pemasukan">Kas Masuk (Pemasukan)</option>
+                                <option value="pengeluaran">Kas Keluar (Pengeluaran)</option>
+                            </select>
+                        </div>
+                    </div>
+
+                    <div class="form-row-grid">
+                        <div class="form-row">
+                            <label for="kas_kategori">Kategori</label>
+                            <select id="kas_kategori" name="kategori" required>
+                                <!-- Diisi dinamis oleh JS -->
+                            </select>
+                        </div>
+                        <div class="form-row">
+                            <label for="kas_nominal">Nominal (Rp)</label>
+                            <input type="number" id="kas_nominal" name="nominal" min="1" step="1" placeholder="Contoh: 500000" required>
+                        </div>
+                    </div>
+
+                    <div class="form-row-grid">
+                        <div class="form-row">
+                            <label for="kas_sumber">Sumber / Bukti Referensi</label>
+                            <input type="text" id="kas_sumber" name="sumber_transaksi" placeholder="Contoh: Kotak Koin Dusun Ngaglik / Nota Toko">
+                        </div>
+                        <div class="form-row">
+                            <label for="kas_pihak">Pihak Terkait / Penerima / PJ</label>
+                            <input type="text" id="kas_pihak" name="penerima_pembayar" placeholder="Contoh: Budi (Teknisi) / Toko Listrik">
+                        </div>
+                    </div>
+
+                    <div class="form-row">
+                        <label for="kas_keterangan">Keterangan / Rincian</label>
+                        <textarea id="kas_keterangan" name="keterangan" placeholder="Keterangan transaksi..."></textarea>
+                    </div>
+                </div>
+                <div class="modal-card-foot">
+                    <button type="button" class="btn btn-muted" onclick="tutupModal('modalCatatKas')">Batal</button>
+                    <button type="submit" class="btn btn-primary" id="btnSimpanKas"><i class="fas fa-save"></i> Simpan Transaksi</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- MODAL 2: BAYAR BAGI HASIL -->
+    <div id="modalBayarBagiHasil" class="modal-overlay">
+        <div class="modal-card">
+            <div class="modal-card-head">
+                <h3><i class="fas fa-money-check-alt" style="color:var(--success);"></i> Pencatatan Pembayaran Bagi Hasil</h3>
+                <button type="button" class="modal-card-close" onclick="tutupModal('modalBayarBagiHasil')">&times;</button>
+            </div>
+            <form id="formBayarBagiHasil" onsubmit="submitBayarBagiHasil(event)">
+                <input type="hidden" id="bayar_konfig_id" name="konfigurasi_id" value="">
+                <input type="hidden" name="periode_awal" value="<?= htmlspecialchars($periodeAwal); ?>">
+                <input type="hidden" name="periode_akhir" value="<?= htmlspecialchars($periodeAkhir); ?>">
+                <div class="modal-card-body">
+                    <div class="form-row">
+                        <label>Nama Penerima</label>
+                        <input type="text" id="bayar_penerima_nama" readonly style="background:#f1f5f9; font-weight:700;">
+                    </div>
+
+                    <div class="form-row-grid">
+                        <div class="form-row">
+                            <label>Total Hak Bagi Hasil</label>
+                            <input type="text" id="bayar_hak_nominal" readonly style="background:#f1f5f9; font-weight:700;">
+                        </div>
+                        <div class="form-row">
+                            <label>Sisa Belum Dibayar</label>
+                            <input type="text" id="bayar_sisa_nominal" readonly style="background:#fef2f2; color:var(--danger); font-weight:800;">
+                        </div>
+                    </div>
+
+                    <div class="form-row-grid">
+                        <div class="form-row">
+                            <label for="bayar_tanggal">Tanggal Pembayaran</label>
+                            <input type="date" id="bayar_tanggal" name="tanggal_bayar" value="<?= date('Y-m-d'); ?>" required>
+                        </div>
+                        <div class="form-row">
+                            <label for="bayar_nominal">Nominal Pembayaran (Rp)</label>
+                            <input type="number" id="bayar_nominal" name="nominal_bayar" min="1" step="1" required>
+                        </div>
+                    </div>
+
+                    <div class="form-row-grid">
+                        <div class="form-row">
+                            <label for="bayar_metode">Metode Pembayaran</label>
+                            <select id="bayar_metode" name="metode_pembayaran" required>
+                                <option value="Transfer Bank">Transfer Bank</option>
+                                <option value="Tunai / Kas">Tunai / Kas</option>
+                            </select>
+                        </div>
+                        <div class="form-row">
+                            <label for="bayar_referensi">No. Referensi / Bukti Transfer</label>
+                            <input type="text" id="bayar_referensi" name="referensi_bukti" placeholder="Contoh: TRF-BCA-8921">
+                        </div>
+                    </div>
+
+                    <div class="form-row">
+                        <label for="bayar_catatan">Catatan Tambahan</label>
+                        <textarea id="bayar_catatan" name="catatan" placeholder="Catatan pembayaran bagi hasil..."></textarea>
+                    </div>
+
+                    <div style="background:#f0fdf4; border:1px solid #bbf7d0; padding:10px 14px; border-radius:8px; font-size:12px; color:#166534;">
+                        <i class="fas fa-info-circle"></i> Setelah disimpan, pencairan ini akan otomatis dicatat sebagai pengeluaran kas riil pada Tab Rekapitulasi Keuangan.
+                    </div>
+                </div>
+                <div class="modal-card-foot">
+                    <button type="button" class="btn btn-muted" onclick="tutupModal('modalBayarBagiHasil')">Batal</button>
+                    <button type="submit" class="btn btn-primary" id="btnSimpanBayar"><i class="fas fa-check-circle"></i> Catat Pembayaran</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- MODAL 3: PENGATURAN KONFIGURASI BAGI HASIL -->
+    <div id="modalKonfigurasiBagiHasil" class="modal-overlay">
+        <div class="modal-card">
+            <div class="modal-card-head">
+                <h3><i class="fas fa-sliders-h" style="color:var(--primary);"></i> Pengaturan Persentase Bagi Hasil</h3>
+                <button type="button" class="modal-card-close" onclick="tutupModal('modalKonfigurasiBagiHasil')">&times;</button>
+            </div>
+            <form id="formKonfigurasiBagiHasil" onsubmit="submitKonfigurasiBagiHasil(event)">
+                <div class="modal-card-body">
+                    <div style="background:#eff6ff; border:1px solid #bfdbfe; padding:10px 14px; border-radius:8px; font-size:12px; color:#1e40af; margin-bottom:16px;">
+                        <i class="fas fa-info-circle"></i> Aturan: Alokasi Biaya Operasional (default 5%) dipotong terlebih dahulu dari penerimaan kotor internet. Sisa pendapatan bersih kemudian dibagi kepada pihak-pihak di bawah ini (total persentase penerima harus tepat 100%).
+                    </div>
+
+                    <div class="form-row">
+                        <label for="cfg_operasional">Alokasi Biaya Operasional (%)</label>
+                        <input type="number" id="cfg_operasional" name="alokasi_operasional_persen" value="5.00" min="0" max="100" step="0.1" required>
+                    </div>
+
+                    <div style="font-weight:700; font-size:13px; color:#334155; margin:16px 0 8px;">Daftar Pihak Penerima Bagi Hasil:</div>
+
+                    <?php foreach ($daftarBagiHasilConfig as $idx => $cfg): ?>
+                        <div style="background:#f8fafc; border:1px solid #e2e8f0; border-radius:8px; padding:12px; margin-bottom:10px;">
+                            <input type="hidden" name="konfigurasi[<?= $idx; ?>][id]" value="<?= (int)$cfg['id']; ?>">
+                            <div class="form-row" style="margin-bottom:8px;">
+                                <label style="font-size:12px;">Nama Penerima</label>
+                                <input type="text" name="konfigurasi[<?= $idx; ?>][nama_penerima]" value="<?= htmlspecialchars($cfg['nama_penerima']); ?>" required>
+                            </div>
+                            <div class="form-row-grid" style="margin-bottom:0;">
+                                <div class="form-row" style="margin-bottom:0;">
+                                    <label style="font-size:12px;">Peran</label>
+                                    <input type="text" name="konfigurasi[<?= $idx; ?>][peran]" value="<?= htmlspecialchars($cfg['peran']); ?>" required>
+                                </div>
+                                <div class="form-row" style="margin-bottom:0;">
+                                    <label style="font-size:12px;">Persentase (%)</label>
+                                    <input type="number" class="input-cfg-persen" name="konfigurasi[<?= $idx; ?>][persentase]" value="<?= (float)$cfg['persentase']; ?>" min="0" max="100" step="0.1" required>
+                                </div>
+                            </div>
+                        </div>
+                    <?php endforeach; ?>
+                </div>
+                <div class="modal-card-foot">
+                    <button type="button" class="btn btn-muted" onclick="tutupModal('modalKonfigurasiBagiHasil')">Tutup</button>
+                    <button type="submit" class="btn btn-primary" id="btnSimpanCfg"><i class="fas fa-save"></i> Simpan Konfigurasi</button>
+                </div>
+            </form>
         </div>
     </div>
 
     <script>
+        function formatRupiahJS(val) {
+            val = Number(val) || 0;
+            return 'Rp ' + val.toLocaleString('id-ID');
+        }
+
+        function tutupModal(id) {
+            const el = document.getElementById(id);
+            if (el) el.classList.remove('open');
+        }
+
+        const kategoriPemasukan = [
+            { val: 'wifi_koin', text: 'Pendapatan WiFi Koin' },
+            { val: 'pemasukan_lain', text: 'Pemasukan Operasional Lainnya' },
+            { val: 'setoran_instalasi', text: 'Setoran Biaya Instalasi Manual' }
+        ];
+
+        const kategoriPengeluaran = [
+            { val: 'biaya_operasional', text: 'Biaya Operasional (Perangkat / Listrik / dll)' },
+            { val: 'tenaga_freelance', text: 'Upah Tenaga Freelance / Teknisi' },
+            { val: 'bagi_hasil_penarik', text: 'Pembayaran Bagi Hasil Penarik / Kolektor' },
+            { val: 'pengeluaran_lain', text: 'Pengeluaran Operasional Lainnya' }
+        ];
+
+        function sesuaikanKategoriKas() {
+            const jenisEl = document.getElementById('kas_jenis');
+            const katEl = document.getElementById('kas_kategori');
+            if (!jenisEl || !katEl) return;
+
+            const list = jenisEl.value === 'pemasukan' ? kategoriPemasukan : kategoriPengeluaran;
+            katEl.innerHTML = '';
+            list.forEach(item => {
+                const opt = document.createElement('option');
+                opt.value = item.val;
+                opt.textContent = item.text;
+                katEl.appendChild(opt);
+            });
+        }
+
+        function bukaModalCatatKas() {
+            sesuaikanKategoriKas();
+            const modal = document.getElementById('modalCatatKas');
+            if (modal) modal.classList.add('open');
+        }
+
+        async function submitCatatKas(e) {
+            e.preventDefault();
+            const form = document.getElementById('formCatatKas');
+            const formData = new FormData(form);
+
+            Swal.fire({
+                title: 'Menyimpan transaksi...',
+                allowOutsideClick: false,
+                didOpen: () => Swal.showLoading()
+            });
+
+            try {
+                const res = await fetch('api_keuangan_bagihasil.php?action=tambah_transaksi', {
+                    method: 'POST',
+                    body: formData
+                });
+                const data = await res.json();
+                if (data.success) {
+                    Swal.fire({
+                        icon: 'success',
+                        title: 'Berhasil',
+                        text: data.message || 'Transaksi kas berhasil dicatat!',
+                        timer: 1500,
+                        showConfirmButton: false
+                    }).then(() => location.reload());
+                } else {
+                    Swal.fire('Gagal', data.message || 'Terjadi kesalahan saat menyimpan.', 'error');
+                }
+            } catch (err) {
+                Swal.fire('Error', 'Gagal menghubungi server.', 'error');
+            }
+        }
+
+        async function hapusTransaksiKas(id) {
+            const conf = await Swal.fire({
+                title: 'Hapus Transaksi Kas?',
+                text: 'Catatan transaksi akan dihapus dan saldo kas akan otomatis disesuaikan kembali.',
+                icon: 'warning',
+                showCancelButton: true,
+                confirmButtonColor: '#e74c3c',
+                cancelButtonColor: '#718096',
+                confirmButtonText: 'Ya, Hapus',
+                cancelButtonText: 'Batal'
+            });
+
+            if (!conf.isConfirmed) return;
+
+            Swal.fire({
+                title: 'Menghapus transaksi...',
+                allowOutsideClick: false,
+                didOpen: () => Swal.showLoading()
+            });
+
+            try {
+                const res = await fetch('api_keuangan_bagihasil.php?action=hapus_transaksi', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+                    body: new URLSearchParams({ id })
+                });
+                const data = await res.json();
+                if (data.success) {
+                    Swal.fire({
+                        icon: 'success',
+                        title: 'Dihapus',
+                        text: data.message || 'Transaksi berhasil dihapus!',
+                        timer: 1500,
+                        showConfirmButton: false
+                    }).then(() => location.reload());
+                } else {
+                    Swal.fire('Gagal', data.message || 'Tidak dapat menghapus transaksi.', 'error');
+                }
+            } catch (err) {
+                Swal.fire('Error', 'Gagal menghubungi server.', 'error');
+            }
+        }
+
+        function bukaModalBayarBagiHasil(konfigId, namaPenerima, hak, sisa) {
+            document.getElementById('bayar_konfig_id').value = konfigId;
+            document.getElementById('bayar_penerima_nama').value = namaPenerima;
+            document.getElementById('bayar_hak_nominal').value = formatRupiahJS(hak);
+            document.getElementById('bayar_sisa_nominal').value = formatRupiahJS(sisa);
+
+            const inputNominal = document.getElementById('bayar_nominal');
+            inputNominal.value = sisa;
+            inputNominal.max = sisa;
+
+            const modal = document.getElementById('modalBayarBagiHasil');
+            if (modal) modal.classList.add('open');
+        }
+
+        async function submitBayarBagiHasil(e) {
+            e.preventDefault();
+            const form = document.getElementById('formBayarBagiHasil');
+            const formData = new FormData(form);
+
+            Swal.fire({
+                title: 'Mencatat pembayaran...',
+                allowOutsideClick: false,
+                didOpen: () => Swal.showLoading()
+            });
+
+            try {
+                const res = await fetch('api_keuangan_bagihasil.php?action=bayar_bagihasil', {
+                    method: 'POST',
+                    body: formData
+                });
+                const data = await res.json();
+                if (data.success) {
+                    Swal.fire({
+                        icon: 'success',
+                        title: 'Pembayaran Tercatat',
+                        text: 'Pembayaran bagi hasil sukses dicatat dan otomatis dibukukan ke pengeluaran kas riil.',
+                        timer: 1700,
+                        showConfirmButton: false
+                    }).then(() => location.reload());
+                } else {
+                    Swal.fire('Gagal', data.message || 'Terjadi kesalahan.', 'error');
+                }
+            } catch (err) {
+                Swal.fire('Error', 'Gagal menghubungi server.', 'error');
+            }
+        }
+
+        function bukaModalKonfigurasiBagiHasil() {
+            const modal = document.getElementById('modalKonfigurasiBagiHasil');
+            if (modal) modal.classList.add('open');
+        }
+
+        async function submitKonfigurasiBagiHasil(e) {
+            e.preventDefault();
+            const inputs = document.querySelectorAll('.input-cfg-persen');
+            let totalPersen = 0;
+            inputs.forEach(inp => totalPersen += Number(inp.value) || 0);
+
+            if (Math.abs(totalPersen - 100) > 0.01) {
+                Swal.fire('Validasi Persentase', 'Total persentase penerima bagi hasil harus tepat 100% (saat ini: ' + totalPersen + '%).', 'warning');
+                return;
+            }
+
+            const form = document.getElementById('formKonfigurasiBagiHasil');
+            const formData = new FormData(form);
+
+            Swal.fire({
+                title: 'Menyimpan konfigurasi...',
+                allowOutsideClick: false,
+                didOpen: () => Swal.showLoading()
+            });
+
+            try {
+                const res = await fetch('api_keuangan_bagihasil.php?action=simpan_konfigurasi', {
+                    method: 'POST',
+                    body: formData
+                });
+                const data = await res.json();
+                if (data.success) {
+                    Swal.fire({
+                        icon: 'success',
+                        title: 'Konfigurasi Tersimpan',
+                        text: 'Ketentuan bagi hasil berhasil diperbarui.',
+                        timer: 1500,
+                        showConfirmButton: false
+                    }).then(() => location.reload());
+                } else {
+                    Swal.fire('Gagal', data.message || 'Gagal menyimpan konfigurasi.', 'error');
+                }
+            } catch (err) {
+                Swal.fire('Error', 'Gagal menghubungi server.', 'error');
+            }
+        }
+
+        async function simpanSnapshotBagiHasil() {
+            const conf = await Swal.fire({
+                title: 'Kunci / Simpan Snapshot?',
+                text: 'Perhitungan bagi hasil periode ini akan disimpan sebagai catatan resmi dalam sistem.',
+                icon: 'question',
+                showCancelButton: true,
+                confirmButtonColor: '#3498db',
+                cancelButtonColor: '#718096',
+                confirmButtonText: 'Ya, Simpan',
+                cancelButtonText: 'Batal'
+            });
+
+            if (!conf.isConfirmed) return;
+
+            Swal.fire({
+                title: 'Menyimpan perhitungan...',
+                allowOutsideClick: false,
+                didOpen: () => Swal.showLoading()
+            });
+
+            try {
+                const res = await fetch('api_keuangan_bagihasil.php?action=simpan_perhitungan', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+                    body: new URLSearchParams({
+                        periode_awal: '<?= htmlspecialchars($periodeAwal); ?>',
+                        periode_akhir: '<?= htmlspecialchars($periodeAkhir); ?>'
+                    })
+                });
+                const data = await res.json();
+                if (data.success) {
+                    Swal.fire({
+                        icon: 'success',
+                        title: 'Snapshot Tersimpan',
+                        text: 'Data bagi hasil periode ini berhasil disimpan!',
+                        timer: 1500,
+                        showConfirmButton: false
+                    }).then(() => location.reload());
+                } else {
+                    Swal.fire('Gagal', data.message || 'Gagal menyimpan snapshot.', 'error');
+                }
+            } catch (err) {
+                Swal.fire('Error', 'Gagal menghubungi server.', 'error');
+            }
+        }
+
         (function () {
             const mode = document.getElementById('filter_mode');
             const statusBayar = document.getElementById('status_bayar');
@@ -1335,6 +2619,13 @@ $exportQuery = http_build_query([
                 mode.addEventListener('change', updateFilterMode);
                 updateFilterMode();
             }
+
+            // Close modal when clicking on backdrop
+            window.addEventListener('click', function(e) {
+                if (e.target.classList.contains('modal-overlay')) {
+                    e.target.classList.remove('open');
+                }
+            });
         })();
     </script>
 
