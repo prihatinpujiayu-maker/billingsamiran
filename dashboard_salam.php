@@ -45,6 +45,10 @@ $dashboardYearOptions = range($dashboardMaxYear, $dashboardMinYear);
     <link rel="apple-touch-icon" sizes="180x180" href="logo_cleon.png">
     <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
     <style>
+        #biaya-instalasi {
+            display: none;
+        }
+
         body.mode-biaya-instalasi {
     overflow: hidden !important;
 }
@@ -343,7 +347,7 @@ body.mode-biaya-instalasi #biaya-instalasi {
             border-bottom: 2px solid #2980b9; 
         }
     /* Kolom Dashboard Salam sama seperti dashboard admin lain. */
-    .modern-table { min-width: 1400px; table-layout: fixed; }
+    .modern-table { min-width: 1560px; table-layout: fixed; }
     .modern-table th:nth-child(1) { width: 3.5%; }  /* No */
     .modern-table th:nth-child(2) { width: 8.5%; }  /* ID Pelanggan */
     .modern-table th:nth-child(3) { width: 12%; }   /* Nama Pelanggan */
@@ -354,8 +358,9 @@ body.mode-biaya-instalasi #biaya-instalasi {
     .modern-table th:nth-child(8) { width: 9%; }    /* Masa Aktif Sampai */
     .modern-table th:nth-child(9) { width: 8%; }    /* Tagihan Bulan */
     .modern-table th:nth-child(10) { width: 8%; }   /* Tagihan */
-    .modern-table th:nth-child(11) { width: 7%; }   /* Status Bayar */
-    .modern-table th:nth-child(12) { width: 16%; min-width: 250px; text-align: center; } /* Aksi */
+    .modern-table th:nth-child(11) { width: 11%; }  /* Tunggakan Sebelumnya */
+    .modern-table th:nth-child(12) { width: 7%; }   /* Status Bayar */
+    .modern-table th:nth-child(13) { width: 16%; min-width: 250px; text-align: center; } /* Aksi */
         .modern-table td { padding: 14px 18px; border-bottom: 1px solid var(--light-gray); vertical-align: middle; color: #333; word-wrap: break-word; }
 
     /* Paket & Riwayat Status Styling */
@@ -699,12 +704,16 @@ body.mode-biaya-instalasi #biaya-instalasi {
     .modern-table td:nth-of-type(1)::before { content: "No"; }
     .modern-table td:nth-of-type(2)::before { content: "ID Pelanggan"; }
     .modern-table td:nth-of-type(3)::before { content: "Nama Pelanggan"; }
-    .modern-table td:nth-of-type(4)::before { content: "Paket"; }
-    .modern-table td:nth-of-type(5)::before { content: "Masa Aktif"; }
-    .modern-table td:nth-of-type(6)::before { content: "Bulan"; }
-    .modern-table td:nth-of-type(7)::before { content: "Tagihan"; }
-    .modern-table td:nth-of-type(8)::before { content: "Status"; }
-    .modern-table td:nth-of-type(9)::before { content: "Aksi"; }
+    .modern-table td:nth-of-type(4)::before { content: "Alamat"; }
+    .modern-table td:nth-of-type(5)::before { content: "Tanggal Pasang"; }
+    .modern-table td:nth-of-type(6)::before { content: "Status Pelanggan"; }
+    .modern-table td:nth-of-type(7)::before { content: "Paket"; }
+    .modern-table td:nth-of-type(8)::before { content: "Masa Aktif"; }
+    .modern-table td:nth-of-type(9)::before { content: "Tagihan Bulan"; }
+    .modern-table td:nth-of-type(10)::before { content: "Tagihan"; }
+    .modern-table td:nth-of-type(11)::before { content: "Tunggakan Sebelumnya"; }
+    .modern-table td:nth-of-type(12)::before { content: "Status"; }
+    .modern-table td:nth-of-type(13)::before { content: "Aksi"; }
 
     /* Penyesuaian untuk sel yang kontennya kompleks */
     .modern-table td .id-pill,
@@ -716,7 +725,7 @@ body.mode-biaya-instalasi #biaya-instalasi {
         text-align: right;
     }
     .name-cell { display: block; word-break: break-word; overflow-wrap: anywhere; text-align: left; padding: 6px 0; border-bottom: none; }
-    .modern-table td:nth-of-type(9) .action-btn {
+    .modern-table td:nth-of-type(13) .action-btn {
        margin-bottom: 5px;
     }
     
@@ -1295,6 +1304,11 @@ body.mode-biaya-instalasi #biaya-instalasi {
                 white-space: nowrap !important;
             }
 
+            .modern-table thead th:nth-child(11) {
+                white-space: normal !important;
+                line-height: 1.3 !important;
+            }
+
             .modern-table td {
                 padding: 12px 10px !important;
                 font-size: 12px !important;
@@ -1807,8 +1821,7 @@ body.mode-biaya-instalasi #biaya-instalasi {
                 padding-right: 5px !important;
             }
 
-            /* 1:No, 2:ID, 3:Nama, 4:Alamat, 5:Tgl Pasang, 6:Status Pelanggan,
-               7:Paket, 8:Masa Aktif, 9:Bulan, 10:Tagihan, 11:Status, 12:Aksi */
+            /* Lebar desktop untuk 13 kolom, termasuk Tunggakan Sebelumnya. */
             #table-container .modern-table th:nth-child(1),
             #table-container .modern-table td:nth-child(1) { width: 3.0% !important; text-align: center !important; }
 
@@ -1816,34 +1829,34 @@ body.mode-biaya-instalasi #biaya-instalasi {
             #table-container .modern-table td:nth-child(2) { width: 7.0% !important; }
 
             #table-container .modern-table th:nth-child(3),
-            #table-container .modern-table td:nth-child(3) { width: 11.2% !important; }
+            #table-container .modern-table td:nth-child(3) { width: 10.0% !important; }
 
             #table-container .modern-table th:nth-child(4),
-            #table-container .modern-table td:nth-child(4) { width: 8.0% !important; }
+            #table-container .modern-table td:nth-child(4) { width: 7.0% !important; }
 
             #table-container .modern-table th:nth-child(5),
-            #table-container .modern-table td:nth-child(5) { width: 7.4% !important; }
+            #table-container .modern-table td:nth-child(5) { width: 6.0% !important; }
 
             #table-container .modern-table th:nth-child(6),
-            #table-container .modern-table td:nth-child(6) { width: 7.2% !important; text-align: center!important; }
+            #table-container .modern-table td:nth-child(6) { width: 6.0% !important; text-align: center!important; }
 
             #table-container .modern-table th:nth-child(7),
             #table-container .modern-table td:nth-child(7) { 
-                width: 5.8% !important;
+                width: 5.0% !important;
                 text-align: center !important;
                 padding-left: 4px !important;
                 padding-right: 4px !important; 
             }
 
             #table-container .modern-table th:nth-child(8),
-            #table-container .modern-table td:nth-child(8) { width: 7.8% !important; }
+            #table-container .modern-table td:nth-child(8) { width: 7.0% !important; }
 
             #table-container .modern-table th:nth-child(9),
-            #table-container .modern-table td:nth-child(9) { width: 7.4% !important; }
+            #table-container .modern-table td:nth-child(9) { width: 6.0% !important; }
 
             #table-container .modern-table th:nth-child(10),
             #table-container .modern-table td:nth-child(10) { 
-                width: 7.2% !important; 
+                width: 7.0% !important;
                 text-align: left !important;
                 padding-left: 6px !important;
                 padding-right: 4px !important;
@@ -1851,20 +1864,32 @@ body.mode-biaya-instalasi #biaya-instalasi {
 
             #table-container .modern-table th:nth-child(11),
             #table-container .modern-table td:nth-child(11) {
-                width: 7.6% !important;
+                width: 10.0% !important;
                 min-width: 0 !important;
                 text-align: center !important;
                 padding-left: 4px !important;
                 padding-right: 4px !important;
             }
 
+            #table-container .modern-table thead th:nth-child(11) {
+                white-space: normal !important;
+                overflow-wrap: normal !important;
+                line-height: 1.3 !important;
+            }
+
             #table-container .modern-table th:nth-child(12),
             #table-container .modern-table td:nth-child(12) {
-                width: 18.4% !important;
+                width: 7.0% !important;
                 min-width: 0 !important;
                 text-align: center !important;
                 padding-left: 6px !important;
                 padding-right: 6px !important;
+            }
+
+            #table-container .modern-table th:nth-child(13),
+            #table-container .modern-table td:nth-child(13) {
+                width: 19.0% !important;
+                min-width: 0 !important;
             }
 
             #table-container .modern-table td:nth-child(11) .badge {
@@ -2231,9 +2256,6 @@ body.mode-biaya-instalasi #biaya-instalasi {
                 </a>
             <?php endif; ?>
             <?php if ($isSuperAdminSalam): ?>
-                <a href="kelola_admin.php" class="manage-btn">
-                    <i class="fas fa-user-gear"></i> Kelola Admin
-                </a>
                 <a href="laporan_salam.php" class="report-btn">
                     <i class="fas fa-file-export"></i> Laporan
                 </a>
@@ -2837,12 +2859,15 @@ body.mode-biaya-instalasi #biaya-instalasi {
         }
 
 
-        // Tambahan: status pelanggan Aktif/Tidak Aktif. Tidak mengubah tagihan atau status pembayaran.
+        // Status Tidak Aktif menghentikan tagihan bulan berikutnya; aktivasi kembali mengisi periode jeda.
         function updateStatusPelanggan(id, currentStatus) {
             const newStatus = currentStatus === 'Aktif' ? 'Tidak Aktif' : 'Aktif';
+            const statusMessage = newStatus === 'Tidak Aktif'
+                ? 'Tagihan periode berjalan tetap tersimpan. Tagihan bulan berikutnya dihentikan; jika diaktifkan kembali, periode jeda akan dicatat sebagai tunggakan.'
+                : 'Pelanggan akan ditagihkan kembali. Periode jeda yang belum tercatat akan dibuat sebagai tunggakan.';
             Swal.fire({
                 title: 'Ubah Status Pelanggan?',
-                text: `Status pelanggan akan menjadi "${newStatus}". Data tagihan tidak diubah.`,
+                text: `Status pelanggan akan menjadi "${newStatus}". ${statusMessage}`,
                 icon: 'question', showCancelButton: true,
                 confirmButtonColor: '#3085d6', cancelButtonColor: '#d33',
                 confirmButtonText: 'Ya, ubah', cancelButtonText: 'Batal'
@@ -2992,46 +3017,58 @@ body.mode-biaya-instalasi #biaya-instalasi {
         function openTagihanChoice(button) {
             const wa = button.dataset.wa || '';
             const pesanPeriode = decodeURIComponent(button.dataset.currentMessage || '');
-            const pesanSemua = decodeURIComponent(button.dataset.allMessage || '');
+            const pesanTunggakan = decodeURIComponent(button.dataset.arrearsMessage || '');
+            const pesanGabungan = decodeURIComponent(button.dataset.combinedMessage || '');
             const jumlahTunggakan = Number(button.dataset.arrearsCount || 0);
+            const nominalTunggakan = Number(button.dataset.arrearsTotal || 0);
+            const nominalPeriode = Number(button.dataset.periodTotal || 0);
+            const nominalGabungan = Number(button.dataset.combinedTotal || 0);
             const periodeIniBelum = button.dataset.currentUnpaid === '1';
             const labelPeriode = button.dataset.periodLabel || periodeLabelDashboard(currentPeriode);
+            const rupiah = nominal => 'Rp ' + Number(nominal || 0).toLocaleString('id-ID');
 
-            if (jumlahTunggakan <= 0) {
-                Swal.fire({icon:'info',title:'Tidak ada tunggakan',text:'Pelanggan ini tidak memiliki tagihan berstatus Belum Lunas.'});
+            if (jumlahTunggakan > 0 && periodeIniBelum) {
+                Swal.fire({
+                    title:'Pilih Tagihan WhatsApp',
+                    html:`<div style="text-align:left;line-height:1.6">
+                        <label style="display:block;padding:10px;border:1px solid #e2e8f0;border-radius:8px;margin-bottom:8px;cursor:pointer">
+                            <input type="radio" name="tagihan-scope" value="tunggakan"> <b>Tunggakan periode sebelumnya</b><br>
+                            <span style="margin-left:22px;color:#64748b">${jumlahTunggakan} periode · ${rupiah(nominalTunggakan)}</span>
+                        </label>
+                        <label style="display:block;padding:10px;border:1px solid #e2e8f0;border-radius:8px;margin-bottom:8px;cursor:pointer">
+                            <input type="radio" name="tagihan-scope" value="periode" checked> <b>Tagihan periode ${labelPeriode}</b><br>
+                            <span style="margin-left:22px;color:#64748b">${rupiah(nominalPeriode)}</span>
+                        </label>
+                        <label style="display:block;padding:10px;border:1px solid #e2e8f0;border-radius:8px;cursor:pointer">
+                            <input type="radio" name="tagihan-scope" value="gabungan"> <b>Tunggakan + periode ${labelPeriode}</b><br>
+                            <span style="margin-left:22px;color:#64748b">Total ${rupiah(nominalGabungan)}</span>
+                        </label>
+                    </div>`,
+                    showCancelButton:true, confirmButtonText:'Lanjut WhatsApp', cancelButtonText:'Batal',
+                    preConfirm:() => document.querySelector('input[name="tagihan-scope"]:checked')?.value || 'periode'
+                }).then(r => {
+                    if (!r.isConfirmed) return;
+                    const pesan = r.value === 'tunggakan' ? pesanTunggakan : (r.value === 'gabungan' ? pesanGabungan : pesanPeriode);
+                    openWhatsAppTagihan(wa, pesan);
+                });
                 return;
             }
-            if (jumlahTunggakan === 1 && periodeIniBelum) {
+
+            if (jumlahTunggakan > 0) {
+                Swal.fire({
+                    title:'Tunggakan Periode Sebelumnya',
+                    html:`Pelanggan masih memiliki <b>${jumlahTunggakan} periode</b> tunggakan sebelumnya dengan total <b>${rupiah(nominalTunggakan)}</b>.`,
+                    icon:'info', showCancelButton:true,
+                    confirmButtonText:'Kirim Tunggakan', cancelButtonText:'Batal'
+                }).then(r => { if (r.isConfirmed) openWhatsAppTagihan(wa, pesanTunggakan); });
+                return;
+            }
+
+            if (periodeIniBelum) {
                 openWhatsAppTagihan(wa, pesanPeriode);
                 return;
             }
-            if (!periodeIniBelum) {
-                Swal.fire({
-                    title:'Periode ini sudah lunas',
-                    html:`${labelPeriode} sudah lunas.<br><br>Pelanggan masih memiliki <b>${jumlahTunggakan} periode tunggakan</b>. Kirim rekap semua tunggakan?`,
-                    icon:'info', showCancelButton:true,
-                    confirmButtonText:'Kirim Semua Tunggakan', cancelButtonText:'Batal'
-                }).then(r => { if (r.isConfirmed) openWhatsAppTagihan(wa, pesanSemua); });
-                return;
-            }
-            Swal.fire({
-                title:'Kirim Tagihan',
-                html:`<div style="text-align:left;line-height:1.6">
-                    <label style="display:block;padding:10px;border:1px solid #e2e8f0;border-radius:8px;margin-bottom:8px;cursor:pointer">
-                        <input type="radio" name="tagihan-scope" value="periode" checked> <b>Periode yang sedang dibuka</b><br>
-                        <span style="margin-left:22px;color:#64748b">${labelPeriode}</span>
-                    </label>
-                    <label style="display:block;padding:10px;border:1px solid #e2e8f0;border-radius:8px;cursor:pointer">
-                        <input type="radio" name="tagihan-scope" value="semua"> <b>Semua tunggakan</b><br>
-                        <span style="margin-left:22px;color:#64748b">${jumlahTunggakan} periode belum lunas</span>
-                    </label>
-                </div>`,
-                showCancelButton:true, confirmButtonText:'Lanjut WhatsApp', cancelButtonText:'Batal',
-                preConfirm:() => document.querySelector('input[name="tagihan-scope"]:checked')?.value || 'periode'
-            }).then(r => {
-                if (!r.isConfirmed) return;
-                openWhatsAppTagihan(wa, r.value === 'semua' ? pesanSemua : pesanPeriode);
-            });
+            Swal.fire({icon:'info',title:'Tidak ada tagihan tertunggak',text:'Pelanggan ini tidak memiliki tagihan belum lunas pada periode sebelumnya atau periode yang dipilih.'});
         }
 
         function sendReceipt(id, tujuan, currentStatus, periode = currentPeriode) {

@@ -8,6 +8,7 @@
  * - Pelanggan tidak aktif tetap dapat menyimpan tagihan terakhirnya ke histori,
  *   tetapi tidak dibuatkan tagihan bulan baru.
  * - Pelanggan aktif yang tertinggal beberapa bulan diproses bulan demi bulan.
+ * - Pelanggan aktif otomatis dinonaktifkan setelah memiliki 3 periode lampau yang belum lunas.
  * - Tanggal jatuh tempo kosong memakai akhir bulan periode sebagai fallback.
  * - Aman dipanggil berulang karena histori diharapkan UNIQUE pelanggan+periode.
  * - Tidak mengubah struktur database dan tidak menyentuh PPPoE.
@@ -49,7 +50,10 @@ function salamPastikanTagihanBulanBerjalan(mysqli $koneksi): void
     $check->execute();
     $outdated = (bool) $check->get_result()->fetch_assoc();
     $check->close();
-    if (!$outdated) return;
+    if (!$outdated) {
+        salamNonaktifkanPelangganTigaPeriodeTertunggak($koneksi, $currentMonth);
+        return;
+    }
 
     $lockResult = $koneksi->query("SELECT GET_LOCK('salam_tagihan_bulanan_v2', 10) AS locked");
     $lockRow = $lockResult instanceof mysqli_result ? $lockResult->fetch_assoc() : null;
@@ -206,6 +210,7 @@ function salamPastikanTagihanBulanBerjalan(mysqli $koneksi): void
         }
 
         $koneksi->commit();
+        salamNonaktifkanPelangganTigaPeriodeTertunggak($koneksi, $currentMonth);
     } catch (Throwable $e) {
         try {
             $koneksi->rollback();
@@ -214,6 +219,40 @@ function salamPastikanTagihanBulanBerjalan(mysqli $koneksi): void
         error_log('Pembuatan tagihan bulanan gagal: ' . $e->getMessage());
     } finally {
         $koneksi->query("SELECT RELEASE_LOCK('salam_tagihan_bulanan_v2')");
+    }
+}
+
+/**
+ * Nonaktifkan pelanggan aktif setelah ada sedikitnya tiga tagihan periode lampau
+ * yang belum lunas. Periode bulan berjalan sengaja tidak dihitung.
+ */
+function salamNonaktifkanPelangganTigaPeriodeTertunggak(mysqli $koneksi, string $currentMonth): void
+{
+    try {
+        $stmt = $koneksi->prepare(
+            "UPDATE pelanggan_salam p
+             SET status_pelanggan = 'Tidak Aktif'
+             WHERE p.status_pelanggan = 'Aktif'
+               AND (
+                    SELECT COUNT(*)
+                    FROM tagihan_salam t
+                    WHERE t.pelanggan_id = p.id
+                      AND t.status_bayar = 'Belum Lunas'
+                      AND t.periode < ?
+               ) >= 3"
+        );
+        if (!$stmt) {
+            error_log('Pemeriksaan batas tunggakan gagal: ' . $koneksi->error);
+            return;
+        }
+
+        $stmt->bind_param('s', $currentMonth);
+        if (!$stmt->execute()) {
+            error_log('Pemeriksaan batas tunggakan gagal: ' . $stmt->error);
+        }
+        $stmt->close();
+    } catch (Throwable $e) {
+        error_log('Pemeriksaan batas tunggakan gagal: ' . $e->getMessage());
     }
 }
 ?>
