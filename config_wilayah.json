@@ -1,7 +1,7 @@
 {
     "baran": {
         "wilayah": "BARAN",
-        "nama_layanan": "Billing BARAN / UKOOMED",
+        "nama_layanan": "Billing BARAN",
         "metode_pembayaran": [
             {
                 "jenis": "bank",
@@ -21,7 +21,7 @@
     },
     "gunungmanuk": {
         "wilayah": "GUNUNGMANUK",
-        "nama_layanan": "Billing GUNUNGMANUK / UKOOMED",
+        "nama_layanan": "Billing GUNUNGMANUK",
         "metode_pembayaran": [
             {
                 "jenis": "ewallet",
@@ -35,14 +35,14 @@
     },
     "ngasemayu": {
         "wilayah": "NGASEMAYU",
-        "nama_layanan": "Billing NGASEMAYU / UKOOMED",
+        "nama_layanan": "Billing NGASEMAYU",
         "metode_pembayaran": [],
         "nomor_whatsapp": "",
         "catatan_pembayaran": "Konfirmasikan pembayaran kepada admin wilayah NGASEMAYU."
     },
     "salam": {
         "wilayah": "SALAM",
-        "nama_layanan": "Billing SALAM / UKOOMED",
+        "nama_layanan": "Billing SALAM",
         "metode_pembayaran": [
             {
                 "jenis": "bank",
@@ -56,21 +56,21 @@
     },
     "trosari": {
         "wilayah": "TROSARI",
-        "nama_layanan": "Billing TROSARI / UKOOMED",
+        "nama_layanan": "Billing TROSARI",
         "metode_pembayaran": [],
         "nomor_whatsapp": "",
         "catatan_pembayaran": "Konfirmasikan pembayaran kepada admin wilayah TROSARI."
     },
     "waduk": {
         "wilayah": "WADUK",
-        "nama_layanan": "Billing WADUK / UKOOMED",
+        "nama_layanan": "Billing WADUK",
         "metode_pembayaran": [],
         "nomor_whatsapp": "",
         "catatan_pembayaran": "Konfirmasikan pembayaran kepada admin wilayah WADUK."
     },
     "banyuwangi": {
         "wilayah": "BANYUWANGI",
-        "nama_layanan": "Billing BANYUWANGI / UKOOMED",
+        "nama_layanan": "Billing BANYUWANGI",
         "metode_pembayaran": [
             {
                 "jenis": "ewallet",

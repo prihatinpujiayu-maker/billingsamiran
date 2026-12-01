@@ -249,7 +249,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             kelolaRedirect('bagian=config');
         }
         if ($namaLayanan === '') {
-            $namaLayanan = 'Billing ' . $wilayah . ' / UKOOMED';
+            $namaLayanan = 'Billing ' . $wilayah;
         }
         if ($nomorWhatsAppRaw !== '' && !preg_match('/^62\d{8,14}$/', $nomorWhatsApp)) {
             kelolaSetFlash('error', 'Nomor WhatsApp tidak valid. Gunakan format 08..., 62..., atau +62....');
@@ -357,7 +357,7 @@ if ($selectedWilayah === '' || !isset($wilayahOptions[salamNormalisasiKunci($sel
 $selectedKey = salamNormalisasiKunci($selectedWilayah);
 $selectedConfig = $allConfigs[$selectedKey] ?? [
     'wilayah' => $selectedWilayah,
-    'nama_layanan' => 'Billing ' . $selectedWilayah . ' / UKOOMED',
+    'nama_layanan' => 'Billing ' . $selectedWilayah,
     'metode_pembayaran' => [],
     'nomor_whatsapp' => '',
     'catatan_pembayaran' => '',
@@ -389,7 +389,7 @@ if ($editAdminId > 0) {
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Kelola Admin & Config - Billing UKOOMED</title>
+    <title>Kelola Admin & Config - Billing</title>
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
     <link rel="icon" href="logo_cleon.png" type="image/png">
     <style>

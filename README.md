@@ -1,4 +1,4 @@
-# Billing Multiwilayah / UKOOMED
+# Billing Multiwilayah
 
 Satu aplikasi dan satu database untuk BARAN, GUNUNGMANUK, NGASEMAYU, SALAM, TROSARI, dan WADUK.
 
