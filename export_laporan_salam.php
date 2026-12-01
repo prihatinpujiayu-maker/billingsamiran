@@ -1,18 +1,24 @@
 <?php
-session_start();
+if (session_status() === PHP_SESSION_NONE) {
+    session_start();
+}
 require_once __DIR__ . '/db_salam.php';
 require_once __DIR__ . '/helpers_salam.php';
+require_once __DIR__ . '/keuangan_bagihasil_helper.php';
+require_once __DIR__ . '/keuangan_export_xlsx_helper.php';
 salamRequireSuperAdmin();
 
 date_default_timezone_set('Asia/Jakarta');
 
-function salamBindParams(mysqli_stmt $stmt, string $types, array &$params): void {
-    $refs = [];
-    foreach ($params as $key => &$value) {
-        $refs[$key] = &$value;
+if (!function_exists('salamBindParams')) {
+    function salamBindParams(mysqli_stmt $stmt, string $types, array &$params): void {
+        $refs = [];
+        foreach ($params as $key => &$value) {
+            $refs[$key] = &$value;
+        }
+        array_unshift($refs, $types);
+        call_user_func_array([$stmt, 'bind_param'], $refs);
     }
-    array_unshift($refs, $types);
-    call_user_func_array([$stmt, 'bind_param'], $refs);
 }
 
 $format = $_GET['format'] ?? 'excel';
@@ -30,16 +36,13 @@ $rawTahunAwal = trim($_GET['tahun_awal'] ?? substr($periode, 0, 4));
 $rawBulanAkhir = trim($_GET['bulan_akhir'] ?? substr($periode, 5, 2));
 $rawTahunAkhir = trim($_GET['tahun_akhir'] ?? substr($periode, 0, 4));
 
-$periodeAwal = (preg_match('/^(0?[1-9]|1[0-2])$/', $rawBulanAwal) && preg_match('/^\d{4}$/', $rawTahunAwal))
-    ? sprintf('%04d-%02d', (int) $rawTahunAwal, (int) $rawBulanAwal)
-    : $periode;
-$periodeAkhir = (preg_match('/^(0?[1-9]|1[0-2])$/', $rawBulanAkhir) && preg_match('/^\d{4}$/', $rawTahunAkhir))
-    ? sprintf('%04d-%02d', (int) $rawTahunAkhir, (int) $rawBulanAkhir)
-    : $periode;
+$selectedTahunAwal = (preg_match('/^\d{4}$/', $rawTahunAwal)) ? (int) $rawTahunAwal : (int) substr($periode, 0, 4);
+$selectedBulanAwal = (preg_match('/^(0?[1-9]|1[0-2])$/', $rawBulanAwal)) ? sprintf('%02d', (int) $rawBulanAwal) : substr($periode, 5, 2);
+$selectedTahunAkhir = (preg_match('/^\d{4}$/', $rawTahunAkhir)) ? (int) $rawTahunAkhir : (int) substr($periode, 0, 4);
+$selectedBulanAkhir = (preg_match('/^(0?[1-9]|1[0-2])$/', $rawBulanAkhir)) ? sprintf('%02d', (int) $rawBulanAkhir) : substr($periode, 5, 2);
 
-if (strcmp($periodeAwal, $periodeAkhir) > 0) {
-    [$periodeAwal, $periodeAkhir] = [$periodeAkhir, $periodeAwal];
-}
+$periodeAwal = sprintf('%04d-%02d', $selectedTahunAwal, (int) $selectedBulanAwal);
+$periodeAkhir = sprintf('%04d-%02d', $selectedTahunAkhir, (int) $selectedBulanAkhir);
 
 $today = date('Y-m-d');
 $rawTanggalAwal = trim((string) ($_GET['tanggal_awal'] ?? $today));
@@ -50,9 +53,11 @@ $validDate = static function (string $value): bool {
 };
 $tanggalAwal = $validDate($rawTanggalAwal) ? $rawTanggalAwal : $today;
 $tanggalAkhir = $validDate($rawTanggalAkhir) ? $rawTanggalAkhir : $today;
-if ($tanggalAwal > $tanggalAkhir) {
-    [$tanggalAwal, $tanggalAkhir] = [$tanggalAkhir, $tanggalAwal];
-}
+
+// Validasi urutan rentang tanpa menukar filter secara otomatis
+$isRentangTidakValid = ($filterMode === 'tanggal_bayar')
+    ? ($tanggalAwal > $tanggalAkhir)
+    : (strcmp($periodeAwal, $periodeAkhir) > 0);
 
 $statusBayar = $_GET['status_bayar'] ?? 'all';
 if ($filterMode === 'tanggal_bayar') {
@@ -61,6 +66,856 @@ if ($filterMode === 'tanggal_bayar') {
 $statusPelanggan = $_GET['status_pelanggan'] ?? 'all';
 $alamatFilter = trim($_GET['alamat'] ?? 'all');
 $search = trim($_GET['search'] ?? '');
+
+$exportType = trim((string) ($_GET['type'] ?? 'billing'));
+
+if ($filterMode === 'tanggal_bayar') {
+    $tanggalAwalLabel = salamBulananIndonesia($tanggalAwal, true);
+    $tanggalAkhirLabel = salamBulananIndonesia($tanggalAkhir, true);
+    $periodeLabel = $tanggalAwal === $tanggalAkhir ? $tanggalAwalLabel : $tanggalAwalLabel . ' - ' . $tanggalAkhirLabel;
+} elseif ($periodeAwal === $periodeAkhir) {
+    $periodeLabel = salamBulananIndonesia($periodeAwal . '-01', false);
+} else {
+    $periodeLabel = salamBulananIndonesia($periodeAwal . '-01', false) . ' - ' . salamBulananIndonesia($periodeAkhir . '-01', false);
+}
+
+if ($exportType === 'keuangan') {
+    if ($isRentangTidakValid) {
+        $ringkasan = [
+            'pemasukan' => [
+                'internet' => 0.0,
+                'instalasi' => 0.0,
+                'wifi_koin' => 0.0,
+                'lainnya' => 0.0,
+                'total_aktual' => 0.0,
+            ],
+            'pengeluaran' => [
+                'operasional' => 0.0,
+                'freelance' => 0.0,
+                'bagi_hasil' => 0.0,
+                'lainnya' => 0.0,
+                'total_aktual' => 0.0,
+            ],
+            'saldo_kas' => 0.0,
+            'bagi_hasil' => [
+                'alokasi_operasional_persen' => 5.0,
+                'alokasi_operasional_nominal' => 0.0,
+                'dasar_pendapatan_bersih' => 0.0,
+                'total_alokasi' => 0.0,
+                'total_dibayar' => 0.0,
+                'total_belum_dibayar' => 0.0,
+            ],
+        ];
+        $transaksiList = [];
+    } else {
+        $tglAwalFilter = $filterMode === 'tanggal_bayar' ? $tanggalAwal : null;
+        $tglAkhirFilter = $filterMode === 'tanggal_bayar' ? $tanggalAkhir : null;
+        $ringkasan = salamGetRingkasanKeuanganLengkap($koneksi, $periodeAwal, $periodeAkhir, $filterMode, $tglAwalFilter, $tglAkhirFilter);
+        $transaksiList = salamGetDaftarTransaksiKas($koneksi, [
+            'periode_awal' => $periodeAwal,
+            'periode_akhir' => $periodeAkhir,
+            'tanggal_awal' => $tglAwalFilter,
+            'tanggal_akhir' => $tglAkhirFilter,
+            'limit' => 1000,
+        ]);
+    }
+
+    $filename = 'rekap_keuangan_samiran_' . str_replace('-', '_', $periodeAwal) . '_sd_' . str_replace('-', '_', $periodeAkhir);
+
+    if ($format === 'excel') {
+        salamExportKeuanganXlsx($ringkasan, $transaksiList, $filename, $periodeLabel);
+        exit;
+    } else {
+        header('Content-Type: text/html; charset=utf-8');
+    }
+    ?>
+    <!DOCTYPE html>
+    <html lang="id">
+    <head>
+        <meta charset="UTF-8">
+        <title>Rekapitulasi Keuangan SAMIRAN / UKOOMED</title>
+        <style>
+            * {
+                box-sizing: border-box;
+                -webkit-print-color-adjust: exact !important;
+                print-color-adjust: exact !important;
+                color-adjust: exact !important;
+            }
+            body {
+                font-family: Arial, Helvetica, sans-serif;
+                font-size: 11px;
+                color: #111827;
+                background: #ffffff;
+                margin: 20px;
+                line-height: 1.35;
+            }
+            .toolbar { margin: 0 0 16px; }
+            .toolbar button {
+                padding: 9px 16px;
+                background: #0284c7;
+                color: #ffffff;
+                border: 0;
+                border-radius: 6px;
+                cursor: pointer;
+                font-weight: bold;
+                font-size: 13px;
+                box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+            }
+            .toolbar button:hover { background: #0369a1; }
+            .report-title {
+                font-size: 18px;
+                font-weight: bold;
+                color: #0f2f4f;
+                margin-bottom: 3px;
+            }
+            .report-subtitle {
+                font-size: 11.5px;
+                color: #5b677a;
+                margin-bottom: 12px;
+            }
+            /* META TABLE */
+            table.meta-table {
+                width: 100%;
+                table-layout: fixed;
+                border-collapse: collapse;
+                margin-bottom: 14px;
+                font-size: 11px;
+            }
+            table.meta-table td {
+                border: 1px solid #cbd5e1;
+                padding: 6px 10px;
+                vertical-align: middle;
+            }
+            .meta-label {
+                background: #eaf3fb !important;
+                font-weight: bold;
+                color: #183b5b !important;
+                width: 18%;
+            }
+            .meta-value {
+                width: 32%;
+                background: #ffffff;
+            }
+            /* REPORT TABLES */
+            table.report-table {
+                width: 100%;
+                table-layout: fixed;
+                border-collapse: collapse;
+                margin-bottom: 14px;
+                font-size: 11px;
+            }
+            table.report-table th, table.report-table td {
+                border: 1px solid #8aa9c5;
+                padding: 6px 8px;
+                vertical-align: middle;
+            }
+            /* HEADERS */
+            .th-header-blue {
+                background: #2f80b7 !important;
+                color: #ffffff !important;
+                font-weight: bold;
+                font-size: 12px;
+                text-align: left;
+                padding: 7px 10px;
+                letter-spacing: 0.3px;
+            }
+            .th-header-green {
+                background: #16a34a !important;
+                color: #ffffff !important;
+                font-weight: bold;
+                font-size: 12px;
+                text-align: left;
+                padding: 7px 10px;
+                letter-spacing: 0.3px;
+            }
+            .th-header-red {
+                background: #dc2626 !important;
+                color: #ffffff !important;
+                font-weight: bold;
+                font-size: 12px;
+                text-align: left;
+                padding: 7px 10px;
+                letter-spacing: 0.3px;
+            }
+            .th-header-slate {
+                background: #334155 !important;
+                color: #ffffff !important;
+                font-weight: bold;
+                font-size: 12px;
+                text-align: left;
+                padding: 7px 10px;
+                letter-spacing: 0.3px;
+            }
+            .th-sub-blue {
+                background: #d8ecff !important;
+                color: #0f2f4f !important;
+                font-weight: bold;
+                text-align: center;
+                padding: 6px 4px;
+                border: 1px solid #7aa0c2 !important;
+            }
+            /* CELL STYLES */
+            .label-cell {
+                background: #f8fafc !important;
+                font-weight: 500;
+                color: #1e293b;
+            }
+            .label-bold {
+                background: #f1f5f9 !important;
+                font-weight: bold;
+                color: #0f172a;
+            }
+            .money {
+                text-align: right;
+                font-weight: bold;
+                color: #0f172a;
+            }
+            .text-center { text-align: center; }
+            .text-right { text-align: right; }
+            .text-left { text-align: left; }
+            /* BADGES */
+            .badge-status {
+                display: inline-block;
+                padding: 3px 8px;
+                border-radius: 4px;
+                font-weight: bold;
+                font-size: 10.5px;
+                text-align: center;
+            }
+            .badge-surplus { background: #dcfce7 !important; color: #15803d !important; }
+            .badge-defisit { background: #fee2e2 !important; color: #b91c1c !important; }
+            .badge-masuk { background: #dcfce7 !important; color: #15803d !important; }
+            .badge-keluar { background: #fee2e2 !important; color: #b91c1c !important; }
+            /* PRINT MEDIA */
+            @media print {
+                @page {
+                    size: A4 landscape;
+                    margin: 6mm 8mm;
+                }
+                html, body {
+                    width: 281mm !important;
+                    margin: 0 !important;
+                    padding: 0 !important;
+                    background: #ffffff !important;
+                    color: #111827 !important;
+                    -webkit-print-color-adjust: exact !important;
+                    print-color-adjust: exact !important;
+                    color-adjust: exact !important;
+                }
+                * {
+                    -webkit-print-color-adjust: exact !important;
+                    print-color-adjust: exact !important;
+                    color-adjust: exact !important;
+                }
+                .no-print { display: none !important; }
+                table.report-table, table.meta-table {
+                    width: 100% !important;
+                    table-layout: fixed !important;
+                }
+                table.report-table th, table.report-table td, table.meta-table td {
+                    word-break: break-word !important;
+                    overflow-wrap: break-word !important;
+                }
+                thead { display: table-header-group; }
+                tr { page-break-inside: avoid; break-inside: avoid; }
+            }
+        </style>
+    </head>
+    <body>
+        <div class="no-print toolbar">
+            <button onclick="window.print()">
+                <i class="fas fa-print"></i> Cetak / Simpan PDF
+            </button>
+        </div>
+        <div class="report-title">Laporan Rekapitulasi Keuangan Operasional &amp; Arus Kas</div>
+        <div class="report-subtitle">Sistem Billing SAMIRAN / UKOOMED | Periode: <strong><?= htmlspecialchars($periodeLabel); ?></strong> | Dicetak: <?= salamTanggalWaktuIndonesia(); ?></div>
+
+        <!-- META TABLE INFO -->
+        <table class="meta-table">
+            <tr>
+                <td class="meta-label">Periode Laporan</td>
+                <td class="meta-value"><strong><?= htmlspecialchars($periodeLabel); ?></strong></td>
+                <td class="meta-label">Status Kas Periode</td>
+                <td class="meta-value">
+                    <span class="badge-status <?= $ringkasan['saldo_kas'] >= 0 ? 'badge-surplus' : 'badge-defisit'; ?>">
+                        <?= $ringkasan['saldo_kas'] >= 0 ? 'Surplus / Kas Positif' : 'Defisit Kas'; ?>
+                    </span>
+                </td>
+            </tr>
+            <tr>
+                <td class="meta-label">Saldo Kas Berjalan</td>
+                <td class="meta-value" style="font-weight:bold; color:#0284c7; font-size:12px;"><?= salamRupiah($ringkasan['saldo_kas']); ?></td>
+                <td class="meta-label">Dicetak Pada</td>
+                <td class="meta-value"><?= salamTanggalWaktuIndonesia(); ?></td>
+            </tr>
+        </table>
+
+        <!-- 1. RINGKASAN POSISI KAS & BAGI HASIL -->
+        <table class="report-table">
+            <colgroup>
+                <col style="width: 25%;">
+                <col style="width: 25%;">
+                <col style="width: 25%;">
+                <col style="width: 25%;">
+            </colgroup>
+            <thead>
+                <tr>
+                    <th colspan="4" class="th-header-blue">1. RINGKASAN POSISI KAS &amp; BAGI HASIL</th>
+                </tr>
+            </thead>
+            <tbody>
+                <tr>
+                    <td class="label-cell">Total Pemasukan Aktual</td>
+                    <td class="money"><?= salamRupiah($ringkasan['pemasukan']['total_aktual']); ?></td>
+                    <td class="label-cell">Total Alokasi Bagi Hasil</td>
+                    <td class="money"><?= salamRupiah($ringkasan['bagi_hasil']['total_alokasi']); ?></td>
+                </tr>
+                <tr>
+                    <td class="label-cell">Total Pengeluaran Aktual</td>
+                    <td class="money"><?= salamRupiah($ringkasan['pengeluaran']['total_aktual']); ?></td>
+                    <td class="label-cell">Bagi Hasil Sudah Dibayar (Cair)</td>
+                    <td class="money" style="color:#15803d;"><?= salamRupiah($ringkasan['bagi_hasil']['total_dibayar']); ?></td>
+                </tr>
+                <tr>
+                    <td class="label-bold">Saldo Kas / Total Penyetoran</td>
+                    <td class="money" style="color:#0284c7; font-size:12px;"><?= salamRupiah($ringkasan['saldo_kas']); ?></td>
+                    <td class="label-bold">Sisa Bagi Hasil Belum Dibayar</td>
+                    <td class="money" style="color:<?= $ringkasan['bagi_hasil']['total_belum_dibayar'] > 0 ? '#b91c1c' : '#15803d'; ?>;">
+                        <?= salamRupiah($ringkasan['bagi_hasil']['total_belum_dibayar']); ?>
+                    </td>
+                </tr>
+                <tr>
+                    <td class="label-cell">Alokasi Biaya Operasional (5%)</td>
+                    <td class="money" style="color:#7c3aed;"><?= salamRupiah($ringkasan['bagi_hasil']['alokasi_operasional_nominal']); ?></td>
+                    <td class="label-cell">Status Kas Periode</td>
+                    <td class="text-center">
+                        <span class="badge-status <?= $ringkasan['saldo_kas'] >= 0 ? 'badge-surplus' : 'badge-defisit'; ?>">
+                            <?= $ringkasan['saldo_kas'] >= 0 ? 'Surplus / Kas Positif' : 'Defisit Kas'; ?>
+                        </span>
+                    </td>
+                </tr>
+            </tbody>
+        </table>
+
+        <!-- 2 & 3. RINCIAN PEMASUKAN DAN PENGELUARAN -->
+        <table class="report-table">
+            <colgroup>
+                <col style="width: 32%;">
+                <col style="width: 18%;">
+                <col style="width: 32%;">
+                <col style="width: 18%;">
+            </colgroup>
+            <thead>
+                <tr>
+                    <th colspan="2" class="th-header-green">2. RINCIAN PEMASUKAN KAS RIIL</th>
+                    <th colspan="2" class="th-header-red">3. RINCIAN PENGELUARAN KAS RIIL</th>
+                </tr>
+            </thead>
+            <tbody>
+                <tr>
+                    <td class="label-cell">Pembayaran Internet Bulanan (Lunas)</td>
+                    <td class="money"><?= salamRupiah($ringkasan['pemasukan']['internet']); ?></td>
+                    <td class="label-cell">5% Operasional (Biaya Operasional)</td>
+                    <td class="money"><?= salamRupiah($ringkasan['pengeluaran']['operasional']); ?></td>
+                </tr>
+                <tr>
+                    <td class="label-cell">Penyetoran Biaya Instalasi</td>
+                    <td class="money"><?= salamRupiah($ringkasan['pemasukan']['instalasi']); ?></td>
+                    <td class="label-cell">Bagi Hasil Penarik / Kolektor</td>
+                    <td class="money"><?= salamRupiah($ringkasan['pengeluaran']['bagi_hasil']); ?></td>
+                </tr>
+                <tr>
+                    <td class="label-cell">Penyetoran WiFi Koin</td>
+                    <td class="money"><?= salamRupiah($ringkasan['pemasukan']['wifi_koin']); ?></td>
+                    <td class="label-cell">Upah Tenaga Freelance / Teknisi (Eksan)</td>
+                    <td class="money"><?= salamRupiah($ringkasan['pengeluaran']['freelance']); ?></td>
+                </tr>
+                <tr>
+                    <td class="label-cell">Pemasukan Operasional Lainnya</td>
+                    <td class="money"><?= salamRupiah($ringkasan['pemasukan']['lainnya']); ?></td>
+                    <td class="label-cell">Pengeluaran Operasional Lainnya</td>
+                    <td class="money"><?= salamRupiah($ringkasan['pengeluaran']['lainnya']); ?></td>
+                </tr>
+                <tr style="font-weight:bold;">
+                    <td class="label-bold" style="background:#eafaf1 !important; color:#14532d;">Total Pemasukan Kas Aktual</td>
+                    <td class="money" style="background:#dcfce7 !important; color:#15803d; font-size:12px;"><?= salamRupiah($ringkasan['pemasukan']['total_aktual']); ?></td>
+                    <td class="label-bold" style="background:#fef2f2 !important; color:#7f1d1d;">Total Pengeluaran Kas Aktual</td>
+                    <td class="money" style="background:#fee2e2 !important; color:#b91c1c; font-size:12px;"><?= salamRupiah($ringkasan['pengeluaran']['total_aktual']); ?></td>
+                </tr>
+            </tbody>
+        </table>
+
+        <!-- 4. JURNAL TRANSAKSI KAS OPERASIONAL -->
+        <table class="report-table">
+            <colgroup>
+                <col style="width: 4%;">
+                <col style="width: 11%;">
+                <col style="width: 10%;">
+                <col style="width: 16%;">
+                <col style="width: 23%;">
+                <col style="width: 12%;">
+                <col style="width: 12%;">
+                <col style="width: 12%;">
+            </colgroup>
+            <thead>
+                <tr>
+                    <th colspan="8" class="th-header-slate">4. JURNAL TRANSAKSI KAS OPERASIONAL (PERIODE: <?= htmlspecialchars($periodeLabel); ?>)</th>
+                </tr>
+                <tr>
+                    <th class="th-sub-blue">No</th>
+                    <th class="th-sub-blue">Tanggal</th>
+                    <th class="th-sub-blue">Jenis</th>
+                    <th class="th-sub-blue">Kategori</th>
+                    <th class="th-sub-blue">Keterangan</th>
+                    <th class="th-sub-blue">Sumber / Ref</th>
+                    <th class="th-sub-blue">Pihak Terkait</th>
+                    <th class="th-sub-blue">Nominal (Rp)</th>
+                </tr>
+            </thead>
+            <tbody>
+                <?php if (empty($transaksiList)): ?>
+                    <?php for ($k = 1; $k <= 3; $k++): ?>
+                        <tr>
+                            <td class="text-center" style="color:#94a3b8;"><?= $k; ?></td>
+                            <td class="text-center" style="color:#94a3b8;">-</td>
+                            <td class="text-center" style="color:#94a3b8;">-</td>
+                            <td style="color:#94a3b8;">-</td>
+                            <td style="color:#64748b; font-style:italic;">
+                                <?= $k === 1 ? '(Belum ada pencatatan kas manual untuk periode ini)' : '-'; ?>
+                            </td>
+                            <td style="color:#94a3b8;">-</td>
+                            <td style="color:#94a3b8;">-</td>
+                            <td class="money" style="color:#94a3b8;">Rp0</td>
+                        </tr>
+                    <?php endfor; ?>
+                <?php else: ?>
+                    <?php $no = 1; foreach ($transaksiList as $t): ?>
+                        <?php
+                        $isMasuk = ($t['jenis'] ?? '') === 'masuk';
+                        $badgeClass = $isMasuk ? 'badge-masuk' : 'badge-keluar';
+                        $jenisText = $isMasuk ? 'Kas Masuk' : 'Kas Keluar';
+                        $nominalColor = $isMasuk ? '#16a34a' : '#dc2626';
+                        $prefix = $isMasuk ? '+ ' : '- ';
+                        ?>
+                        <tr>
+                            <td class="text-center"><?= $no++; ?></td>
+                            <td class="text-center"><?= salamBulananIndonesia($t['tanggal'], true); ?></td>
+                            <td class="text-center"><span class="badge-status <?= $badgeClass; ?>"><?= $jenisText; ?></span></td>
+                            <td><?= htmlspecialchars($t['kategori']); ?></td>
+                            <td><?= htmlspecialchars($t['keterangan'] ?: '-'); ?></td>
+                            <td><?= htmlspecialchars($t['sumber_transaksi'] ?: '-'); ?></td>
+                            <td><?= htmlspecialchars($t['penerima_pembayar'] ?: '-'); ?></td>
+                            <td class="money" style="color:<?= $nominalColor; ?>;">
+                                <?= $prefix . salamRupiah($t['nominal']); ?>
+                            </td>
+                        </tr>
+                    <?php endforeach; ?>
+                <?php endif; ?>
+            </tbody>
+        </table>
+
+        <?php if ($format !== 'excel'): ?>
+            <script>window.addEventListener('load', function(){ setTimeout(function(){ window.print(); }, 500); });</script>
+        <?php endif; ?>
+    </body>
+    </html>
+    <?php
+    exit;
+}
+
+if ($exportType === 'bagihasil') {
+    if ($isRentangTidakValid) {
+        $hitung = [
+            'periode_awal' => $periodeAwal,
+            'periode_akhir' => $periodeAkhir,
+            'pemasukan_kotor' => 0.0,
+            'persen_operasional' => 5.0,
+            'alokasi_operasional' => 0.0,
+            'dasar_bersih' => 0.0,
+            'items' => [],
+        ];
+        $riwayat = [];
+    } else {
+        $tglAwalFilter = $filterMode === 'tanggal_bayar' ? $tanggalAwal : null;
+        $tglAkhirFilter = $filterMode === 'tanggal_bayar' ? $tanggalAkhir : null;
+        $hitung = salamHitungBagiHasilPeriode($koneksi, $periodeAwal, $periodeAkhir, $filterMode, $tglAwalFilter, $tglAkhirFilter);
+        $riwayat = salamGetRiwayatPembayaranBagiHasil($koneksi, $periodeAwal, $periodeAkhir);
+    }
+
+    $filename = 'bagi_hasil_samiran_' . str_replace('-', '_', $periodeAwal) . '_sd_' . str_replace('-', '_', $periodeAkhir);
+
+    if ($format === 'excel') {
+        salamExportBagiHasilXlsx($hitung, $riwayat, $filename, $periodeLabel);
+        exit;
+    } else {
+        header('Content-Type: text/html; charset=utf-8');
+    }
+    ?>
+    <!DOCTYPE html>
+    <html lang="id">
+    <head>
+        <meta charset="UTF-8">
+        <title>Laporan Bagi Hasil Internal SAMIRAN / UKOOMED</title>
+        <style>
+            * {
+                box-sizing: border-box;
+                -webkit-print-color-adjust: exact !important;
+                print-color-adjust: exact !important;
+                color-adjust: exact !important;
+            }
+            body {
+                font-family: Arial, Helvetica, sans-serif;
+                font-size: 11px;
+                color: #111827;
+                background: #ffffff;
+                margin: 20px;
+                line-height: 1.35;
+            }
+            .toolbar { margin: 0 0 16px; }
+            .toolbar button {
+                padding: 9px 16px;
+                background: #d97706;
+                color: #ffffff;
+                border: 0;
+                border-radius: 6px;
+                cursor: pointer;
+                font-weight: bold;
+                font-size: 13px;
+                box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+            }
+            .toolbar button:hover { background: #b45309; }
+            .report-title {
+                font-size: 18px;
+                font-weight: bold;
+                color: #0f2f4f;
+                margin-bottom: 3px;
+            }
+            .report-subtitle {
+                font-size: 11.5px;
+                color: #5b677a;
+                margin-bottom: 12px;
+            }
+            /* META TABLE */
+            table.meta-table {
+                width: 100%;
+                table-layout: fixed;
+                border-collapse: collapse;
+                margin-bottom: 14px;
+                font-size: 11px;
+            }
+            table.meta-table td {
+                border: 1px solid #cbd5e1;
+                padding: 6px 10px;
+                vertical-align: middle;
+            }
+            .meta-label {
+                background: #eaf3fb !important;
+                font-weight: bold;
+                color: #183b5b !important;
+                width: 18%;
+            }
+            .meta-value {
+                width: 32%;
+                background: #ffffff;
+            }
+            /* REPORT TABLES */
+            table.report-table {
+                width: 100%;
+                table-layout: fixed;
+                border-collapse: collapse;
+                margin-bottom: 14px;
+                font-size: 11px;
+            }
+            table.report-table th, table.report-table td {
+                border: 1px solid #8aa9c5;
+                padding: 6px 8px;
+                vertical-align: middle;
+            }
+            /* HEADERS */
+            .th-header-amber {
+                background: #d97706 !important;
+                color: #ffffff !important;
+                font-weight: bold;
+                font-size: 12px;
+                text-align: left;
+                padding: 7px 10px;
+                letter-spacing: 0.3px;
+            }
+            .th-header-blue {
+                background: #0284c7 !important;
+                color: #ffffff !important;
+                font-weight: bold;
+                font-size: 12px;
+                text-align: left;
+                padding: 7px 10px;
+                letter-spacing: 0.3px;
+            }
+            .th-header-slate {
+                background: #334155 !important;
+                color: #ffffff !important;
+                font-weight: bold;
+                font-size: 12px;
+                text-align: left;
+                padding: 7px 10px;
+                letter-spacing: 0.3px;
+            }
+            .th-sub-blue {
+                background: #d8ecff !important;
+                color: #0f2f4f !important;
+                font-weight: bold;
+                text-align: center;
+                padding: 6px 4px;
+                border: 1px solid #7aa0c2 !important;
+            }
+            /* CELL STYLES */
+            .label-cell {
+                background: #f8fafc !important;
+                font-weight: 500;
+                color: #1e293b;
+            }
+            .label-bold {
+                background: #f1f5f9 !important;
+                font-weight: bold;
+                color: #0f172a;
+            }
+            .money {
+                text-align: right;
+                font-weight: bold;
+                color: #0f172a;
+            }
+            .text-center { text-align: center; }
+            .text-right { text-align: right; }
+            .text-left { text-align: left; }
+            /* BADGES */
+            .status-lunas { background: #dcfce7 !important; color: #15803d !important; font-weight: bold; text-align: center; padding: 3px 6px; border-radius: 4px; }
+            .status-sebagian { background: #fef9c3 !important; color: #a16207 !important; font-weight: bold; text-align: center; padding: 3px 6px; border-radius: 4px; }
+            .status-belum { background: #fee2e2 !important; color: #b91c1c !important; font-weight: bold; text-align: center; padding: 3px 6px; border-radius: 4px; }
+            /* PRINT MEDIA */
+            @media print {
+                @page {
+                    size: A4 landscape;
+                    margin: 6mm 8mm;
+                }
+                html, body {
+                    width: 281mm !important;
+                    margin: 0 !important;
+                    padding: 0 !important;
+                    background: #ffffff !important;
+                    color: #111827 !important;
+                    -webkit-print-color-adjust: exact !important;
+                    print-color-adjust: exact !important;
+                    color-adjust: exact !important;
+                }
+                * {
+                    -webkit-print-color-adjust: exact !important;
+                    print-color-adjust: exact !important;
+                    color-adjust: exact !important;
+                }
+                .no-print { display: none !important; }
+                table.report-table, table.meta-table {
+                    width: 100% !important;
+                    table-layout: fixed !important;
+                }
+                table.report-table th, table.report-table td, table.meta-table td {
+                    word-break: break-word !important;
+                    overflow-wrap: break-word !important;
+                }
+                thead { display: table-header-group; }
+                tr { page-break-inside: avoid; break-inside: avoid; }
+            }
+        </style>
+    </head>
+    <body>
+        <div class="no-print toolbar">
+            <button onclick="window.print()">
+                <i class="fas fa-print"></i> Cetak / Simpan PDF
+            </button>
+        </div>
+        <div class="report-title">Laporan Perhitungan &amp; Pembagian Hasil Internal</div>
+        <div class="report-subtitle">Sistem Billing SAMIRAN / UKOOMED | Periode: <strong><?= htmlspecialchars($periodeLabel); ?></strong> | Dicetak: <?= salamTanggalWaktuIndonesia(); ?></div>
+
+        <!-- META TABLE INFO -->
+        <table class="meta-table">
+            <tr>
+                <td class="meta-label">Periode Perhitungan</td>
+                <td class="meta-value"><strong><?= htmlspecialchars($periodeLabel); ?></strong></td>
+                <td class="meta-label">Net Pool Bagi Hasil</td>
+                <td class="meta-value" style="font-weight:bold; color:#15803d; font-size:12px;"><?= salamRupiah($hitung['dasar_bersih']); ?></td>
+            </tr>
+            <tr>
+                <td class="meta-label">Alokasi Biaya Op (5%)</td>
+                <td class="meta-value" style="font-weight:bold; color:#7c3aed;"><?= salamRupiah($hitung['alokasi_operasional']); ?></td>
+                <td class="meta-label">Dicetak Pada</td>
+                <td class="meta-value"><?= salamTanggalWaktuIndonesia(); ?></td>
+            </tr>
+        </table>
+
+        <!-- 1. DASAR PERHITUNGAN -->
+        <table class="report-table">
+            <colgroup>
+                <col style="width: 45%;">
+                <col style="width: 25%;">
+                <col style="width: 30%;">
+            </colgroup>
+            <thead>
+                <tr>
+                    <th colspan="3" class="th-header-amber">1. DASAR PERHITUNGAN &amp; ALOKASI BIAYA OPERASIONAL</th>
+                </tr>
+                <tr>
+                    <th class="th-sub-blue" style="text-align:left; padding-left:10px;">Komponen Pendapatan</th>
+                    <th class="th-sub-blue">Formula / Ketentuan</th>
+                    <th class="th-sub-blue" style="text-align:right; padding-right:10px;">Nominal (Rp)</th>
+                </tr>
+            </thead>
+            <tbody>
+                <tr>
+                    <td class="label-cell">Penerimaan Kotor Tagihan Internet (Lunas)</td>
+                    <td class="text-center">Total Tagihan Lunas Periode</td>
+                    <td class="money"><?= salamRupiah($hitung['pemasukan_kotor']); ?></td>
+                </tr>
+                <tr>
+                    <td class="label-cell">Alokasi Biaya Operasional (5%)</td>
+                    <td class="text-center">5% dari Penerimaan Kotor</td>
+                    <td class="money" style="color:#7c3aed;">- <?= salamRupiah($hitung['alokasi_operasional']); ?></td>
+                </tr>
+                <tr style="font-weight:bold;">
+                    <td class="label-bold" style="background:#eafaf1 !important; color:#14532d;">Dasar Pendapatan Bersih Bagi Hasil (Net Pool)</td>
+                    <td class="text-center" style="background:#eafaf1 !important; color:#14532d;">Penerimaan Kotor - Biaya Op</td>
+                    <td class="money" style="background:#dcfce7 !important; color:#15803d; font-size:12px;"><?= salamRupiah($hitung['dasar_bersih']); ?></td>
+                </tr>
+            </tbody>
+        </table>
+
+        <!-- 2. TABEL RINCIAN PENERIMA -->
+        <table class="report-table">
+            <colgroup>
+                <col style="width: 4%;">
+                <col style="width: 22%;">
+                <col style="width: 14%;">
+                <col style="width: 10%;">
+                <col style="width: 13%;">
+                <col style="width: 13%;">
+                <col style="width: 14%;">
+                <col style="width: 10%;">
+            </colgroup>
+            <thead>
+                <tr>
+                    <th colspan="8" class="th-header-blue">2. RINCIAN HAK BAGI HASIL TIAP PIHAK</th>
+                </tr>
+                <tr>
+                    <th class="th-sub-blue">No</th>
+                    <th class="th-sub-blue">Nama Penerima</th>
+                    <th class="th-sub-blue">Peran</th>
+                    <th class="th-sub-blue">Porsi (%)</th>
+                    <th class="th-sub-blue">Hak Bagi Hasil</th>
+                    <th class="th-sub-blue">Sudah Dibayar</th>
+                    <th class="th-sub-blue">Sisa Kewajiban</th>
+                    <th class="th-sub-blue">Status</th>
+                </tr>
+            </thead>
+            <tbody>
+                <?php if (empty($hitung['items'])): ?>
+                    <?php for ($k = 1; $k <= 2; $k++): ?>
+                        <tr>
+                            <td class="text-center" style="color:#94a3b8;"><?= $k; ?></td>
+                            <td style="color:#64748b; font-style:italic;"><?= $k === 1 ? '(Belum ada data konfigurasi bagi hasil)' : '-'; ?></td>
+                            <td style="color:#94a3b8;">-</td>
+                            <td class="text-center" style="color:#94a3b8;">0%</td>
+                            <td class="money" style="color:#94a3b8;">Rp0</td>
+                            <td class="money" style="color:#94a3b8;">Rp0</td>
+                            <td class="money" style="color:#94a3b8;">Rp0</td>
+                            <td class="text-center" style="color:#94a3b8;">-</td>
+                        </tr>
+                    <?php endfor; ?>
+                <?php else: ?>
+                    <?php $bNo = 1; foreach ($hitung['items'] as $it): ?>
+                        <tr>
+                            <td class="text-center"><?= $bNo++; ?></td>
+                            <td><strong><?= htmlspecialchars($it['nama_penerima']); ?></strong></td>
+                            <td><?= htmlspecialchars($it['peran']); ?></td>
+                            <td class="text-center" style="font-weight:bold;"><?= (float)$it['persentase']; ?>%</td>
+                            <td class="money"><?= salamRupiah($it['nominal_bagi_hasil']); ?></td>
+                            <td class="money" style="color:#15803d;"><?= salamRupiah($it['nominal_dibayar']); ?></td>
+                            <td class="money" style="color:<?= $it['sisa_kewajiban'] > 0 ? '#b91c1c' : '#15803d'; ?>;">
+                                <?= salamRupiah($it['sisa_kewajiban']); ?>
+                            </td>
+                            <td class="text-center">
+                                <span class="<?= $it['status_bayar'] === 'Sudah Dibayar' ? 'status-lunas' : ($it['status_bayar'] === 'Dibayar Sebagian' ? 'status-sebagian' : 'status-belum'); ?>">
+                                    <?= htmlspecialchars($it['status_bayar']); ?>
+                                </span>
+                            </td>
+                        </tr>
+                    <?php endforeach; ?>
+                <?php endif; ?>
+            </tbody>
+        </table>
+
+        <!-- 3. RIWAYAT PEMBAYARAN -->
+        <table class="report-table">
+            <colgroup>
+                <col style="width: 4%;">
+                <col style="width: 12%;">
+                <col style="width: 18%;">
+                <col style="width: 11%;">
+                <col style="width: 13%;">
+                <col style="width: 14%;">
+                <col style="width: 16%;">
+                <col style="width: 12%;">
+            </colgroup>
+            <thead>
+                <tr>
+                    <th colspan="8" class="th-header-slate">3. RIWAYAT PEMBAYARAN / PENCAIRAN BAGI HASIL</th>
+                </tr>
+                <tr>
+                    <th class="th-sub-blue">No</th>
+                    <th class="th-sub-blue">Tanggal Bayar</th>
+                    <th class="th-sub-blue">Penerima</th>
+                    <th class="th-sub-blue">Metode</th>
+                    <th class="th-sub-blue">Sumber Akun Kas</th>
+                    <th class="th-sub-blue">No. Referensi / Bukti</th>
+                    <th class="th-sub-blue">Catatan</th>
+                    <th class="th-sub-blue">Nominal Dibayar</th>
+                </tr>
+            </thead>
+            <tbody>
+                <?php if (empty($riwayat)): ?>
+                    <?php for ($k = 1; $k <= 2; $k++): ?>
+                        <tr>
+                            <td class="text-center" style="color:#94a3b8;"><?= $k; ?></td>
+                            <td class="text-center" style="color:#94a3b8;">-</td>
+                            <td style="color:#64748b; font-style:italic;"><?= $k === 1 ? '(Belum ada riwayat pencairan bagi hasil)' : '-'; ?></td>
+                            <td class="text-center" style="color:#94a3b8;">-</td>
+                            <td style="color:#94a3b8;">-</td>
+                            <td style="color:#94a3b8;">-</td>
+                            <td style="color:#94a3b8;">-</td>
+                            <td class="money" style="color:#94a3b8;">Rp0</td>
+                        </tr>
+                    <?php endfor; ?>
+                <?php else: ?>
+                    <?php $rNo = 1; foreach ($riwayat as $rw): ?>
+                        <tr>
+                            <td class="text-center"><?= $rNo++; ?></td>
+                            <td class="text-center"><?= salamBulananIndonesia($rw['tanggal_bayar'], true); ?></td>
+                            <td><strong><?= htmlspecialchars($rw['nama_penerima']); ?></strong></td>
+                            <td class="text-center"><?= htmlspecialchars($rw['metode_pembayaran']); ?></td>
+                            <td><?= htmlspecialchars($rw['akun_kas'] ?? 'Kas Operasional'); ?></td>
+                            <td><code><?= htmlspecialchars($rw['referensi_bukti'] ?: '-'); ?></code></td>
+                            <td><?= htmlspecialchars($rw['catatan'] ?: '-'); ?></td>
+                            <td class="money" style="color:#15803d;"><?= salamRupiah($rw['nominal_bayar']); ?></td>
+                        </tr>
+                    <?php endforeach; ?>
+                <?php endif; ?>
+            </tbody>
+        </table>
+
+        <?php if ($format !== 'excel'): ?>
+            <script>window.addEventListener('load', function(){ setTimeout(function(){ window.print(); }, 500); });</script>
+        <?php endif; ?>
+    </body>
+    </html>
+    <?php
+    exit;
+}
 
 $alamatDefaultOptions = array_values(salamDaftarWilayahResmi());
 $alamatOptions = [];
@@ -241,18 +1096,21 @@ if ($alamatFilter !== 'all' && $alamatFilter !== '') {
 
 $where = 'WHERE ' . implode(' AND ', $conditions);
 $sql = "SELECT * FROM ({$baseLaporanSql}) AS laporan {$where} ORDER BY waktu ASC, alamat ASC, nama ASC, pelanggan_id ASC, id ASC";
-$stmt = $koneksi->prepare($sql);
-if (!$stmt) {
-    die('Query laporan multiwilayah gagal disiapkan: ' . $koneksi->error);
-}
-salamBindParams($stmt, $types, $params);
-$stmt->execute();
-$result = $stmt->get_result();
 $rows = [];
-while ($row = $result->fetch_assoc()) {
-    $rows[] = $row;
+
+if (!$isRentangTidakValid) {
+    $stmt = $koneksi->prepare($sql);
+    if (!$stmt) {
+        die('Query laporan multiwilayah gagal disiapkan: ' . $koneksi->error);
+    }
+    salamBindParams($stmt, $types, $params);
+    $stmt->execute();
+    $result = $stmt->get_result();
+    while ($row = $result->fetch_assoc()) {
+        $rows[] = $row;
+    }
+    $stmt->close();
 }
-$stmt->close();
 
 if ($search !== '') {
     $rows = array_values(array_filter($rows, function ($row) use ($search) {
@@ -408,7 +1266,21 @@ function salamExportXlsx(
     }
 
     if (!$rows) {
-        $sheetRows[] = '<row r="11"><c r="A11" t="inlineStr" s="9"><is><t>Tidak ada data untuk filter ini.</t></is></c></row>';
+        $emptyCells = salamExcelNumberCell('A11', 1, 9)
+            . salamExcelTextCell('B11', '-', 10)
+            . salamExcelTextCell('C11', '-', 10)
+            . salamExcelTextCell('D11', '(Tidak ada data billing untuk filter ini)', 10)
+            . salamExcelTextCell('E11', '-', 10)
+            . salamExcelTextCell('F11', '-', 10)
+            . salamExcelTextCell('G11', '-', 10)
+            . salamExcelTextCell('H11', '-', 9)
+            . salamExcelTextCell('I11', '-', 9)
+            . salamExcelNumberCell('J11', 0, 11)
+            . salamExcelTextCell('K11', '-', 9)
+            . salamExcelTextCell('L11', '-', 9)
+            . salamExcelTextCell('M11', '-', 9)
+            . salamExcelNumberCell('N11', 0, 11);
+        $sheetRows[] = '<row r="11" ht="21" customHeight="1">' . $emptyCells . '</row>';
     }
 
     $lastRow = max(11, $excelRow - 1);

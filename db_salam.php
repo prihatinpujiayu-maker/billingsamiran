@@ -4,20 +4,34 @@ date_default_timezone_set('Asia/Jakarta');
  * Koneksi aplikasi Billing multiwilayah.
  * Nilai dapat dioverride melalui environment variable tanpa mengubah source code.
  */
-$host = 'localhost';  
-$username = 'root';  
-$password = '';       
-$dbname = 'billingpppoe';
+$host = getenv('DB_HOST') ?: 'localhost';  
+$username = getenv('DB_USER') ?: 'root';  
+$password = getenv('DB_PASS') !== false ? getenv('DB_PASS') : '';       
+$dbname = getenv('DB_NAME') ?: 'billingpppoe';
 
-$koneksi = @new mysqli($host, $username, $password, $dbname);
+// Daftar kandidat database yang dicoba secara berurutan
+$candidates = array_unique([$dbname, 'billingpppoe', 'billing_samiran']);
+$koneksi = null;
+$lastError = '';
 
-if ($koneksi->connect_error) {
-    // Fallback ke billing_samiran jika nama database berbeda
-    $altDb = ($dbname === 'billingpppoe') ? 'billing_samiran' : 'billingpppoe';
-    $koneksi = @new mysqli($host, $username, $password, $altDb);
-    if ($koneksi->connect_error) {
-        die('Koneksi database Billing gagal: ' . $koneksi->connect_error);
+mysqli_report(MYSQLI_REPORT_OFF);
+
+foreach ($candidates as $candidateDb) {
+    try {
+        $conn = new mysqli($host, $username, $password, $candidateDb);
+        if (!$conn->connect_error) {
+            $koneksi = $conn;
+            $dbname = $candidateDb;
+            break;
+        }
+        $lastError = $conn->connect_error;
+    } catch (\Throwable $e) {
+        $lastError = $e->getMessage();
     }
+}
+
+if (!$koneksi) {
+    die('Koneksi database Billing gagal: ' . $lastError);
 }
 
 $koneksi->set_charset('utf8mb4');
