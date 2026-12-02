@@ -3,7 +3,7 @@ if (session_status() === PHP_SESSION_NONE) {
     session_start();
 }
 require_once __DIR__ . '/db_salam.php';
-require_once __DIR__ . '/helpers_salam.php';
+require_once __DIR__ . '/salam_bootstrap.php';
 require_once __DIR__ . '/config_salam.php';
 require_once __DIR__ . '/tagihan_periode_helper.php';
 require_once __DIR__ . '/riwayat_paket_helper.php';
@@ -20,6 +20,7 @@ $wilayahFilter = trim((string) ($_GET['wilayah'] ?? 'all'));
 $periode = salamPeriodeYm($_GET['periode'] ?? date('Y-m'));
 $periodeEsc = $koneksi->real_escape_string($periode);
 $isYear2025 = (substr($periode, 0, 4) === '2025');
+$detailAlamatSql = salamTableHasColumn($koneksi, 'detail_alamat') ? 'p.detail_alamat' : 'NULL';
 
 $sourceSql = "
     SELECT
@@ -30,6 +31,7 @@ $sourceSql = "
         p.nama,
         COALESCE(p.nomor_pelanggan,'') AS nomor_pelanggan,
         p.alamat,
+        {$detailAlamatSql} AS detail_alamat,
         COALESCE(p.tanggal_pasang, '-') AS tanggal_pasang,
         p.paket,
         p.tarif_langganan,
@@ -55,6 +57,7 @@ $sourceSql = "
         COALESCE(NULLIF(t.nama_snapshot,''),p.nama) AS nama,
         COALESCE(p.nomor_pelanggan,'') AS nomor_pelanggan,
         COALESCE(NULLIF(t.alamat_snapshot,''),p.alamat) AS alamat,
+        NULL AS detail_alamat,
         COALESCE(p.tanggal_pasang, '-') AS tanggal_pasang,
         COALESCE(NULLIF(t.paket_snapshot,''),p.paket) AS paket,
         COALESCE(NULLIF(t.tarif_snapshot,0),p.tarif_langganan,t.nominal_tagihan,0) AS tarif_langganan,
@@ -89,6 +92,7 @@ if ($search !== '') {
         OR q.nomor_pelanggan LIKE '%{$escaped}%' 
         OR q.paket LIKE '%{$escaped}%' 
         OR q.alamat LIKE '%{$escaped}%'
+        OR q.detail_alamat LIKE '%{$escaped}%'
         OR EXISTS (
             SELECT 1 FROM diskon_pelanggan_salam dps 
             WHERE dps.pelanggan_id = q.pelanggan_id 
@@ -160,8 +164,8 @@ if (!function_exists('salamPesanTagihanPeriode')) {
         $nominalValue = (float) ($row['tagihan'] ?? 0);
         if ($nominalValue <= 0) $nominalValue = (float) ($row['tarif_langganan'] ?? 0);
         $nominal = salamRupiah($nominalValue);
-        $layanan = 'Billing SAMIRAN / UKOOMED';
-        $pembayaran = salamBlokPembayaranSamiran();
+        $layanan = salamNamaLayananUntukAlamat($row['alamat'] ?? '');
+        $pembayaran = salamInfoPembayaranUntukAlamat($row['alamat'] ?? '');
         $isTunggakanLama = $periodeYm < date('Y-m') && (($row['status_bayar'] ?? 'Belum Lunas') !== 'Lunas');
 
         $pembuka = $isTunggakanLama
@@ -176,13 +180,15 @@ if (!function_exists('salamPesanTagihanPeriode')) {
             . "Masa Aktif Sampai: {$masaAktif}\n"
             . "Nominal Tagihan: {$nominal}\n"
             . "Status: " . ($row['status_bayar'] ?? 'Belum Lunas') . "\n\n"
-            . $pembayaran;
+            . $pembayaran . "\n\n"
+            . "Mohon mengirimkan bukti pembayaran untuk proses konfirmasi.\n"
+            . "Terima kasih.";
     }
 }
-if (!function_exists('salamPesanSemuaTunggakan')) {
-function salamPesanSemuaTunggakan(array $row, array $tunggakan): string {
-    $layanan = 'Billing SAMIRAN / UKOOMED';
-    $pembayaran = salamBlokPembayaranSamiran();
+if (!function_exists('salamPesanRincianTagihan')) {
+function salamPesanRincianTagihan(array $row, array $tunggakan, string $pembuka, string $labelTotal): string {
+    $layanan = salamNamaLayananUntukAlamat($row['alamat'] ?? '');
+    $pembayaran = salamInfoPembayaranUntukAlamat($row['alamat'] ?? '');
     $lines = [];
     $total = 0.0;
     foreach ($tunggakan as $item) {
@@ -192,20 +198,22 @@ function salamPesanSemuaTunggakan(array $row, array $tunggakan): string {
         $lines[] = '- ' . $lbl . ': ' . salamRupiah($item['nominal'] ?? 0);
     }
     return "Halo Bapak/Ibu " . ($row['nama'] ?? '-') . ",\n\n"
-        . "Kami informasikan bahwa hingga saat ini masih terdapat beberapa tagihan layanan {$layanan} yang belum dilunasi.\n\n"
+        . $pembuka . " layanan {$layanan} yang belum dilunasi.\n\n"
         . "ID Pelanggan: " . ($row['id_pelanggan'] ?? '-') . "\n"
         . "Paket: " . ($row['paket'] ?? '-') . "\n\n"
-        . "Rincian tunggakan:\n"
+        . "Rincian tagihan:\n"
         . implode("\n", $lines) . "\n\n"
-        . "Total Tunggakan: " . salamRupiah($total) . "\n\n"
-        . $pembayaran;
+        . $labelTotal . ": " . salamRupiah($total) . "\n\n"
+        . $pembayaran . "\n\n"
+        . "Mohon mengirimkan bukti pembayaran untuk proses konfirmasi.\n"
+        . "Terima kasih.";
 }
 }
 
 ob_start();
 ?>
 <table class="modern-table">
-    <thead><tr><th>No</th><th>ID Pelanggan</th><th>Nama Pelanggan</th><th>Alamat</th><th>Tanggal Pasang</th><th>Status Pelanggan</th><th>Paket</th><th>Masa Aktif Sampai</th><th>Tagihan Bulan</th><th>Tagihan</th><th>Status</th><th>Aksi</th></tr></thead>
+    <thead><tr><th>No</th><th>ID Pelanggan</th><th>Nama Pelanggan</th><th>Alamat</th><th>Tanggal Pasang</th><th>Status Pelanggan</th><th>Paket</th><th>Masa Aktif Sampai</th><th>Tagihan Bulan</th><th>Tagihan</th><th>Tunggakan Sebelumnya</th><th>Status</th><th>Aksi</th></tr></thead>
     <tbody>
 <?php if (!empty($pageRows)): ?>
 <?php $no = $offset + 1; foreach ($pageRows as $row):
@@ -217,10 +225,36 @@ ob_start();
     $wa = salamNormalisasiWhatsApp($row['nomor_pelanggan'] ?? '');
     $statusPelanggan = ($row['status_pelanggan'] ?? 'Aktif') === 'Tidak Aktif' ? 'Tidak Aktif' : 'Aktif';
     $statusBayar = ($row['status_bayar'] ?? 'Belum Lunas') === 'Lunas' ? 'Lunas' : 'Belum Lunas';
-    $currentMessage = salamPesanTagihanPeriode($row);
-    $tunggakan = salamListTunggakanPelanggan($koneksi, $pelangganId);
-    $allMessage = count($tunggakan) > 0 ? salamPesanSemuaTunggakan($row, $tunggakan) : $currentMessage;
     $isCurrentUnpaid = $statusBayar === 'Belum Lunas';
+    $displayPeriodeLabel = (substr($rowPeriode, 0, 4) === '2025')
+        ? 'Sisa Tagihan 2025'
+        : salamBulananIndonesia($rowPeriode . '-01', false);
+    $currentMessage = salamPesanTagihanPeriode($row);
+    $semuaTunggakan = salamListTunggakanPelanggan($koneksi, $pelangganId);
+    $tunggakanSebelumnya = array_values(array_filter($semuaTunggakan, static function (array $item) use ($rowPeriode): bool {
+        $itemPeriode = salamPeriodeYm((string) ($item['periode'] ?? ''), $rowPeriode);
+        return $itemPeriode < $rowPeriode;
+    }));
+    $tunggakanPeriodeIni = array_values(array_filter($semuaTunggakan, static function (array $item) use ($rowPeriode): bool {
+        return salamPeriodeYm((string) ($item['periode'] ?? ''), $rowPeriode) === $rowPeriode;
+    }));
+    $nominalPeriodeIni = (float) ($row['tagihan'] ?? 0);
+    if ($nominalPeriodeIni <= 0) {
+        $nominalPeriodeIni = (float) ($row['tarif_langganan'] ?? 0);
+    }
+    if ($isCurrentUnpaid && count($tunggakanPeriodeIni) === 0) {
+        $tunggakanPeriodeIni[] = ['periode' => $rowPeriode, 'nominal' => $nominalPeriodeIni];
+    }
+    $tunggakanGabungan = array_merge($tunggakanSebelumnya, $isCurrentUnpaid ? $tunggakanPeriodeIni : []);
+    $jumlahTunggakanSebelumnya = count($tunggakanSebelumnya);
+    $totalTunggakanSebelumnya = array_sum(array_map(static fn(array $item): float => (float) ($item['nominal'] ?? 0), $tunggakanSebelumnya));
+    $totalGabungan = array_sum(array_map(static fn(array $item): float => (float) ($item['nominal'] ?? 0), $tunggakanGabungan));
+    $pesanTunggakanSebelumnya = $jumlahTunggakanSebelumnya > 0
+        ? salamPesanRincianTagihan($row, $tunggakanSebelumnya, 'Kami informasikan bahwa masih terdapat tunggakan tagihan dari periode sebelumnya untuk', 'Total Tunggakan')
+        : '';
+    $pesanGabungan = count($tunggakanGabungan) > 0
+        ? salamPesanRincianTagihan($row, $tunggakanGabungan, 'Kami informasikan rincian tunggakan sebelumnya dan tagihan periode ' . $displayPeriodeLabel . ' untuk', 'Total yang Ditagihkan')
+        : $currentMessage;
 
     // Format nama paket yang tampil
     $rawPaket = trim((string) ($row['paket'] ?? ''));
@@ -241,7 +275,12 @@ ob_start();
 <td><?= $no++; ?></td>
 <td><span class="id-pill"><?= esc($row['id_pelanggan'] ?: '-'); ?></span></td>
 <td><div class="name-cell"><?= esc($row['nama']); ?></div><small class="muted"><?= esc($row['nomor_pelanggan'] ?: '-'); ?></small></td>
-<td><?= esc(salamNamaWilayahTampilan($row['alamat'] ?: '-')); ?></td>
+<td>
+    <?= esc(salamNamaWilayahTampilan($row['alamat'] ?: '-')); ?>
+    <?php if (($row['detail_alamat'] ?? '') !== ''): ?>
+        <br><small class="muted"><?= esc($row['detail_alamat']); ?></small>
+    <?php endif; ?>
+</td>
 <td><?= esc($row['tanggal_pasang'] ?: '-'); ?></td>
 <td><button type="button" class="badge <?= $statusPelanggan === 'Aktif' ? 'badge-success' : 'badge-danger'; ?>" onclick="updateStatusPelanggan(<?= $pelangganId; ?>, '<?= $statusPelanggan; ?>')" title="Klik untuk mengubah status pelanggan" style="border:0;cursor:pointer;"><?= esc($statusPelanggan); ?></button></td>
 <td>
@@ -305,8 +344,6 @@ ob_start();
     </div>
 </td>
 <?php
-    $rowIs2025 = substr((string)($row['waktu'] ?? ''), 0, 4) === '2025' || substr($periode, 0, 4) === '2025';
-    $displayPeriodeLabel = $rowIs2025 ? 'Sisa Tagihan 2025' : salamBulananIndonesia($row['waktu'] ?? null, false);
 ?>
 <td class="muted"><?= esc(salamBulananIndonesia($row['langganan_selesai'] ?? null, true)); ?></td>
 <td>
@@ -324,14 +361,26 @@ ob_start();
         </small>
     <?php endif; ?>
 </td>
+<td title="Tagihan belum lunas sebelum <?= esc($displayPeriodeLabel); ?>">
+    <?php if ($jumlahTunggakanSebelumnya > 0): ?>
+        <span class="badge badge-danger"><?= $jumlahTunggakanSebelumnya; ?> periode</span><br>
+        <strong><?= esc(salamRupiah($totalTunggakanSebelumnya)); ?></strong>
+    <?php else: ?>
+        <span class="badge badge-success">Tidak ada</span>
+    <?php endif; ?>
+</td>
 <td><span class="badge <?= $statusBayar === 'Lunas' ? 'badge-success' : 'badge-danger'; ?>" onclick="updateStatus(<?= $pelangganId; ?>, '<?= $statusBayar; ?>', '<?= esc($rowPeriode); ?>')" title="Klik untuk ubah status periode <?= esc($rowPeriode); ?>"><?= esc($statusBayar); ?></span></td>
 <td class="actions-cell"><div class="action-row">
 <?php if ($wa !== ''): ?>
 <button type="button" class="action-btn btn-tagihan" onclick="openTagihanChoice(this)"
     data-wa="<?= esc($wa); ?>"
     data-current-message="<?= esc(rawurlencode($currentMessage)); ?>"
-    data-all-message="<?= esc(rawurlencode($allMessage)); ?>"
-    data-arrears-count="<?= count($tunggakan); ?>"
+    data-arrears-message="<?= esc(rawurlencode($pesanTunggakanSebelumnya)); ?>"
+    data-combined-message="<?= esc(rawurlencode($pesanGabungan)); ?>"
+    data-arrears-count="<?= $jumlahTunggakanSebelumnya; ?>"
+    data-arrears-total="<?= esc((string) $totalTunggakanSebelumnya); ?>"
+    data-period-total="<?= esc((string) ($isCurrentUnpaid ? $nominalPeriodeIni : 0)); ?>"
+    data-combined-total="<?= esc((string) $totalGabungan); ?>"
     data-current-unpaid="<?= $isCurrentUnpaid ? '1' : '0'; ?>"
     data-period-label="<?= esc($displayPeriodeLabel); ?>">Kirim Tagihan</button>
 <?php else: ?>
@@ -345,7 +394,7 @@ ob_start();
 <?php endif; ?>
 </div></td>
 </tr>
-<?php endforeach; else: ?><tr><td colspan="12" style="text-align:center; padding:30px; color:#6c757d;">Tidak ada data ditemukan untuk periode ini.</td></tr><?php endif; ?>
+<?php endforeach; else: ?><tr><td colspan="13" style="text-align:center; padding:30px; color:#6c757d;">Tidak ada data ditemukan untuk periode ini.</td></tr><?php endif; ?>
 </tbody></table>
 <?php
 $table = ob_get_clean();

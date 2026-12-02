@@ -1,7 +1,7 @@
 <?php
 session_start();
 require_once __DIR__ . '/db_salam.php';
-require_once __DIR__ . '/helpers_salam.php';
+require_once __DIR__ . '/salam_bootstrap.php';
 require_once __DIR__ . '/pelanggan_detail_helper.php';
 require_once __DIR__ . '/diskon_helper.php';
 header('Content-Type: application/json; charset=utf-8');
@@ -72,6 +72,7 @@ try {
 
     $id = (int) $stmt->insert_id;
     $stmt->close();
+    salamSimpanDetailAlamat($koneksi, $id, $_POST['detail_alamat'] ?? null);
     $kodeWilayah = salamKodeWilayah($alamat);
     $generatedId = $idPelanggan !== '' ? $idPelanggan : $kodeWilayah . '-' . str_pad((string) $id, 5, '0', STR_PAD_LEFT);
     $invoice = $kodeWilayah . '/INV/' . str_pad((string) $id, 5, '0', STR_PAD_LEFT) . '/' . date('m/Y');
