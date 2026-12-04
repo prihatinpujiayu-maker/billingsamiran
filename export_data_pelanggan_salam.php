@@ -410,12 +410,13 @@ $filterMode = trim((string) ($_GET['filter_mode'] ?? 'periode'));
 if (!in_array($filterMode, ['periode', 'tanggal_bayar'], true)) $filterMode = 'periode';
 
 $currentPeriod = date('Y-m');
-$bulanAwal = trim((string) ($_GET['bulan_awal'] ?? substr($currentPeriod, 5, 2)));
-$tahunAwal = trim((string) ($_GET['tahun_awal'] ?? substr($currentPeriod, 0, 4)));
+$defaultPeriodStart = substr($currentPeriod, 0, 4) . '-01';
+$bulanAwal = trim((string) ($_GET['bulan_awal'] ?? substr($defaultPeriodStart, 5, 2)));
+$tahunAwal = trim((string) ($_GET['tahun_awal'] ?? substr($defaultPeriodStart, 0, 4)));
 $bulanAkhir = trim((string) ($_GET['bulan_akhir'] ?? substr($currentPeriod, 5, 2)));
 $tahunAkhir = trim((string) ($_GET['tahun_akhir'] ?? substr($currentPeriod, 0, 4)));
 $periodeAwal = preg_match('/^(0?[1-9]|1[0-2])$/', $bulanAwal) && preg_match('/^\d{4}$/', $tahunAwal)
-    ? sprintf('%04d-%02d', (int) $tahunAwal, (int) $bulanAwal) : $currentPeriod;
+    ? sprintf('%04d-%02d', (int) $tahunAwal, (int) $bulanAwal) : $defaultPeriodStart;
 $periodeAkhir = preg_match('/^(0?[1-9]|1[0-2])$/', $bulanAkhir) && preg_match('/^\d{4}$/', $tahunAkhir)
     ? sprintf('%04d-%02d', (int) $tahunAkhir, (int) $bulanAkhir) : $currentPeriod;
 if ($periodeAwal > $periodeAkhir) [$periodeAwal, $periodeAkhir] = [$periodeAkhir, $periodeAwal];

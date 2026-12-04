@@ -67,9 +67,20 @@ try {
     } elseif ($type === 'unpaid') {
         $customers = $data['unpaid_customers'];
         if ($scope['is_all']) {
-            $region = salamWilayahResmiDariInput($key, false);
-            if ($region === null) throw new RuntimeException('Wilayah tidak valid.');
-            $customers = array_filter($customers, fn($r) => ($r['wilayah'] ?? '') === $region);
+            $regionKey = salamNormalisasiKunci($key);
+            if ($regionKey === '') throw new RuntimeException('Wilayah tidak valid.');
+            $region = null;
+            foreach ($records as $record) {
+                if (salamNormalisasiKunci((string) ($record['wilayah'] ?? '')) === $regionKey) {
+                    $region = (string) $record['wilayah'];
+                    break;
+                }
+            }
+            if ($region === null) throw new RuntimeException('Data wilayah tidak ditemukan pada periode ini.');
+            $customers = array_filter(
+                $customers,
+                static fn($r) => salamNormalisasiKunci((string) ($r['wilayah'] ?? '')) === $regionKey
+            );
             $title = 'Pelanggan Belum Membayar - ' . $region;
         } else {
             if ($key === 'clear') {

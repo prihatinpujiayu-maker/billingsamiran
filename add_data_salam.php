@@ -64,6 +64,10 @@ if ($tarif < 0) {
 $fotoBaru = null;
 $koneksi->begin_transaction();
 try {
+    if (salamCariPelangganWhatsAppDuplikat($koneksi, $nomor) !== null) {
+        throw new RuntimeException('Nomor WhatsApp ini sudah terdaftar pada pelanggan lain.');
+    }
+
     $stmt = $koneksi->prepare('INSERT INTO pelanggan_salam (id_pelanggan, kode_pelanggan, nama, nomor_pelanggan, alamat, tanggal_pasang, paket, tarif_langganan, tagihan) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)');
     $stmt->bind_param('sssssssdd', $idPelanggan, $kodePelanggan, $nama, $nomor, $alamat, $tanggalPasang, $paket, $tarif, $tagihanAwal);
     if (!$stmt->execute()) {

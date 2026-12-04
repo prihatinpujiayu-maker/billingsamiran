@@ -51,11 +51,9 @@ $dashboardYearOptions = range($dashboardMaxYear, $dashboardMinYear);
     <link rel="apple-touch-icon" sizes="180x180" href="logo_cleon.png">
     <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
     <style>
-
-/* Sembunyikan Biaya Instalasi saat Dashboard dibuka */
-#biaya-instalasi {
-    display: none;
-}
+        #biaya-instalasi {
+            display: none;
+        }
 
         body.mode-biaya-instalasi {
     overflow: hidden !important;
@@ -355,7 +353,7 @@ body.mode-biaya-instalasi #biaya-instalasi {
             border-bottom: 2px solid #2980b9; 
         }
     /* Kolom Dashboard Salam sama seperti dashboard admin lain. */
-    .modern-table { min-width: 1400px; table-layout: fixed; }
+    .modern-table { min-width: 1560px; table-layout: fixed; }
     .modern-table th:nth-child(1) { width: 3.5%; }  /* No */
     .modern-table th:nth-child(2) { width: 8.5%; }  /* ID Pelanggan */
     .modern-table th:nth-child(3) { width: 12%; }   /* Nama Pelanggan */
@@ -365,12 +363,14 @@ body.mode-biaya-instalasi #biaya-instalasi {
     .modern-table td.address-detail { white-space: normal !important; overflow-wrap: anywhere; }
     .modern-table th:nth-child(6) { width: 8%; }    /* Tanggal Pasang */
     .modern-table th:nth-child(7) { width: 7%; }    /* Status Pelanggan */
-    .modern-table th:nth-child(8) { width: 11%; }   /* Paket */
+    .modern-table th:nth-child(8),
+    .modern-table td:nth-child(8) { width: 11%; min-width: 145px; }   /* Paket */
     .modern-table th:nth-child(9) { width: 9%; }    /* Masa Aktif Sampai */
     .modern-table th:nth-child(10) { width: 8%; }    /* Tagihan Bulan */
     .modern-table th:nth-child(11) { width: 8%; }   /* Tagihan */
-    .modern-table th:nth-child(12) { width: 7%; }   /* Status Bayar */
-    .modern-table th:nth-child(13) { width: 16%; min-width: 250px; text-align: center; } /* Aksi */
+    .modern-table th:nth-child(12) { width: 11%; }  /* Tunggakan Sebelumnya */
+    .modern-table th:nth-child(13) { width: 7%; }   /* Status Bayar */
+    .modern-table th:nth-child(14) { width: 16%; min-width: 250px; text-align: center; } /* Aksi */
         .modern-table td { padding: 14px 18px; border-bottom: 1px solid var(--light-gray); vertical-align: middle; color: #333; word-wrap: break-word; }
 
     /* Paket & Riwayat Status Styling */
@@ -389,10 +389,14 @@ body.mode-biaya-instalasi #biaya-instalasi {
         overflow-wrap: anywhere;
     }
     .paket-badge-wrapper {
+        width: max-content;
         max-width: 100%;
     }
     .paket-badge {
-        display: inline-block;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 4px;
         box-sizing: border-box;
         max-width: 100%;
         padding: 3px 8px;
@@ -400,8 +404,10 @@ body.mode-biaya-instalasi #biaya-instalasi {
         font-size: 11px;
         font-weight: 700;
         line-height: 1.2;
-        white-space: normal;
-        overflow-wrap: anywhere;
+        white-space: nowrap;
+        overflow-wrap: normal;
+        word-break: normal;
+        text-align: center;
         cursor: pointer;
         transition: all 0.2s ease;
         box-shadow: 0 1px 3px rgba(0,0,0,0.06);
@@ -449,6 +455,33 @@ body.mode-biaya-instalasi #biaya-instalasi {
         background-color: #8e44ad;
         color: #fff;
         border-color: #8e44ad;
+    }
+    .billing-detail-heading {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        flex-wrap: wrap;
+        gap: 10px;
+        font-size: 18px;
+        text-align: center;
+    }
+    .billing-detail-pill {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 6px;
+        box-sizing: border-box;
+        min-height: 30px;
+        padding: 6px 12px;
+        border: 1px solid transparent;
+        border-radius: 999px;
+        font-size: 13px;
+        line-height: 1;
+        font-weight: 700;
+        white-space: nowrap;
+    }
+    .billing-detail-heading-title {
+        line-height: 1.2;
     }
     .tagihan-diskon-note {
         display: block;
@@ -1311,6 +1344,11 @@ body.mode-biaya-instalasi #biaya-instalasi {
                 white-space: nowrap !important;
             }
 
+            .modern-table thead th:nth-child(11) {
+                white-space: normal !important;
+                line-height: 1.3 !important;
+            }
+
             .modern-table td {
                 padding: 12px 10px !important;
                 font-size: 12px !important;
@@ -1831,60 +1869,78 @@ body.mode-biaya-instalasi #biaya-instalasi {
             #table-container .modern-table td:nth-child(2) { width: 7.0% !important; }
 
             #table-container .modern-table th:nth-child(3),
-            #table-container .modern-table td:nth-child(3) { width: 11.2% !important; }
+            #table-container .modern-table td:nth-child(3) { width: 9.0% !important; }
 
             #table-container .modern-table th:nth-child(4),
             #table-container .modern-table td:nth-child(4) { width: 6.0% !important; }
 
-            #table-container .modern-table th.address-detail { width: 9% !important; }
+            #table-container .modern-table th.address-detail { width: 8% !important; }
 
             #table-container .modern-table th:nth-child(6),
-            #table-container .modern-table td:nth-child(6) { width: 7.4% !important; }
+            #table-container .modern-table td:nth-child(6) { width: 6.0% !important; }
 
             #table-container .modern-table th:nth-child(7),
-            #table-container .modern-table td:nth-child(7) { width: 7.2% !important; text-align: center!important; }
+            #table-container .modern-table td:nth-child(7) { width: 6.0% !important; text-align: center!important; }
 
             #table-container .modern-table th:nth-child(8),
             #table-container .modern-table td:nth-child(8) {
-                width: 5.8% !important;
+                width: 5.0% !important;
                 text-align: center !important;
                 padding-left: 4px !important;
                 padding-right: 4px !important; 
             }
 
             #table-container .modern-table th:nth-child(9),
-            #table-container .modern-table td:nth-child(9) { width: 7.8% !important; }
+            #table-container .modern-table td:nth-child(9) { width: 7.0% !important; }
 
             #table-container .modern-table th:nth-child(10),
-            #table-container .modern-table td:nth-child(10) { width: 7.4% !important; }
+            #table-container .modern-table td:nth-child(10) { width: 8.0% !important; }
 
             #table-container .modern-table th:nth-child(11),
             #table-container .modern-table td:nth-child(11) {
-                width: 7.2% !important; 
+                width: 8.0% !important;
                 text-align: left !important;
-                padding-left: 6px !important;
-                padding-right: 4px !important;
+                padding-left: 12px !important;
+                padding-right: 6px !important;
             }
 
             #table-container .modern-table th:nth-child(12),
             #table-container .modern-table td:nth-child(12) {
-                width: 7.6% !important;
+                width: 10.0% !important;
                 min-width: 0 !important;
                 text-align: center !important;
                 padding-left: 4px !important;
                 padding-right: 4px !important;
             }
 
+            #table-container .modern-table thead th:nth-child(12) {
+                white-space: normal !important;
+                overflow-wrap: normal !important;
+                line-height: 1.3 !important;
+            }
+
             #table-container .modern-table th:nth-child(13),
             #table-container .modern-table td:nth-child(13) {
-                width: 18.4% !important;
+                width: 7.0% !important;
                 min-width: 0 !important;
                 text-align: center !important;
                 padding-left: 6px !important;
                 padding-right: 6px !important;
             }
 
-            #table-container .modern-table td:nth-child(12) .badge {
+            #table-container .modern-table th:nth-child(14),
+            #table-container .modern-table td:nth-child(14) {
+                width: 18.0% !important;
+                min-width: 0 !important;
+            }
+
+            #table-container .modern-table th:nth-child(10),
+            #table-container .modern-table td:nth-child(10) { min-width: 126px !important; }
+
+            #table-container .modern-table th:nth-child(11),
+            #table-container .modern-table td:nth-child(11) { min-width: 112px !important; }
+
+            #table-container .modern-table td:nth-child(13) .badge {
                 margin: 0 !important;
                 min-width: 72px !important;
             }
@@ -2567,6 +2623,159 @@ body.mode-biaya-instalasi #biaya-instalasi {
     }
 }
 
+/* Beri ruang cukup agar opsi "Sisa Tagihan 2025" tidak terpotong. */
+.table-actions .month-period-filter {
+    box-sizing: border-box !important;
+    flex: 0 0 205px !important;
+    width: 205px !important;
+    min-width: 205px !important;
+    gap: 8px !important;
+}
+
+.table-actions .month-period-filter > i {
+    flex: 0 0 auto !important;
+}
+
+.table-actions .month-period-filter select {
+    flex: 1 1 auto !important;
+    width: auto !important;
+    min-width: 0 !important;
+    white-space: nowrap;
+}
+
+/* Dropdown periode khusus agar menu opsi tetap berada di dalam viewport. */
+.period-select-native {
+    display: none !important;
+}
+
+.period-select-trigger {
+    display: flex !important;
+    flex: 1 1 auto !important;
+    align-items: center !important;
+    justify-content: space-between !important;
+    gap: 8px !important;
+    width: 100% !important;
+    min-width: 0 !important;
+    min-height: 36px !important;
+    padding: 6px 4px !important;
+    border: 0 !important;
+    border-radius: 6px !important;
+    background: transparent !important;
+    color: #172b4d !important;
+    font: inherit !important;
+    text-align: left !important;
+    cursor: pointer;
+}
+
+.period-select-trigger:focus-visible {
+    outline: 2px solid #3498db !important;
+    outline-offset: 1px;
+}
+
+.period-select-trigger-label {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.period-select-trigger-arrow {
+    flex: 0 0 auto;
+    width: 0;
+    height: 0;
+    border-top: 5px solid #475569;
+    border-right: 4px solid transparent;
+    border-left: 4px solid transparent;
+}
+
+.period-select-menu {
+    position: fixed;
+    z-index: 10000;
+    display: none;
+    box-sizing: border-box;
+    margin: 0;
+    padding: 5px;
+    overflow-x: hidden;
+    overflow-y: auto;
+    border: 1px solid #d6e0ea;
+    border-radius: 10px;
+    background: #fff;
+    box-shadow: 0 12px 28px rgba(15, 35, 60, .2);
+    overscroll-behavior: contain;
+    -webkit-overflow-scrolling: touch;
+}
+
+.period-select-menu.is-open {
+    display: block;
+}
+
+.period-select-option {
+    display: flex;
+    align-items: center;
+    min-height: 40px;
+    box-sizing: border-box;
+    padding: 8px 11px;
+    border-radius: 7px;
+    color: #172b4d;
+    font-size: 14px;
+    line-height: 1.25;
+    overflow-wrap: anywhere;
+    cursor: pointer;
+}
+
+.period-select-option:hover,
+.period-select-option:focus-visible,
+.period-select-option[aria-selected="true"] {
+    outline: none;
+    background: #2167cf;
+    color: #fff;
+}
+
+@media (max-width: 560px) {
+    .table-actions {
+        flex-direction: column !important;
+        align-items: stretch !important;
+    }
+
+    .table-actions .month-period-filter {
+        flex: 1 1 auto !important;
+        width: 100% !important;
+        min-width: 0 !important;
+    }
+}
+
+/* Pisahkan label periode dan nominal tagihan agar badge tidak menimpa harga. */
+#table-container .modern-table .bill-period-badge {
+    display: inline-flex !important;
+    align-items: center !important;
+    max-width: 100% !important;
+    padding: 4px 7px !important;
+    font-size: 10px !important;
+    line-height: 1.25 !important;
+    white-space: nowrap !important;
+    vertical-align: middle !important;
+}
+
+#table-container .modern-table .bill-amount-value {
+    display: inline-block !important;
+    white-space: nowrap !important;
+}
+
+#table-container .modern-table .bill-amount-cell .tagihan-diskon-note {
+    display: block !important;
+    margin-top: 4px !important;
+    line-height: 1.3 !important;
+}
+
+@media (min-width: 821px) {
+    #table-container .modern-table td.bill-period-cell {
+        padding-right: 10px !important;
+    }
+
+    #table-container .modern-table td.bill-amount-cell {
+        padding-left: 12px !important;
+    }
+}
+
 </style>
 </head>
 <body>
@@ -2593,6 +2802,9 @@ body.mode-biaya-instalasi #biaya-instalasi {
                 </a>
             <?php endif; ?>
             <?php if ($isSuperAdminSalam): ?>
+                <a href="kelola_admin.php" class="manage-btn">
+                    <i class="fas fa-users-cog"></i> Kelola Admin
+                </a>
                 <a href="laporan_salam.php" class="report-btn">
                     <i class="fas fa-file-export"></i> Laporan
                 </a>
@@ -2654,11 +2866,11 @@ body.mode-biaya-instalasi #biaya-instalasi {
     <h2><i class="fas fa-list"></i> Daftar Billing Pelanggan</h2>
     
         <div class="table-actions">
-                <div class="search-box" style="min-width:150px;">
+                <div class="search-box month-period-filter" style="min-width:150px;">
                     <i class="fas fa-calendar-alt"></i>
                     <select id="periode-bulan" autocomplete="off" aria-label="Bulan tagihan" style="width:100%;border:0;outline:0;background:transparent;padding:8px 4px;">
                         <?php foreach ($dashboardBulanOptions as $bulanKey => $bulanLabel): ?>
-                            <option value="<?= htmlspecialchars($bulanKey); ?>" <?= $bulanKey === $dashboardCurrentMonth ? 'selected' : ''; ?>><?= htmlspecialchars($bulanLabel); ?></option>
+                            <option value="<?= htmlspecialchars((string) $bulanKey); ?>" <?= (string) $bulanKey === (string) $dashboardCurrentMonth ? 'selected' : ''; ?>><?= htmlspecialchars($bulanLabel); ?></option>
                         <?php endforeach; ?>
                     </select>
                 </div>
@@ -3243,14 +3455,16 @@ body.mode-biaya-instalasi #biaya-instalasi {
             const isDown = info.jenis === 'Downgrade';
             const badgeColor = isUp ? '#27ae60' : (isDown ? '#e67e22' : '#2980b9');
             const badgeBg = isUp ? '#e8f8f5' : (isDown ? '#fef5e7' : '#ebf5fb');
+            const badgeBorder = isUp ? '#a3e4d7' : (isDown ? '#fad7a0' : '#aed6f1');
             const icon = isUp ? '↑' : (isDown ? '↓' : '↔');
+            const jenisLabel = info.jenis;
 
             Swal.fire({
-                title: `<div style="display:flex;align-items:center;justify-content:center;gap:8px;font-size:18px;">
-                    <span style="background:${badgeBg};color:${badgeColor};padding:4px 12px;border-radius:20px;font-size:13px;font-weight:700;">
-                        ${icon} ${info.jenis}
+                title: `<div class="billing-detail-heading">
+                    <span class="billing-detail-pill" style="background:${badgeBg};color:${badgeColor};border-color:${badgeBorder};">
+                        <span aria-hidden="true">${icon}</span><span>${jenisLabel}</span>
                     </span>
-                    <span>Detail Perubahan Paket</span>
+                    <span class="billing-detail-heading-title">Detail Perubahan Paket</span>
                 </div>`,
                 html: `
                     <div style="text-align:left;font-size:13.5px;line-height:1.7;color:#333;margin-top:10px;">
@@ -3274,17 +3488,17 @@ body.mode-biaya-instalasi #biaya-instalasi {
         function showDiskonDetail(info) {
             if (!info) return;
             Swal.fire({
-                title: `<div style="display:flex;align-items:center;justify-content:center;gap:8px;font-size:18px;">
-                    <span style="background:#f4ecf7;color:#6c3483;padding:4px 12px;border-radius:20px;font-size:13px;font-weight:700;">
-                        🏷️ Diskon Tagihan
+                title: `<div class="billing-detail-heading">
+                    <span class="billing-detail-pill" style="background:#f4ecf7;color:#6c3483;border-color:#d2b4de;">
+                        <i class="fas fa-tag" aria-hidden="true"></i><span>Diskon Tagihan</span>
                     </span>
-                    <span>Detail Potongan Diskon</span>
+                    <span class="billing-detail-heading-title">Detail Potongan Diskon</span>
                 </div>`,
                 html: `
                     <div style="text-align:left;font-size:13.5px;line-height:1.7;color:#333;margin-top:10px;">
                         <div style="background:#fdfefe;border:1px solid #ebedef;border-radius:8px;padding:10px 14px;margin-bottom:12px;font-size:12.5px;color:#555;">
                             <i class="fas fa-info-circle" style="color:#8e44ad;margin-right:6px;"></i>
-                            <strong>Kasus Khusus Diskon:</strong> Ini adalah potongan harga pada tagihan periode terkait, <u>bukan</u> perubahan paket langganan (upgrade/downgrade).
+                            <strong>Catatan Diskon:</strong> Diskon mengurangi tagihan periode ini dan dicatat terpisah dari Upgrade/Downgrade.
                         </div>
                         <table style="width:100%;border-collapse:collapse;">
                             <tr style="border-bottom:1px solid #eee;"><td style="padding:7px 0;color:#7f8c8d;width:40%;">Pelanggan:</td><td style="padding:7px 0;font-weight:600;">${info.nama} <span style="font-size:12px;color:#95a5a6;">(${info.id_pelanggan || '-'})</span></td></tr>
@@ -3528,12 +3742,15 @@ window.pulihkanBiayaInstalasi = async function(id) {
         }
 
 
-        // Tambahan: status pelanggan Aktif/Tidak Aktif. Tidak mengubah tagihan atau status pembayaran.
+        // Status Tidak Aktif menghentikan tagihan bulan berikutnya; aktivasi kembali mengisi periode jeda.
         function updateStatusPelanggan(id, currentStatus) {
             const newStatus = currentStatus === 'Aktif' ? 'Tidak Aktif' : 'Aktif';
+            const statusMessage = newStatus === 'Tidak Aktif'
+                ? 'Tagihan periode berjalan tetap tersimpan. Tagihan bulan berikutnya dihentikan; jika diaktifkan kembali, periode jeda akan dicatat sebagai tunggakan.'
+                : 'Pelanggan akan ditagihkan kembali. Periode jeda yang belum tercatat akan dibuat sebagai tunggakan.';
             Swal.fire({
                 title: 'Ubah Status Pelanggan?',
-                text: `Status pelanggan akan menjadi "${newStatus}". Data tagihan tidak diubah.`,
+                text: `Status pelanggan akan menjadi "${newStatus}". ${statusMessage}`,
                 icon: 'question', showCancelButton: true,
                 confirmButtonColor: '#3085d6', cancelButtonColor: '#d33',
                 confirmButtonText: 'Ya, ubah', cancelButtonText: 'Batal'
@@ -3683,46 +3900,58 @@ window.pulihkanBiayaInstalasi = async function(id) {
         function openTagihanChoice(button) {
             const wa = button.dataset.wa || '';
             const pesanPeriode = decodeURIComponent(button.dataset.currentMessage || '');
-            const pesanSemua = decodeURIComponent(button.dataset.allMessage || '');
+            const pesanTunggakan = decodeURIComponent(button.dataset.arrearsMessage || '');
+            const pesanGabungan = decodeURIComponent(button.dataset.combinedMessage || '');
             const jumlahTunggakan = Number(button.dataset.arrearsCount || 0);
+            const nominalTunggakan = Number(button.dataset.arrearsTotal || 0);
+            const nominalPeriode = Number(button.dataset.periodTotal || 0);
+            const nominalGabungan = Number(button.dataset.combinedTotal || 0);
             const periodeIniBelum = button.dataset.currentUnpaid === '1';
             const labelPeriode = button.dataset.periodLabel || periodeLabelDashboard(currentPeriode);
+            const rupiah = nominal => 'Rp ' + Number(nominal || 0).toLocaleString('id-ID');
 
-            if (jumlahTunggakan <= 0) {
-                Swal.fire({icon:'info',title:'Tidak ada tunggakan',text:'Pelanggan ini tidak memiliki tagihan berstatus Belum Lunas.'});
+            if (jumlahTunggakan > 0 && periodeIniBelum) {
+                Swal.fire({
+                    title:'Pilih Tagihan WhatsApp',
+                    html:`<div style="text-align:left;line-height:1.6">
+                        <label style="display:block;padding:10px;border:1px solid #e2e8f0;border-radius:8px;margin-bottom:8px;cursor:pointer">
+                            <input type="radio" name="tagihan-scope" value="tunggakan"> <b>Tunggakan periode sebelumnya</b><br>
+                            <span style="margin-left:22px;color:#64748b">${jumlahTunggakan} periode · ${rupiah(nominalTunggakan)}</span>
+                        </label>
+                        <label style="display:block;padding:10px;border:1px solid #e2e8f0;border-radius:8px;margin-bottom:8px;cursor:pointer">
+                            <input type="radio" name="tagihan-scope" value="periode" checked> <b>Tagihan periode ${labelPeriode}</b><br>
+                            <span style="margin-left:22px;color:#64748b">${rupiah(nominalPeriode)}</span>
+                        </label>
+                        <label style="display:block;padding:10px;border:1px solid #e2e8f0;border-radius:8px;cursor:pointer">
+                            <input type="radio" name="tagihan-scope" value="gabungan"> <b>Tunggakan + periode ${labelPeriode}</b><br>
+                            <span style="margin-left:22px;color:#64748b">Total ${rupiah(nominalGabungan)}</span>
+                        </label>
+                    </div>`,
+                    showCancelButton:true, confirmButtonText:'Lanjut WhatsApp', cancelButtonText:'Batal',
+                    preConfirm:() => document.querySelector('input[name="tagihan-scope"]:checked')?.value || 'periode'
+                }).then(r => {
+                    if (!r.isConfirmed) return;
+                    const pesan = r.value === 'tunggakan' ? pesanTunggakan : (r.value === 'gabungan' ? pesanGabungan : pesanPeriode);
+                    openWhatsAppTagihan(wa, pesan);
+                });
                 return;
             }
-            if (jumlahTunggakan === 1 && periodeIniBelum) {
+
+            if (jumlahTunggakan > 0) {
+                Swal.fire({
+                    title:'Tunggakan Periode Sebelumnya',
+                    html:`Pelanggan masih memiliki <b>${jumlahTunggakan} periode</b> tunggakan sebelumnya dengan total <b>${rupiah(nominalTunggakan)}</b>.`,
+                    icon:'info', showCancelButton:true,
+                    confirmButtonText:'Kirim Tunggakan', cancelButtonText:'Batal'
+                }).then(r => { if (r.isConfirmed) openWhatsAppTagihan(wa, pesanTunggakan); });
+                return;
+            }
+
+            if (periodeIniBelum) {
                 openWhatsAppTagihan(wa, pesanPeriode);
                 return;
             }
-            if (!periodeIniBelum) {
-                Swal.fire({
-                    title:'Periode ini sudah lunas',
-                    html:`${labelPeriode} sudah lunas.<br><br>Pelanggan masih memiliki <b>${jumlahTunggakan} periode tunggakan</b>. Kirim rekap semua tunggakan?`,
-                    icon:'info', showCancelButton:true,
-                    confirmButtonText:'Kirim Semua Tunggakan', cancelButtonText:'Batal'
-                }).then(r => { if (r.isConfirmed) openWhatsAppTagihan(wa, pesanSemua); });
-                return;
-            }
-            Swal.fire({
-                title:'Kirim Tagihan',
-                html:`<div style="text-align:left;line-height:1.6">
-                    <label style="display:block;padding:10px;border:1px solid #e2e8f0;border-radius:8px;margin-bottom:8px;cursor:pointer">
-                        <input type="radio" name="tagihan-scope" value="periode" checked> <b>Periode yang sedang dibuka</b><br>
-                        <span style="margin-left:22px;color:#64748b">${labelPeriode}</span>
-                    </label>
-                    <label style="display:block;padding:10px;border:1px solid #e2e8f0;border-radius:8px;cursor:pointer">
-                        <input type="radio" name="tagihan-scope" value="semua"> <b>Semua tunggakan</b><br>
-                        <span style="margin-left:22px;color:#64748b">${jumlahTunggakan} periode belum lunas</span>
-                    </label>
-                </div>`,
-                showCancelButton:true, confirmButtonText:'Lanjut WhatsApp', cancelButtonText:'Batal',
-                preConfirm:() => document.querySelector('input[name="tagihan-scope"]:checked')?.value || 'periode'
-            }).then(r => {
-                if (!r.isConfirmed) return;
-                openWhatsAppTagihan(wa, r.value === 'semua' ? pesanSemua : pesanPeriode);
-            });
+            Swal.fire({icon:'info',title:'Tidak ada tagihan tertunggak',text:'Pelanggan ini tidak memiliki tagihan belum lunas pada periode sebelumnya atau periode yang dipilih.'});
         }
 
         function sendReceipt(id, tujuan, currentStatus, periode = currentPeriode) {
@@ -5038,6 +5267,193 @@ document.addEventListener('DOMContentLoaded', function() {
 
     muatBiayaInstalasi();
 });
+</script>
+
+<script>
+(() => {
+    const ids = ['periode-bulan', 'periode-tahun'];
+    const controls = [];
+    let nextOptionId = 0;
+
+    function refreshControl(control) {
+        const { select, trigger, label, menu } = control;
+        const selected = select.options[select.selectedIndex];
+        const selectedText = selected ? selected.textContent.trim() : 'Pilih';
+        label.textContent = selectedText;
+        trigger.setAttribute('aria-label', `${select.getAttribute('aria-label') || 'Pilih periode'}: ${selectedText}`);
+        control.activeIndex = Math.max(0, select.selectedIndex);
+
+        menu.replaceChildren();
+        Array.from(select.options).forEach((option, index) => {
+            const item = document.createElement('div');
+            item.className = 'period-select-option';
+            item.id = `${menu.id}-option-${nextOptionId++}`;
+            item.setAttribute('role', 'option');
+            item.setAttribute('aria-selected', option.selected ? 'true' : 'false');
+            item.tabIndex = -1;
+            item.textContent = option.textContent.trim();
+            item.addEventListener('click', () => {
+                select.value = option.value;
+                select.dispatchEvent(new Event('change', { bubbles: true }));
+                closeControl(control, true);
+            });
+            menu.appendChild(item);
+        });
+    }
+
+    function refreshAll() {
+        controls.forEach(refreshControl);
+    }
+
+    function closeControl(control, returnFocus = false) {
+        control.menu.classList.remove('is-open');
+        control.trigger.setAttribute('aria-expanded', 'false');
+        if (returnFocus) control.trigger.focus();
+    }
+
+    function closeOpenControls() {
+        controls.forEach(control => {
+            if (control.menu.classList.contains('is-open')) closeControl(control);
+        });
+    }
+
+    function positionMenu(control) {
+        const rect = control.trigger.getBoundingClientRect();
+        const viewportWidth = document.documentElement.clientWidth || window.innerWidth;
+        const viewportHeight = window.visualViewport?.height || window.innerHeight;
+        const edge = 8;
+        const gap = 5;
+        const width = Math.min(Math.max(rect.width, Math.min(140, viewportWidth - edge * 2)), viewportWidth - edge * 2);
+        const left = Math.max(edge, Math.min(rect.left, viewportWidth - width - edge));
+        const maxHeight = Math.min(320, viewportHeight - edge * 2);
+
+        control.menu.style.width = `${width}px`;
+        control.menu.style.left = `${left}px`;
+        control.menu.style.maxHeight = `${maxHeight}px`;
+
+        const desiredHeight = Math.min(control.menu.scrollHeight, maxHeight);
+        const below = viewportHeight - rect.bottom - gap - edge;
+        const above = rect.top - gap - edge;
+        const openAbove = below < Math.min(desiredHeight, 180) && above > below;
+        const available = Math.max(80, openAbove ? above : below);
+        const height = Math.min(desiredHeight, available);
+        const top = openAbove
+            ? Math.max(edge, rect.top - gap - height)
+            : Math.min(viewportHeight - height - edge, rect.bottom + gap);
+        control.menu.style.top = `${top}px`;
+    }
+
+    function focusActiveOption(control) {
+        const options = control.menu.querySelectorAll('[role="option"]');
+        if (!options.length) return;
+        control.activeIndex = Math.max(0, Math.min(control.activeIndex, options.length - 1));
+        options[control.activeIndex].focus();
+        options[control.activeIndex].scrollIntoView({ block: 'nearest' });
+    }
+
+    function openControl(control) {
+        closeOpenControls();
+        refreshControl(control);
+        control.menu.classList.add('is-open');
+        control.trigger.setAttribute('aria-expanded', 'true');
+        positionMenu(control);
+        focusActiveOption(control);
+    }
+
+    function enhanceSelect(select) {
+        const wrapper = select.parentElement;
+        const trigger = document.createElement('button');
+        const label = document.createElement('span');
+        const arrow = document.createElement('span');
+        const menu = document.createElement('div');
+        const control = { select, trigger, label, menu, activeIndex: 0 };
+
+        select.classList.add('period-select-native');
+        select.setAttribute('aria-hidden', 'true');
+        select.tabIndex = -1;
+
+        trigger.type = 'button';
+        trigger.className = 'period-select-trigger';
+        trigger.setAttribute('aria-haspopup', 'listbox');
+        trigger.setAttribute('aria-expanded', 'false');
+        trigger.setAttribute('aria-controls', `${select.id}-options`);
+        label.className = 'period-select-trigger-label';
+        arrow.className = 'period-select-trigger-arrow';
+        arrow.setAttribute('aria-hidden', 'true');
+        arrow.textContent = '';
+        trigger.append(label, arrow);
+
+        menu.id = `${select.id}-options`;
+        menu.className = 'period-select-menu';
+        menu.setAttribute('role', 'listbox');
+        menu.setAttribute('aria-label', select.getAttribute('aria-label') || 'Pilih periode');
+        document.body.appendChild(menu);
+        wrapper.appendChild(trigger);
+        controls.push(control);
+
+        trigger.addEventListener('click', () => {
+            if (menu.classList.contains('is-open')) closeControl(control);
+            else openControl(control);
+        });
+        trigger.addEventListener('keydown', event => {
+            if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+                event.preventDefault();
+                openControl(control);
+            }
+        });
+        menu.addEventListener('keydown', event => {
+            const options = menu.querySelectorAll('[role="option"]');
+            if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+                event.preventDefault();
+                control.activeIndex = (control.activeIndex + (event.key === 'ArrowDown' ? 1 : -1) + options.length) % options.length;
+                focusActiveOption(control);
+            } else if (event.key === 'Home' || event.key === 'End') {
+                event.preventDefault();
+                control.activeIndex = event.key === 'Home' ? 0 : options.length - 1;
+                focusActiveOption(control);
+            } else if (event.key === 'Enter' || event.key === ' ') {
+                event.preventDefault();
+                options[control.activeIndex]?.click();
+            } else if (event.key === 'Escape') {
+                event.preventDefault();
+                closeControl(control, true);
+            } else if (event.key === 'Tab') {
+                closeControl(control);
+            }
+        });
+        select.addEventListener('change', refreshAll);
+        refreshControl(control);
+    }
+
+    function init() {
+        ids.forEach(id => {
+            const select = document.getElementById(id);
+            if (select && !select.dataset.customPeriodSelect) {
+                select.dataset.customPeriodSelect = '1';
+                enhanceSelect(select);
+            }
+        });
+        refreshAll();
+    }
+
+    document.addEventListener('pointerdown', event => {
+        controls.forEach(control => {
+            if (control.menu.classList.contains('is-open')
+                && !control.menu.contains(event.target)
+                && !control.trigger.contains(event.target)) {
+                closeControl(control);
+            }
+        });
+    });
+    document.addEventListener('keydown', event => {
+        if (event.key === 'Escape') closeOpenControls();
+    });
+    window.addEventListener('resize', closeOpenControls);
+    window.addEventListener('scroll', closeOpenControls);
+
+    if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);
+    else init();
+})();
 </script>
 
 </body>

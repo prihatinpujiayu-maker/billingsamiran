@@ -82,7 +82,7 @@ function analitikResolvePeriodRange(array $source): array
 {
     $now = new DateTimeImmutable('first day of this month');
     $defaultEnd = $now->format('Y-m');
-    $defaultStart = $now->modify('-5 months')->format('Y-m');
+    $defaultStart = $now->setDate((int) $now->format('Y'), 1, 1)->format('Y-m');
 
     $filterTipe = strtolower(trim((string) ($source['filter_tipe'] ?? 'bulan')));
     if (!in_array($filterTipe, ['bulan', 'tanggal'], true)) {
@@ -190,6 +190,22 @@ function analitikPeriodLabel(string $ym, bool $short = false): string
     $name = $bulan[$m[2]] ?? $m[2];
     if ($short) $name = substr($name, 0, 3);
     return $name . ' ' . $m[1];
+}
+
+function analitikWilayahDariAlamat(?string $alamat, ?string $kodeWilayah = null): string
+{
+    $alamat = trim((string) $alamat);
+    $parts = preg_split('/[,;\r\n]+/u', $alamat, 2);
+    $wilayah = preg_replace('/\s+(?:RT|RW)\b.*$/iu', '', trim((string) ($parts[0] ?? ''))) ?? '';
+
+    if ($wilayah === '') {
+        $wilayah = trim((string) $kodeWilayah);
+    }
+    if ($wilayah === '' || $wilayah === '-') {
+        return '-';
+    }
+
+    return salamNamaWilayahTampilan($wilayah);
 }
 
 function analitikMonthsInclusive(string $from, string $to): int
@@ -611,7 +627,10 @@ function analitikLoadRecords(mysqli $koneksi, string $awal, string $akhir, array
         $row['pelanggan_id'] = (int) ($row['pelanggan_id'] ?? 0);
         $row['nominal_tagihan'] = (float) ($row['nominal_tagihan'] ?? 0);
         $row['nominal_dibayar'] = (float) ($row['nominal_dibayar'] ?? 0);
-        $row['wilayah'] = salamNamaWilayahTampilan($row['wilayah'] ?? '');
+        $row['wilayah'] = analitikWilayahDariAlamat(
+            $row['wilayah'] ?? '',
+            $row['kode_pelanggan'] ?? ''
+        );
         $rows[] = $row;
     }
     $stmt->close();
@@ -795,24 +814,23 @@ function analitikBuildTop5(array $records, string $awal, string $akhir): array
 function analitikBuildRegionFinancialComparison(array $records): array
 {
     $regions = [];
-    foreach (array_values(salamDaftarWilayahResmi()) as $region) {
-        $key = salamNormalisasiKunci($region);
-        $regions[$key] = [
-            'wilayah' => $region,
-            'pendapatan' => 0.0,
-            'tunggakan' => 0.0,
-            'tagihan_lunas' => 0,
-            'tagihan_belum' => 0,
-            'total_tagihan' => 0,
-            'persen_lunas' => 0.0,
-            'total_kewajiban' => 0.0,
-            'persen_pembayaran_terkumpul' => 0.0,
-        ];
-    }
-
     foreach ($records as $row) {
-        $key = salamNormalisasiKunci((string) ($row['wilayah'] ?? ''));
-        if (!isset($regions[$key])) continue;
+        $region = salamNamaWilayahTampilan($row['wilayah'] ?? '');
+        $key = salamNormalisasiKunci($region);
+        if ($key === '') continue;
+        if (!isset($regions[$key])) {
+            $regions[$key] = [
+                'wilayah' => $region,
+                'pendapatan' => 0.0,
+                'tunggakan' => 0.0,
+                'tagihan_lunas' => 0,
+                'tagihan_belum' => 0,
+                'total_tagihan' => 0,
+                'persen_lunas' => 0.0,
+                'total_kewajiban' => 0.0,
+                'persen_pembayaran_terkumpul' => 0.0,
+            ];
+        }
 
         $regions[$key]['total_tagihan']++;
         if (($row['status_bayar'] ?? '') === 'Lunas') {
@@ -844,7 +862,9 @@ function analitikBuildRegionFinancialComparison(array $records): array
     }
     unset($region);
 
-    return array_values($regions);
+    $result = array_values($regions);
+    usort($result, static fn(array $a, array $b): int => strcasecmp($a['wilayah'], $b['wilayah']));
+    return $result;
 }
 
 function analitikBuild(mysqli $koneksi, string $awal, string $akhir, array $scope, ?array $range = null): array
@@ -925,19 +945,20 @@ function analitikBuild(mysqli $koneksi, string $awal, string $akhir, array $scop
     unset($item);
 
     $regionUnpaid = [];
-    foreach (array_values(salamDaftarWilayahResmi()) as $region) {
+    foreach (array_keys($regionCustomers) as $region) {
         $total = isset($regionCustomers[$region]) ? count($regionCustomers[$region]) : 0;
         $unpaid = isset($regionUnpaidCustomers[$region]) ? count($regionUnpaidCustomers[$region]) : 0;
-        if ($scope['is_all'] || $region === $scope['label']) {
-            $regionUnpaid[] = [
-                'wilayah' => $region,
-                'total_pelanggan' => $total,
-                'belum_pelanggan' => $unpaid,
-                'persen' => $total > 0 ? round(($unpaid / $total) * 100, 1) : 0.0,
-            ];
-        }
+        $regionUnpaid[] = [
+            'wilayah' => $region,
+            'total_pelanggan' => $total,
+            'belum_pelanggan' => $unpaid,
+            'persen' => $total > 0 ? round(($unpaid / $total) * 100, 1) : 0.0,
+        ];
     }
-    usort($regionUnpaid, static fn(array $a, array $b): int => $b['persen'] <=> $a['persen']);
+    usort($regionUnpaid, static function (array $a, array $b): int {
+        $percentageOrder = $b['persen'] <=> $a['persen'];
+        return $percentageOrder !== 0 ? $percentageOrder : strcasecmp($a['wilayah'], $b['wilayah']);
+    });
 
     // Tunggakan bersifat akumulatif: ambil seluruh tagihan lama yang pada
     // tanggal acuan sudah jatuh tempo dan belum lunas. Tanggal awal filter tidak
@@ -965,14 +986,18 @@ function analitikBuild(mysqli $koneksi, string $awal, string $akhir, array $scop
 
     $outstandingChart = [];
     if ($scope['is_all']) {
-        foreach (array_values(salamDaftarWilayahResmi()) as $region) {
+        $regionNames = array_unique(array_merge(array_keys($regionCustomers), array_keys($regionOutstanding)));
+        foreach ($regionNames as $region) {
             $outstandingChart[] = [
                 'key' => $region,
                 'label' => $region,
                 'value' => (float) ($regionOutstanding[$region] ?? 0),
             ];
         }
-        usort($outstandingChart, static fn(array $a, array $b): int => $b['value'] <=> $a['value']);
+        usort($outstandingChart, static function (array $a, array $b): int {
+            $amountOrder = $b['value'] <=> $a['value'];
+            return $amountOrder !== 0 ? $amountOrder : strcasecmp($a['label'], $b['label']);
+        });
     } else {
         // Untuk Admin Wilayah, tampilkan juga periode tunggakan lama yang masih
         // aktif walaupun periodenya berada sebelum bulan awal filter.

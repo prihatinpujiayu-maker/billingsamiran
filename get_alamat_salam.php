@@ -6,7 +6,10 @@ header('Content-Type: application/json; charset=utf-8');
 salamRequireLogin();
 
 if (!salamCanAccessAllWilayah()) {
-    echo json_encode(['alamat' => [salamWilayahLogin()]], JSON_UNESCAPED_UNICODE);
+    $wilayahLogin = salamWilayahLogin();
+    echo json_encode([
+        'alamat' => salamWilayahDikeluarkanDariSamiran($wilayahLogin) ? [] : [$wilayahLogin],
+    ], JSON_UNESCAPED_UNICODE);
     exit;
 }
 
@@ -14,7 +17,7 @@ $alamat = [];
 $seen = [];
 $addAlamat = function ($value) use (&$alamat, &$seen) {
     $value = salamNormalisasiAlamatInput($value);
-    if ($value === '') return;
+    if ($value === '' || salamWilayahDikeluarkanDariSamiran($value)) return;
     $key = salamNormalisasiKunci($value);
     if (isset($seen[$key])) return;
     $seen[$key] = true;

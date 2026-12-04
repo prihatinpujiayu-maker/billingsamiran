@@ -51,6 +51,10 @@ if ($stmtCurDisk) {
     $diskonPeriodeIni = $stmtCurDisk->get_result()->fetch_assoc();
     $stmtCurDisk->close();
 }
+$tarifNormalPeriode = (float) ($diskonPeriodeIni['tarif_normal'] ?? 0);
+if ($tarifNormalPeriode <= 0) {
+    $tarifNormalPeriode = (float) ($data['tarif_langganan'] ?? $data['tagihan'] ?? 0);
+}
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['update'])) {
     $nama = trim((string) ($_POST['nama'] ?? ''));
@@ -68,10 +72,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['update'])) {
     $tagihanPeriode = (float) str_replace(',', '.', (string) ($_POST['tagihan'] ?? 0));
     $nominalDiskonInput = isset($_POST['nominal_diskon']) ? (float) str_replace(',', '.', (string) $_POST['nominal_diskon']) : 0.0;
     $keteranganDiskonInput = trim((string) ($_POST['keterangan_diskon'] ?? ''));
-    $tarifTersimpan = (float) ($data['tarif_langganan'] ?? 0);
-    if ($tarifTersimpan <= 0) {
-        $tarifTersimpan = (float) ($data['tagihan'] ?? 0);
-    }
+    // Snapshot tarif normal menjadi dasar hitung diskon periode ini.
+    $tarifTersimpan = $tarifNormalPeriode;
+    // Nilai awal ini juga dipakai untuk menampilkan ulang form saat validasi gagal.
+    $tarif = $tarifTersimpan;
     $periodeTagihan = trim((string) ($_POST['waktu'] ?? ''));
     $masaAktifSampai = trim((string) ($_POST['langganan_selesai'] ?? ''));
     $statusBayar = ($_POST['status_bayar'] ?? 'Belum Lunas') === 'Lunas'
@@ -91,6 +95,16 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['update'])) {
     }
     if ($nik !== '' && !preg_match('/^[0-9]{8,32}$/', $nik)) {
         $errorMessage = 'NIK hanya boleh berisi angka.';
+    }
+
+    if (!$isHistorical && empty($errorMessage) && salamNormalisasiWhatsApp($nomor) !== '') {
+        try {
+            if (salamCariPelangganWhatsAppDuplikat($koneksi, $nomor, $id) !== null) {
+                $errorMessage = 'Nomor WhatsApp ini sudah terdaftar pada pelanggan lain.';
+            }
+        } catch (Throwable $e) {
+            $errorMessage = 'Gagal memeriksa nomor WhatsApp. Silakan coba lagi.';
+        }
     }
 
     if ($isHistorical) {
@@ -160,7 +174,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['update'])) {
         // - Lunas: tagihan saat ini menjadi Rp0, tetapi tarif yang tersimpan tetap dipertahankan.
         // - Dari Lunas ke Belum Lunas saat nominal masih 0: sistem mengembalikan tarif tersimpan.
         $tarif = $tarifTersimpan;
-        if ($statusBayar === 'Belum Lunas' && $tagihanPeriode > 0) {
+        if ($statusBayar === 'Belum Lunas' && $nominalDiskonInput > 0) {
+            // Pastikan nominal tagihan yang disimpan sudah dipotong diskon.
+            $tagihanPeriode = max(0, $tarifTersimpan - $nominalDiskonInput);
+        } elseif ($statusBayar === 'Belum Lunas' && $tagihanPeriode > 0) {
+            // Jika tanpa diskon, nominal edit menjadi tarif normal baru.
             $tarif = $tagihanPeriode;
         } elseif ($statusBayar === 'Belum Lunas' && $tagihanPeriode <= 0) {
             $tagihanPeriode = $tarifTersimpan;
@@ -614,7 +632,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['update'])) {
                     <div class="col">
                         <label class="small">Tagihan</label>
                         <input type="number" id="tagihan" name="tagihan" value="<?= htmlspecialchars((string) ($data['tagihan'] ?? 0)); ?>" min="0" step="1" required>
-                        <input type="hidden" id="tarif-tersimpan" value="<?= htmlspecialchars((string) ($data['tarif_langganan'] ?? $data['tagihan'] ?? 0)); ?>">
+                        <input type="hidden" id="tarif-tersimpan" value="<?= htmlspecialchars((string) $tarifNormalPeriode); ?>">
                         
                     </div>
                     <div class="col">
@@ -641,10 +659,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['update'])) {
                         <label class="small" style="font-weight:700;color:#6b21a8;">Keterangan / Alasan Diskon</label>
                         <input type="text" name="keterangan_diskon" id="keterangan_diskon" 
                                value="<?= htmlspecialchars((string) ($diskonPeriodeIni['keterangan'] ?? '')); ?>" 
-                               placeholder="Contoh: disk 20k / Promo khusus / Keringanan" style="border-color:#d8b4fe;">
+                               placeholder="Contoh: Rp20.000 / Promo khusus / Keringanan" style="border-color:#d8b4fe;">
                     </div>
                     <div class="col-12 note" style="color:#7e22ce;margin-top:6px;width:100%;">
-                        <i class="fas fa-info-circle"></i> <strong>Catatan Diskon:</strong> Diskon memotong nominal tagihan pada periode ini tanpa mengubah paket langganan dasar (berbeda dari upgrade/downgrade).
+                        <i class="fas fa-info-circle"></i> <strong>Catatan Diskon:</strong> Diskon mengurangi tagihan pada periode ini dan dicatat terpisah dari Upgrade/Downgrade.
                     </div>
                 </div>
 
@@ -725,6 +743,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['update'])) {
                                     <tbody>
                                         <?php $noR = 1; foreach ($riwayatPaket as $item):
                                             $jenis = (string) ($item['jenis_perubahan'] ?? 'Penyesuaian Tarif');
+                                            $jenisLabel = $jenis;
                                             $selisih = (float) ($item['selisih_tarif'] ?? 0);
                                             $badgeStyle = 'background:#f1f5f9;color:#475569;';
                                             $icon = '↔';
@@ -761,7 +780,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['update'])) {
                                             </td>
                                             <td style="padding:8px 10px;white-space:nowrap;">
                                                 <span style="display:inline-block;padding:2px 8px;border-radius:12px;font-size:11px;font-weight:700;<?= $badgeStyle; ?>">
-                                                    <?= $icon . ' ' . htmlspecialchars($jenis); ?>
+                                                    <?= $icon . ' ' . htmlspecialchars($jenisLabel); ?>
                                                 </span>
                                             </td>
                                             <td style="padding:8px 10px;">
@@ -831,7 +850,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['update'])) {
                         <div style="border:1px solid #e2e8f0;border-radius:8px;overflow:hidden;background:#fff;">
                             <div style="padding:9px 12px;background:#faf5ff;border-bottom:1px solid #f3e8ff;font-size:12px;color:#6b21a8;display:flex;align-items:center;gap:6px;">
                                 <i class="fas fa-info-circle"></i>
-                                <span><strong>Kasus Khusus Diskon:</strong> Diskon memotong nominal tagihan pada periode tertentu dan <u>terpisah</u> dari perubahan paket (upgrade/downgrade).</span>
+                                <span><strong>Catatan Diskon:</strong> Diskon memotong tagihan pada periode tertentu dan dicatat terpisah dari Upgrade/Downgrade.</span>
                             </div>
                             <div style="overflow-x:auto;">
                                 <table style="width:100%;border-collapse:collapse;font-size:12px;text-align:left;">
@@ -1083,16 +1102,27 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['update'])) {
 
         return `
         <div style="text-align:left;font-size:13px;color:#334155;padding:4px 2px;">
-            <div style="margin-bottom:12px;">
-                <label style="display:block;font-weight:600;margin-bottom:5px;color:#1e293b;">
-                    Tanggal Efektif <span style="color:#ef4444;">*</span>
-                </label>
-                <input type="date" id="swal-tgl-efektif" class="swal2-input" 
-                       style="width:100%;margin:0;font-size:13px;height:38px;padding:6px 10px;" 
-                       value="${safeEscape(tgl)}">
+            <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:10px;margin-bottom:8px;">
+                <div>
+                    <label style="display:block;font-weight:600;margin-bottom:5px;color:#1e293b;">
+                        Tanggal Efektif <span style="color:#ef4444;">*</span>
+                    </label>
+                    <input type="date" id="swal-tgl-efektif" class="swal2-input" 
+                           style="width:100%;margin:0;font-size:13px;height:38px;padding:6px 10px;" 
+                           value="${safeEscape(tgl)}">
+                </div>
+                <div>
+                    <label style="display:block;font-weight:600;margin-bottom:5px;color:#1e293b;">Jenis Perubahan</label>
+                    <select id="swal-jenis-perubahan" class="swal2-select" 
+                            style="width:100%;margin:0;font-size:13px;height:38px;padding:6px 10px;display:block;">
+                        <option value="Upgrade" ${jenis === 'Upgrade' ? 'selected' : ''}>↑ Upgrade</option>
+                        <option value="Downgrade" ${jenis === 'Downgrade' ? 'selected' : ''}>↓ Downgrade</option>
+                        <option value="Penyesuaian Tarif" ${jenis === 'Penyesuaian Tarif' ? 'selected' : ''}>↔ Penyesuaian Tarif</option>
+                    </select>
+                </div>
             </div>
 
-            <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:12px;">
+            <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px;margin-bottom:8px;">
                 <div>
                     <label style="display:block;font-weight:600;margin-bottom:5px;color:#1e293b;">Paket Lama</label>
                     <input type="text" id="swal-paket-lama" class="swal2-input" 
@@ -1109,7 +1139,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['update'])) {
                 </div>
             </div>
 
-            <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:12px;">
+            <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px;margin-bottom:8px;">
                 <div>
                     <label style="display:block;font-weight:600;margin-bottom:5px;color:#1e293b;">Tarif Lama (Rp)</label>
                     <input type="number" id="swal-tarif-lama" class="swal2-input" 
@@ -1124,16 +1154,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['update'])) {
                            style="width:100%;margin:0;font-size:13px;height:38px;padding:6px 10px;" 
                            placeholder="100000" step="1000" min="0" value="${tBaru}">
                 </div>
-            </div>
-
-            <div style="margin-bottom:12px;">
-                <label style="display:block;font-weight:600;margin-bottom:5px;color:#1e293b;">Jenis Perubahan</label>
-                <select id="swal-jenis-perubahan" class="swal2-select" 
-                        style="width:100%;margin:0;font-size:13px;height:38px;padding:6px 10px;display:block;">
-                    <option value="Upgrade" ${jenis === 'Upgrade' ? 'selected' : ''}>↑ Upgrade (Kenaikan Tarif)</option>
-                    <option value="Downgrade" ${jenis === 'Downgrade' ? 'selected' : ''}>↓ Downgrade (Penurunan Tarif)</option>
-                    <option value="Penyesuaian Tarif" ${jenis === 'Penyesuaian Tarif' ? 'selected' : ''}>↔ Penyesuaian Tarif (Tarif Sama)</option>
-                </select>
             </div>
 
             <div style="margin-bottom:6px;">

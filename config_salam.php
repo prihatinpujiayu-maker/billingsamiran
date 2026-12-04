@@ -20,21 +20,7 @@ function salamPathConfigWilayah(): string
 
 function salamConfigDefaultWilayah(): array
 {
-    return [
-        'baran' => salamBuatConfigDefault('BARAN'),
-        'gunungmanuk' => salamBuatConfigDefault('GUNUNGMANUK'),
-        'ngasemayu' => salamBuatConfigDefault('NGASEMAYU'),
-        'salam' => salamBuatConfigDefault('SALAM', [
-            [
-                'jenis' => 'bank',
-                'nama' => 'BCA',
-                'nomor' => '8950258552',
-                'atas_nama' => 'Witono',
-            ],
-        ], '6287839817566', ''),
-        'trosari' => salamBuatConfigDefault('TROSARI'),
-        'waduk' => salamBuatConfigDefault('WADUK'),
-    ];
+    return [];
 }
 
 function salamBuatConfigDefault(
@@ -526,9 +512,10 @@ function salamInfoPembayaranUntukAlamat(?string $alamat): string
 
 // Tetap tersedia agar kode lama yang memanggil konstanta ini tidak error.
 if (!defined('SALAM_INFO_PEMBAYARAN')) {
+    $configPembayaranDefaultSamiran = salamBuatConfigDefault('SAMIRAN');
     define(
         'SALAM_INFO_PEMBAYARAN',
-        salamSemuaConfigWilayah()['salam']['info_pembayaran']
+        salamBangunInfoPembayaran($configPembayaranDefaultSamiran, 'SAMIRAN')
     );
 }
 ?>

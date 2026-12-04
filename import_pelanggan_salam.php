@@ -349,6 +349,7 @@ if ($historyRows) {
 
 $validationErrors = [];
 $customerIdsInFile = [];
+$customerWhatsAppsInFile = [];
 
 foreach ($customerRows as $index => $row) {
     $excelRow = $index + 2;
@@ -393,6 +394,29 @@ foreach ($customerRows as $index => $row) {
         $validationErrors[] = 'Sheet Data Pelanggan, baris ' . $excelRow
             . ', kolom ' . salamImportCellLabel($customerMap, 'nomor_pelanggan', 'Nomor WhatsApp')
             . ': gunakan 8-16 angka, boleh diawali +.';
+    }
+
+    $nomorWhatsAppNormal = salamNormalisasiWhatsApp($nomorRaw);
+    if ($nomorWhatsAppNormal !== '') {
+        if (isset($customerWhatsAppsInFile[$nomorWhatsAppNormal])) {
+            $validationErrors[] = 'Sheet Data Pelanggan, baris ' . $excelRow
+                . ', kolom ' . salamImportCellLabel($customerMap, 'nomor_pelanggan', 'Nomor WhatsApp')
+                . ': nomor ini duplikat dengan baris ' . $customerWhatsAppsInFile[$nomorWhatsAppNormal] . '.';
+        } else {
+            $customerWhatsAppsInFile[$nomorWhatsAppNormal] = $excelRow;
+        }
+
+        try {
+            if (salamCariPelangganWhatsAppDuplikat($koneksi, $nomorRaw) !== null) {
+                $validationErrors[] = 'Sheet Data Pelanggan, baris ' . $excelRow
+                    . ', kolom ' . salamImportCellLabel($customerMap, 'nomor_pelanggan', 'Nomor WhatsApp')
+                    . ': nomor ini sudah terdaftar pada pelanggan lain.';
+            }
+        } catch (Throwable $e) {
+            $validationErrors[] = 'Sheet Data Pelanggan, baris ' . $excelRow
+                . ', kolom ' . salamImportCellLabel($customerMap, 'nomor_pelanggan', 'Nomor WhatsApp')
+                . ': gagal memeriksa apakah nomor sudah terdaftar.';
+        }
     }
 
     $nik = preg_replace('/\s+/', '', salamImportRowValue($row, $customerMap, 'nik')) ?? '';
