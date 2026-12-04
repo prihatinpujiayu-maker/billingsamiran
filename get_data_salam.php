@@ -156,7 +156,7 @@ if (!function_exists('salamBlokPembayaranSamiran')) {
     }
 }
 if (!function_exists('salamPesanTagihanPeriode')) {
-    function salamPesanTagihanPeriode(array $row): string {
+    function salamPesanTagihanPeriode(array $row, ?array $diskonInfo = null): string {
         $periodeYm = salamPeriodeYm((string) ($row['waktu'] ?? date('Y-m')), date('Y-m'));
         $is2025 = substr($periodeYm, 0, 4) === '2025';
         $periodeLabel = $is2025 ? 'Sisa Tagihan 2025' : salamBulananIndonesia(($periodeYm . '-01'), false);
@@ -164,6 +164,12 @@ if (!function_exists('salamPesanTagihanPeriode')) {
         $nominalValue = (float) ($row['tagihan'] ?? 0);
         if ($nominalValue <= 0) $nominalValue = (float) ($row['tarif_langganan'] ?? 0);
         $nominal = salamRupiah($nominalValue);
+        $nominalDiskon = (float) ($diskonInfo['nominal_diskon'] ?? 0);
+        $rincianNominal = $nominalDiskon > 0
+            ? "Tarif Normal: " . salamRupiah((float) ($diskonInfo['tarif_normal'] ?? ($nominalValue + $nominalDiskon))) . "\n"
+                . "Potongan Diskon: -" . salamRupiah($nominalDiskon) . "\n"
+                . "Nominal Tagihan: {$nominal}"
+            : "Nominal Tagihan: {$nominal}";
         $layanan = salamNamaLayananUntukAlamat($row['alamat'] ?? '');
         $pembayaran = salamInfoPembayaranUntukAlamat($row['alamat'] ?? '');
         $isTunggakanLama = $periodeYm < date('Y-m') && (($row['status_bayar'] ?? 'Belum Lunas') !== 'Lunas');
@@ -178,7 +184,7 @@ if (!function_exists('salamPesanTagihanPeriode')) {
             . "Paket: " . ($row['paket'] ?? '-') . "\n"
             . "Periode: {$periodeLabel}\n"
             . "Masa Aktif Sampai: {$masaAktif}\n"
-            . "Nominal Tagihan: {$nominal}\n"
+            . $rincianNominal . "\n"
             . "Status: " . ($row['status_bayar'] ?? 'Belum Lunas') . "\n\n"
             . $pembayaran . "\n\n"
             . "Mohon mengirimkan bukti pembayaran untuk proses konfirmasi.\n"
@@ -229,7 +235,7 @@ ob_start();
     $displayPeriodeLabel = (substr($rowPeriode, 0, 4) === '2025')
         ? 'Sisa Tagihan 2025'
         : salamBulananIndonesia($rowPeriode . '-01', false);
-    $currentMessage = salamPesanTagihanPeriode($row);
+    $currentMessage = salamPesanTagihanPeriode($row, $diskonInfo);
     $semuaTunggakan = salamListTunggakanPelanggan($koneksi, $pelangganId);
     $tunggakanSebelumnya = array_values(array_filter($semuaTunggakan, static function (array $item) use ($rowPeriode): bool {
         $itemPeriode = salamPeriodeYm((string) ($item['periode'] ?? ''), $rowPeriode);
@@ -291,6 +297,7 @@ ob_start();
             $jenis = (string) ($changeInfo['jenis_perubahan'] ?? 'Penyesuaian Tarif');
             $badgeClass = ($jenis === 'Upgrade') ? 'badge-upgrade' : (($jenis === 'Downgrade') ? 'badge-downgrade' : 'badge-penyesuaian');
             $icon = ($jenis === 'Upgrade') ? '↑' : (($jenis === 'Downgrade') ? '↓' : '↔');
+            $jenisLabel = $jenis;
             $selisih = abs((float) ($changeInfo['selisih_tarif'] ?? 0));
             $selisihLabel = $selisih > 0 ? ' (' . ($jenis === 'Upgrade' ? '+' : '-') . 'Rp ' . number_format($selisih, 0, ',', '.') . ')' : '';
             $tglEfektifFmt = salamBulananIndonesia($changeInfo['tanggal_efektif'] ?? null, false);
@@ -313,7 +320,7 @@ ob_start();
                 <span class="paket-badge <?= $badgeClass; ?>"
                       title="<?= esc($tooltip); ?>"
                       onclick='showPaketDetail(<?= json_encode($modalPayload, JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP); ?>)'>
-                    <?= $icon; ?> <?= esc($jenis); ?>
+                    <?= $icon; ?> <?= esc($jenisLabel); ?>
                 </span>
             </div>
         <?php endif; ?>
@@ -337,7 +344,7 @@ ob_start();
                 <span class="paket-badge badge-diskon"
                       title="<?= esc($tooltipDisk); ?>"
                       onclick='showDiskonDetail(<?= json_encode($modalDiskonPayload, JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP); ?>)'>
-                    🏷️ Diskon <?= esc($labelDisk); ?>
+                    <i class="fas fa-tag" aria-hidden="true"></i> Diskon <?= esc($labelDisk); ?>
                 </span>
             </div>
         <?php endif; ?>
@@ -346,15 +353,15 @@ ob_start();
 <?php
 ?>
 <td class="muted"><?= esc(salamBulananIndonesia($row['langganan_selesai'] ?? null, true)); ?></td>
-<td>
+<td class="bill-period-cell">
     <?php if ($rowIs2025): ?>
-        <span class="badge" style="background:#eaf2f8;color:#1b4f72;font-weight:600;padding:4px 8px;border-radius:6px;border:1px solid #aed6f1;">Sisa Tagihan 2025</span>
+        <span class="badge bill-period-badge" style="background:#eaf2f8;color:#1b4f72;font-weight:600;padding:4px 8px;border-radius:6px;border:1px solid #aed6f1;">Sisa Tagihan 2025</span>
     <?php else: ?>
         <?= esc($displayPeriodeLabel); ?>
     <?php endif; ?>
 </td>
-<td>
-    <strong><?= esc(salamRupiah($row['tagihan'] ?? 0)); ?></strong>
+<td class="bill-amount-cell">
+    <strong class="bill-amount-value"><?= esc(salamRupiah($row['tagihan'] ?? 0)); ?></strong>
     <?php if ($diskonInfo && (float)$diskonInfo['nominal_diskon'] > 0): ?>
         <small class="tagihan-diskon-note" title="Mendapat potongan harga <?= esc(salamRupiah((float)$diskonInfo['nominal_diskon'])); ?> (<?= esc($diskonInfo['keterangan']); ?>)">
             Potongan -<?= esc(salamRupiah((float)$diskonInfo['nominal_diskon'])); ?>

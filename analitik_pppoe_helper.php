@@ -183,11 +183,23 @@ function analitikPppoeBuildBillingIndex(array $rows, array $validPppoeIds = []):
     $byCustomerNameAddress = [];
     $byKtpNameAddress = [];
     $byManualPppoe = [];
+    $byCustomerCode = [];
+    $ambiguousCustomerCodes = [];
     $manualBillingIds = [];
 
     foreach ($rows as $row) {
         $id = (int) ($row['id'] ?? 0);
         if ($id <= 0) continue;
+
+        $customerCode = strtoupper(trim((string) ($row['id_pelanggan'] ?? '')));
+        if ($customerCode !== '' && !isset($ambiguousCustomerCodes[$customerCode])) {
+            if (isset($byCustomerCode[$customerCode]) && (int) $byCustomerCode[$customerCode]['id'] !== $id) {
+                unset($byCustomerCode[$customerCode]);
+                $ambiguousCustomerCodes[$customerCode] = true;
+            } else {
+                $byCustomerCode[$customerCode] = $row;
+            }
+        }
 
         $manualId = trim((string) ($row['pppoe_user'] ?? ''));
         if ($manualId !== '' && isset($validPppoeIds[$manualId])) {
@@ -213,6 +225,7 @@ function analitikPppoeBuildBillingIndex(array $rows, array $validPppoeIds = []):
         'by_customer_name_address' => $byCustomerNameAddress,
         'by_ktp_name_address' => $byKtpNameAddress,
         'by_manual_pppoe' => $byManualPppoe,
+        'by_customer_code' => $byCustomerCode,
     ];
 }
 
@@ -222,6 +235,12 @@ function analitikPppoeFindBillingMatch(array $pppoeRow, array $index): ?array
     if ($pppoeId !== '' && isset($index['by_manual_pppoe'][$pppoeId])) {
         return $index['by_manual_pppoe'][$pppoeId];
     }
+
+    $customerCode = strtoupper(trim((string) ($pppoeRow['id_pelanggan'] ?? '')));
+    if ($customerCode !== '' && isset($index['by_customer_code'][$customerCode])) {
+        return $index['by_customer_code'][$customerCode];
+    }
+
     $pairs = analitikPppoeMatchPairs($pppoeRow);
     if (!$pairs) return null;
 
@@ -345,6 +364,28 @@ function analitikPppoeRegionLabel(string $regionKey): string
     }
 
     return strtoupper($regionKey);
+}
+
+/** Kelompok peta memakai router PPPoE, bukan nama wilayah Billing. */
+function analitikPppoeMapArea(array $pppoeRow, string $fallbackRegionKey = ''): array
+{
+    $router = trim((string) ($pppoeRow['router'] ?? ''));
+    if ($router !== '') {
+        $label = preg_replace('/^router\s+/i', '', $router) ?? $router;
+        $shortLabel = trim(explode('-', $label, 2)[0]);
+        return [
+            'key' => 'router_' . salamNormalisasiKunci($router),
+            'label' => $label,
+            'map_label' => $shortLabel !== '' ? $shortLabel : $label,
+        ];
+    }
+
+    $key = salamNormalisasiKunci($fallbackRegionKey);
+    return [
+        'key' => $key !== '' ? 'area_' . $key : '',
+        'label' => $key !== '' ? analitikPppoeRegionLabel($key) : 'Area PPPoE',
+        'map_label' => $key !== '' ? analitikPppoeRegionLabel($key) : 'Area',
+    ];
 }
 
 
@@ -523,65 +564,40 @@ function analitikGeoRegionPolygon(array $coords): ?array
     return $expanded;
 }
 
-function analitikPppoeBuildRegionSummaries(array $points, array $billingRows, array $billingSummary, array $scope): array
+function analitikPppoeBuildRegionSummaries(array $points, array $scope): array
 {
     $regions = [];
 
-    foreach (array_values(salamDaftarWilayahResmi()) as $region) {
-        $key = salamNormalisasiKunci($region);
-        $regions[$key] = [
-            'key' => $region,
-            'region_key' => $key,
-            'label' => $region,
-            'total_pelanggan' => 0,
-            'pelanggan_bertagihan' => 0,
-            'pelanggan_menunggak' => 0,
-            'total_tagihan' => 0,
-            'tagihan_lunas' => 0,
-            'tagihan_belum' => 0,
-            'total_tunggakan' => 0.0,
-            'max_lama_bulan' => 0,
-            'pppoe_titik' => 0,
-            'online' => 0,
-            'offline' => 0,
-            'coords' => [],
-        ];
-    }
-
-    foreach ($billingRows as $row) {
-        $regionKey = salamNormalisasiKunci((string) ($row['alamat'] ?? ''));
-        if ($regionKey === '' || !isset($regions[$regionKey])) continue;
-
-        $regions[$regionKey]['total_pelanggan']++;
-
-        $customerId = (int) ($row['id'] ?? 0);
-        if ($customerId <= 0 || !isset($billingSummary[$customerId])) continue;
-
-        $bill = $billingSummary[$customerId];
-        if ((int) ($bill['tagihan'] ?? 0) <= 0) continue;
-
-        $regions[$regionKey]['pelanggan_bertagihan']++;
-        $regions[$regionKey]['total_tagihan'] += (int) ($bill['tagihan'] ?? 0);
-        $regions[$regionKey]['tagihan_lunas'] += (int) ($bill['lunas'] ?? 0);
-        $regions[$regionKey]['tagihan_belum'] += (int) ($bill['belum'] ?? 0);
-        $regions[$regionKey]['total_tunggakan'] += (float) ($bill['total_tunggakan'] ?? 0);
-
-        if ((int) ($bill['menunggak'] ?? 0) > 0) {
-            $regions[$regionKey]['pelanggan_menunggak']++;
-        }
-        $regions[$regionKey]['max_lama_bulan'] = max(
-            $regions[$regionKey]['max_lama_bulan'],
-            (int) ($bill['lama_bulan'] ?? 0)
-        );
-    }
-
     foreach ($points as $point) {
-        $regionKey = (string) ($point['region_key'] ?? '');
-        if ($regionKey === '' || !isset($regions[$regionKey])) continue;
+        $regionKey = (string) ($point['map_area_key'] ?? '');
+        if ($regionKey === '') continue;
+
+        if (!isset($regions[$regionKey])) {
+            $regions[$regionKey] = [
+                'key' => $regionKey,
+                'region_key' => $regionKey,
+                'label' => (string) ($point['map_area_label'] ?? $regionKey),
+                'map_label' => (string) ($point['map_label'] ?? $point['map_area_label'] ?? $regionKey),
+                'total_pelanggan' => 0,
+                'pelanggan_bertagihan' => 0,
+                'pelanggan_menunggak' => 0,
+                'total_tagihan' => 0,
+                'tagihan_lunas' => 0,
+                'tagihan_belum' => 0,
+                'total_tunggakan' => 0.0,
+                'max_lama_bulan' => 0,
+                'pppoe_titik' => 0,
+                'online' => 0,
+                'offline' => 0,
+                'coords' => [],
+                'customer_ids' => [],
+                'billing_regions' => [],
+            ];
+        }
 
         $lat = (float) ($point['latitude'] ?? 0);
         $lng = (float) ($point['longitude'] ?? 0);
-        if (!is_finite($lat) || !is_finite($lng)) continue;
+        if (!is_finite($lat) || !is_finite($lng) || abs($lat) > 90 || abs($lng) > 180 || ($lat === 0.0 && $lng === 0.0)) continue;
 
         $regions[$regionKey]['coords'][] = [$lat, $lng];
         $regions[$regionKey]['pppoe_titik']++;
@@ -589,6 +605,32 @@ function analitikPppoeBuildRegionSummaries(array $points, array $billingRows, ar
         $networkStatus = strtoupper((string) ($point['network_status'] ?? ''));
         if ($networkStatus === 'ONLINE') $regions[$regionKey]['online']++;
         elseif ($networkStatus === 'OFFLINE') $regions[$regionKey]['offline']++;
+
+        $billing = $point['billing'] ?? null;
+        $customerId = (int) ($billing['pelanggan_id'] ?? 0);
+        if (!$billing || $customerId <= 0 || isset($regions[$regionKey]['customer_ids'][$customerId])) continue;
+
+        $regions[$regionKey]['customer_ids'][$customerId] = true;
+        $regions[$regionKey]['total_pelanggan']++;
+        $billingRegion = trim((string) ($billing['wilayah'] ?? ''));
+        if ($billingRegion !== '') {
+            $regionId = salamNormalisasiKunci($billingRegion);
+            if ($regionId !== '') $regions[$regionKey]['billing_regions'][$regionId] = $billingRegion;
+        }
+
+        $billCount = (int) ($billing['tagihan'] ?? 0);
+        if ($billCount <= 0) continue;
+
+        $regions[$regionKey]['pelanggan_bertagihan']++;
+        $regions[$regionKey]['total_tagihan'] += $billCount;
+        $regions[$regionKey]['tagihan_lunas'] += (int) ($billing['lunas'] ?? 0);
+        $regions[$regionKey]['tagihan_belum'] += (int) ($billing['belum'] ?? 0);
+        $regions[$regionKey]['total_tunggakan'] += (float) ($billing['total_tunggakan'] ?? 0);
+        if ((int) ($billing['menunggak'] ?? 0) > 0) $regions[$regionKey]['pelanggan_menunggak']++;
+        $regions[$regionKey]['max_lama_bulan'] = max(
+            $regions[$regionKey]['max_lama_bulan'],
+            (int) ($billing['lama_bulan'] ?? 0)
+        );
     }
 
     $results = [];
@@ -605,16 +647,14 @@ function analitikPppoeBuildRegionSummaries(array $points, array $billingRows, ar
     ];
 
     foreach ($regions as $regionKey => $region) {
-        if (!$scope['is_all'] && $regionKey !== salamNormalisasiKunci($scope['value'])) {
-            continue;
-        }
-
         $polygon = analitikGeoRegionPolygon($region['coords']);
         if (!$polygon) continue;
 
         if ($region['pelanggan_bertagihan'] <= 0) {
             $statusKey = 'nodata';
-            $statusLabel = 'Belum ada tagihan pada periode';
+            $statusLabel = $region['total_pelanggan'] > 0
+                ? 'Belum ada tagihan pada periode'
+                : 'Belum terhubung ke Billing';
         } elseif ($region['total_tunggakan'] <= 0) {
             $statusKey = 'paid';
             $statusLabel = 'Tidak ada tunggakan';
@@ -630,10 +670,13 @@ function analitikPppoeBuildRegionSummaries(array $points, array $billingRows, ar
         $centerLng = array_sum(array_column($region['coords'], 1)) / max(1, count($region['coords']));
         $center = [round($centerLat, 6), round($centerLng, 6)];
 
+        $billingRegions = array_values($region['billing_regions']);
+        $detailAvailable = $scope['is_all'] && count($billingRegions) === 1;
         $properties = [
             'key' => $region['key'],
             'region_key' => $regionKey,
             'label' => $region['label'],
+            'map_label' => $region['map_label'],
             'status_key' => $statusKey,
             'status_label' => $statusLabel,
             'total_pelanggan' => (int) $region['total_pelanggan'],
@@ -648,8 +691,9 @@ function analitikPppoeBuildRegionSummaries(array $points, array $billingRows, ar
             'online' => (int) $region['online'],
             'offline' => (int) $region['offline'],
             'center' => $center,
-            'detail_type' => $scope['is_all'] ? 'outstanding' : 'unpaid',
-            'detail_key' => $scope['is_all'] ? $region['key'] : 'unpaid',
+            'detail_type' => 'outstanding',
+            'detail_key' => $detailAvailable ? $billingRegions[0] : '',
+            'detail_available' => $detailAvailable,
         ];
 
         $features[] = [
@@ -706,7 +750,7 @@ function analitikBuildPppoeMap(mysqli $koneksi, string $awal, string $akhir, arr
 
         $billing = analitikPppoeFindBillingMatch($row, $billingIndex);
         $regionKey = analitikPppoeRegionKey($billing, $row);
-        if ($regionKey === '') continue;
+        if ($regionKey === '' && !$scope['is_all']) continue;
 
         if (!$scope['is_all'] && $regionKey !== salamNormalisasiKunci($scope['value'])) {
             continue;
@@ -716,6 +760,7 @@ function analitikBuildPppoeMap(mysqli $koneksi, string $awal, string $akhir, arr
         $bill = $customerId > 0 ? ($billingSummary[$customerId] ?? null) : null;
         $mapStatus = analitikPppoeMapStatus($billing, $bill);
         $networkStatus = strtoupper(trim((string) ($row['status'] ?? 'UNKNOWN')));
+        $mapArea = analitikPppoeMapArea($row, $regionKey);
 
         $point = [
             'pppoe_id' => trim((string) ($row['id'] ?? '')),
@@ -729,6 +774,9 @@ function analitikBuildPppoeMap(mysqli $koneksi, string $awal, string $akhir, arr
             'map_status_label' => $mapStatus['label'],
             'region_key' => $regionKey,
             'region_label' => analitikPppoeRegionLabel($regionKey),
+            'map_area_key' => $mapArea['key'],
+            'map_area_label' => $mapArea['label'],
+            'map_label' => $mapArea['map_label'],
             'billing' => null,
         ];
 
@@ -738,7 +786,7 @@ function analitikBuildPppoeMap(mysqli $koneksi, string $awal, string $akhir, arr
                 'id_pelanggan' => (string) ($billing['id_pelanggan'] ?? ''),
                 'nama' => (string) ($billing['nama'] ?? ''),
                 'nama_ktp' => (string) ($billing['nama_ktp'] ?? ''),
-                'wilayah' => salamNamaWilayahTampilan((string) ($billing['alamat'] ?? '')),
+                'wilayah' => analitikWilayahDariAlamat((string) ($billing['alamat'] ?? '')),
                 'paket' => (string) ($billing['paket'] ?? ''),
                 'status_pelanggan' => (string) ($billing['status_pelanggan'] ?? ''),
                 'tagihan' => (int) ($bill['tagihan'] ?? 0),
@@ -755,7 +803,7 @@ function analitikBuildPppoeMap(mysqli $koneksi, string $awal, string $akhir, arr
         $points[] = $point;
     }
 
-    $regionSummary = analitikPppoeBuildRegionSummaries($points, $billingRows, $billingSummary, $scope);
+    $regionSummary = analitikPppoeBuildRegionSummaries($points, $scope);
 
     return [
         'points' => $points,

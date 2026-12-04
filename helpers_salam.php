@@ -3,14 +3,31 @@
 
 function salamDaftarWilayahResmi(): array
 {
-    return [
-        'baran' => 'BARAN',
-        'gunungmanuk' => 'GUNUNGMANUK',
-        'ngasemayu' => 'NGASEMAYU',
-        'salam' => 'SALAM',
-        'trosari' => 'TROSARI',
-        'waduk' => 'WADUK',
-    ];
+    return [];
+}
+
+function salamWilayahDikeluarkanDariSamiran(?string $value): bool
+{
+    $alamatKey = salamNormalisasiKunci($value);
+    if ($alamatKey === '') {
+        return false;
+    }
+
+    foreach ([
+        'banyuwangi',
+        'baran',
+        'gunungmanuk',
+        'ngasemayu',
+        'salam',
+        'trosari',
+        'waduk',
+    ] as $wilayahKey) {
+        if ($alamatKey === $wilayahKey || str_starts_with($alamatKey, $wilayahKey)) {
+            return true;
+        }
+    }
+
+    return false;
 }
 
 function salamNormalisasiKunci(?string $value): string
@@ -47,7 +64,7 @@ function salamWilayahResmiDariInput(?string $value, bool $gunakanKoreksiTypo = t
         return null;
     }
 
-    // Koreksi hanya untuk salah ketik ringan pada enam wilayah resmi.
+    // Koreksi typo hanya diterapkan pada wilayah yang terdaftar.
     $bestKey = null;
     $bestDistance = PHP_INT_MAX;
     foreach (array_keys($wilayah) as $knownKey) {
@@ -250,6 +267,38 @@ function salamNormalisasiWhatsApp(?string $number): string
     if (str_starts_with($number, '0')) $number = '62' . substr($number, 1);
     elseif (str_starts_with($number, '8')) $number = '62' . $number;
     return preg_match('/^62\d{8,14}$/', $number) ? $number : '';
+}
+
+function salamCariPelangganWhatsAppDuplikat(mysqli $koneksi, ?string $number, int $excludeId = 0): ?array
+{
+    $normalizedNumber = salamNormalisasiWhatsApp($number);
+    if ($normalizedNumber === '') {
+        return null;
+    }
+
+    $stmt = $koneksi->prepare(
+        "SELECT id, id_pelanggan, nama, nomor_pelanggan
+         FROM pelanggan_salam
+         WHERE nomor_pelanggan IS NOT NULL AND TRIM(nomor_pelanggan) <> ''"
+    );
+    if (!$stmt || !$stmt->execute()) {
+        if ($stmt) $stmt->close();
+        throw new RuntimeException('Gagal memeriksa nomor WhatsApp.');
+    }
+
+    $result = $stmt->get_result();
+    while ($customer = $result->fetch_assoc()) {
+        if ((int) $customer['id'] === $excludeId) {
+            continue;
+        }
+        if (salamNormalisasiWhatsApp($customer['nomor_pelanggan'] ?? '') === $normalizedNumber) {
+            $stmt->close();
+            return $customer;
+        }
+    }
+
+    $stmt->close();
+    return null;
 }
 
 function salamRupiah($value): string

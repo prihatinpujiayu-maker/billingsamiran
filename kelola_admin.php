@@ -65,6 +65,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             kelolaSetFlash('error', 'Nama wilayah wajib diisi dan maksimal 50 karakter.');
             kelolaRedirect('bagian=tambah');
         }
+        if (salamWilayahDikeluarkanDariSamiran($wilayah)) {
+            kelolaSetFlash('error', 'Wilayah tersebut bukan wilayah Billing Samiran.');
+            kelolaRedirect('bagian=tambah');
+        }
 
         $checkUsername = $koneksi->prepare('SELECT id FROM users WHERE username = ? LIMIT 1');
         $checkUsername->bind_param('s', $username);
@@ -113,14 +117,22 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $password = (string) ($_POST['password'] ?? '');
         $wilayah = salamNormalisasiAlamatInput($_POST['wilayah'] ?? '');
 
-        $targetStmt = $koneksi->prepare("SELECT id FROM users WHERE id = ? AND role = 'admin' LIMIT 1");
+        $targetStmt = $koneksi->prepare("SELECT id, wilayah FROM users WHERE id = ? AND role = 'admin' LIMIT 1");
         $targetStmt->bind_param('i', $id);
         $targetStmt->execute();
-        $targetExists = $targetStmt->get_result()->num_rows > 0;
+        $targetAdmin = $targetStmt->get_result()->fetch_assoc() ?: null;
         $targetStmt->close();
 
-        if (!$targetExists) {
+        if (!$targetAdmin) {
             kelolaSetFlash('error', 'Data admin tidak ditemukan.');
+            kelolaRedirect();
+        }
+        if (salamWilayahDikeluarkanDariSamiran($targetAdmin['wilayah'] ?? '')) {
+            kelolaSetFlash('error', 'Akun wilayah luar Billing Samiran tidak dapat dikelola dari halaman ini.');
+            kelolaRedirect();
+        }
+        if (salamIsWilayahSemua($targetAdmin['wilayah'] ?? '')) {
+            kelolaSetFlash('error', 'Akun admin pusat dengan akses semua wilayah tidak termasuk daftar admin wilayah.');
             kelolaRedirect();
         }
         if (!kelolaValidUsername($username)) {
@@ -133,6 +145,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         }
         if ($wilayah === '' || kelolaPanjang($wilayah) > 50) {
             kelolaSetFlash('error', 'Nama wilayah wajib diisi dan maksimal 50 karakter.');
+            kelolaRedirect('edit_admin=' . $id);
+        }
+        if (salamWilayahDikeluarkanDariSamiran($wilayah)) {
+            kelolaSetFlash('error', 'Wilayah tersebut bukan wilayah Billing Samiran.');
             kelolaRedirect('edit_admin=' . $id);
         }
 
@@ -202,6 +218,14 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             kelolaSetFlash('error', 'Data admin tidak ditemukan atau akun tersebut bukan admin wilayah.');
             kelolaRedirect();
         }
+        if (salamWilayahDikeluarkanDariSamiran($targetAdmin['wilayah'] ?? '')) {
+            kelolaSetFlash('error', 'Akun wilayah luar Billing Samiran tidak dapat dikelola dari halaman ini.');
+            kelolaRedirect();
+        }
+        if (salamIsWilayahSemua($targetAdmin['wilayah'] ?? '')) {
+            kelolaSetFlash('error', 'Akun admin pusat dengan akses semua wilayah tidak dapat dihapus dari daftar admin wilayah.');
+            kelolaRedirect();
+        }
 
         $deleteStmt = $koneksi->prepare(
             "DELETE FROM users WHERE id = ? AND role = 'admin'"
@@ -246,6 +270,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
         if ($wilayah === '') {
             kelolaSetFlash('error', 'Wilayah config tidak valid.');
+            kelolaRedirect('bagian=config');
+        }
+        if (salamWilayahDikeluarkanDariSamiran($wilayah)) {
+            kelolaSetFlash('error', 'Config wilayah luar Billing Samiran tidak dapat diubah dari halaman ini.');
             kelolaRedirect('bagian=config');
         }
         if ($namaLayanan === '') {
@@ -330,6 +358,9 @@ $admins = [];
 $adminResult = $koneksi->query("SELECT id, username, wilayah FROM users WHERE role = 'admin' ORDER BY wilayah ASC, username ASC");
 if ($adminResult) {
     while ($row = $adminResult->fetch_assoc()) {
+        if (salamWilayahDikeluarkanDariSamiran($row['wilayah'] ?? '') || salamIsWilayahSemua($row['wilayah'] ?? '')) {
+            continue;
+        }
         $admins[] = $row;
     }
 }
@@ -338,21 +369,48 @@ $allConfigs = salamSemuaConfigWilayah();
 $wilayahOptions = [];
 foreach ($allConfigs as $key => $config) {
     $nama = salamNormalisasiAlamatInput($config['wilayah'] ?? $key);
-    if ($nama !== '') {
+    if ($nama !== '' && !salamWilayahDikeluarkanDariSamiran($nama)) {
         $wilayahOptions[salamNormalisasiKunci($nama)] = $nama;
     }
 }
 foreach ($admins as $admin) {
     $nama = salamNormalisasiAlamatInput($admin['wilayah'] ?? '');
-    if ($nama !== '' && !salamIsWilayahSemua($nama)) {
+    if ($nama !== '' && !salamWilayahDikeluarkanDariSamiran($nama) && !salamIsWilayahSemua($nama)) {
         $wilayahOptions[salamNormalisasiKunci($nama)] = $nama;
     }
+}
+$billingWilayahResult = $koneksi->query("
+    SELECT alamat
+    FROM (
+        SELECT alamat
+        FROM pelanggan_salam
+        WHERE alamat IS NOT NULL AND TRIM(alamat) <> ''
+
+        UNION
+
+        SELECT alamat_snapshot AS alamat
+        FROM tagihan_salam
+        WHERE alamat_snapshot IS NOT NULL AND TRIM(alamat_snapshot) <> ''
+    ) AS wilayah_billing
+    ORDER BY alamat ASC
+    LIMIT 500
+");
+if ($billingWilayahResult instanceof mysqli_result) {
+    while ($wilayahRow = $billingWilayahResult->fetch_assoc()) {
+        $nama = salamNormalisasiAlamatInput($wilayahRow['alamat'] ?? '');
+        if ($nama !== '' && !salamWilayahDikeluarkanDariSamiran($nama)) {
+            $wilayahOptions[salamNormalisasiKunci($nama)] = $nama;
+        }
+    }
+}
+if ($wilayahOptions === []) {
+    $wilayahOptions[salamNormalisasiKunci('SAMIRAN')] = 'SAMIRAN';
 }
 asort($wilayahOptions, SORT_NATURAL | SORT_FLAG_CASE);
 
 $selectedWilayah = salamNormalisasiAlamatInput($_GET['wilayah'] ?? '');
 if ($selectedWilayah === '' || !isset($wilayahOptions[salamNormalisasiKunci($selectedWilayah)])) {
-    $selectedWilayah = $wilayahOptions[salamNormalisasiKunci('SALAM')] ?? (reset($wilayahOptions) ?: 'SALAM');
+    $selectedWilayah = reset($wilayahOptions) ?: 'SAMIRAN';
 }
 $selectedKey = salamNormalisasiKunci($selectedWilayah);
 $selectedConfig = $allConfigs[$selectedKey] ?? [
@@ -382,6 +440,9 @@ if ($editAdminId > 0) {
     $editStmt->execute();
     $editAdmin = $editStmt->get_result()->fetch_assoc() ?: null;
     $editStmt->close();
+    if ($editAdmin && (salamWilayahDikeluarkanDariSamiran($editAdmin['wilayah'] ?? '') || salamIsWilayahSemua($editAdmin['wilayah'] ?? ''))) {
+        kelolaRedirect();
+    }
 }
 ?>
 <!DOCTYPE html>
@@ -389,7 +450,7 @@ if ($editAdminId > 0) {
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Kelola Admin & Config - Billing</title>
+    <title>Kelola Admin &amp; Config - Billing Samiran</title>
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
     <link rel="icon" href="logo_cleon.png" type="image/png">
     <style>
@@ -1056,7 +1117,7 @@ if ($editAdminId > 0) {
 </head>
 <body>
 <header class="header">
-    <h1><i class="fas fa-user-gear"></i> Kelola Admin & Config</h1>
+    <h1><i class="fas fa-user-gear"></i> Kelola Admin &amp; Config Billing Samiran</h1>
     <div class="header-actions">
         <a class="top-btn btn-dashboard" href="dashboard_salam.php"><i class="fas fa-arrow-left"></i> Dashboard</a>
         <a class="top-btn btn-logout" href="logout.php"><i class="fas fa-sign-out-alt"></i> Logout</a>
@@ -1203,7 +1264,7 @@ if ($editAdminId > 0) {
                     </thead>
                     <tbody>
                     <?php if ($admins === []): ?>
-                        <tr><td colspan="4" class="empty">Belum ada akun admin wilayah.</td></tr>
+                        <tr><td colspan="4" class="empty">Belum ada akun admin khusus wilayah Samiran. Akun dengan akses SEMUA tidak ditampilkan di sini.</td></tr>
                     <?php else: ?>
                         <?php foreach ($admins as $index => $admin): ?>
                         <tr>
@@ -1242,7 +1303,7 @@ if ($editAdminId > 0) {
                             </select>
                             <div class="selected-area"><i class="fas fa-location-dot"></i> <?= kelolaEsc($selectedWilayah); ?></div>
                         </div>
-                        <span class="hint">Setiap wilayah memiliki rekening, e-wallet, dan WhatsApp admin sendiri.</span>
+                        <span class="hint">Pilihan wilayah diambil dari data pelanggan dan riwayat tagihan Billing Samiran.</span>
                     </div>
                 </form>
 

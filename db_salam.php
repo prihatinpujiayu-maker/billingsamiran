@@ -37,8 +37,8 @@ if (!$koneksi) {
 $koneksi->set_charset('utf8mb4');
 $koneksi->query("SET time_zone = '+07:00'");
 
-// Pastikan tagihan bulan berjalan tersedia pada akses pertama tanggal 1,
-// walaupun MySQL Event Scheduler sedang mati.
+// Periksa siklus tagihan yang jatuh tempo saat aplikasi diakses.
+// Proses tidak bergantung pada MySQL Event Scheduler.
 require_once __DIR__ . '/tagihan_bulanan_otomatis.php';
 salamPastikanTagihanBulanBerjalan($koneksi);
 ?>

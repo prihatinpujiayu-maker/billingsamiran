@@ -2812,6 +2812,9 @@ body.mode-biaya-instalasi #biaya-instalasi {
                 </a>
             <?php endif; ?>
             <?php if ($isSuperAdminSalam): ?>
+                <a href="kelola_admin.php" class="manage-btn">
+                    <i class="fas fa-users-cog"></i> Kelola Admin
+                </a>
                 <a href="laporan_salam.php" class="report-btn">
                     <i class="fas fa-file-export"></i> Laporan
                 </a>

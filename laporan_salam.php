@@ -44,20 +44,18 @@ if (!in_array($filterMode, ['periode', 'tanggal_bayar'], true)) {
     $filterMode = 'periode';
 }
 
-$periode = trim($_GET['periode'] ?? date('Y-m'));
-if (!preg_match('/^\d{4}-\d{2}$/', $periode)) {
-    $periode = date('Y-m');
-}
+$defaultPeriodeAkhir = date('Y-m');
+$defaultPeriodeAwal = substr($defaultPeriodeAkhir, 0, 4) . '-01';
 
-$rawBulanAwal = trim($_GET['bulan_awal'] ?? substr($periode, 5, 2));
-$rawTahunAwal = trim($_GET['tahun_awal'] ?? substr($periode, 0, 4));
-$rawBulanAkhir = trim($_GET['bulan_akhir'] ?? substr($periode, 5, 2));
-$rawTahunAkhir = trim($_GET['tahun_akhir'] ?? substr($periode, 0, 4));
+$rawBulanAwal = trim($_GET['bulan_awal'] ?? substr($defaultPeriodeAwal, 5, 2));
+$rawTahunAwal = trim($_GET['tahun_awal'] ?? substr($defaultPeriodeAwal, 0, 4));
+$rawBulanAkhir = trim($_GET['bulan_akhir'] ?? substr($defaultPeriodeAkhir, 5, 2));
+$rawTahunAkhir = trim($_GET['tahun_akhir'] ?? substr($defaultPeriodeAkhir, 0, 4));
 
-$selectedTahunAwal = (preg_match('/^\d{4}$/', $rawTahunAwal)) ? (int) $rawTahunAwal : (int) substr($periode, 0, 4);
-$selectedBulanAwal = (preg_match('/^(0?[1-9]|1[0-2])$/', $rawBulanAwal)) ? sprintf('%02d', (int) $rawBulanAwal) : substr($periode, 5, 2);
-$selectedTahunAkhir = (preg_match('/^\d{4}$/', $rawTahunAkhir)) ? (int) $rawTahunAkhir : (int) substr($periode, 0, 4);
-$selectedBulanAkhir = (preg_match('/^(0?[1-9]|1[0-2])$/', $rawBulanAkhir)) ? sprintf('%02d', (int) $rawBulanAkhir) : substr($periode, 5, 2);
+$selectedTahunAwal = (preg_match('/^\d{4}$/', $rawTahunAwal)) ? (int) $rawTahunAwal : (int) substr($defaultPeriodeAwal, 0, 4);
+$selectedBulanAwal = (preg_match('/^(0?[1-9]|1[0-2])$/', $rawBulanAwal)) ? sprintf('%02d', (int) $rawBulanAwal) : substr($defaultPeriodeAwal, 5, 2);
+$selectedTahunAkhir = (preg_match('/^\d{4}$/', $rawTahunAkhir)) ? (int) $rawTahunAkhir : (int) substr($defaultPeriodeAkhir, 0, 4);
+$selectedBulanAkhir = (preg_match('/^(0?[1-9]|1[0-2])$/', $rawBulanAkhir)) ? sprintf('%02d', (int) $rawBulanAkhir) : substr($defaultPeriodeAkhir, 5, 2);
 
 $periodeAwal = sprintf('%04d-%02d', $selectedTahunAwal, (int) $selectedBulanAwal);
 $periodeAkhir = sprintf('%04d-%02d', $selectedTahunAkhir, (int) $selectedBulanAkhir);
@@ -1499,7 +1497,7 @@ $exportQuery = http_build_query([
                         <div class="period-selects">
                             <select id="bulan_awal" name="bulan_awal" aria-label="Pilih bulan awal">
                                 <?php foreach ($bulanOptions as $bulanValue => $bulanName): ?>
-                                    <option value="<?= htmlspecialchars($bulanValue); ?>" <?= $selectedBulanAwal === $bulanValue ? 'selected' : ''; ?>><?= htmlspecialchars($bulanName); ?></option>
+                                    <option value="<?= htmlspecialchars((string) $bulanValue); ?>" <?= (string) $selectedBulanAwal === (string) $bulanValue ? 'selected' : ''; ?>><?= htmlspecialchars($bulanName); ?></option>
                                 <?php endforeach; ?>
                             </select>
                             <select id="tahun_awal" name="tahun_awal" aria-label="Pilih tahun awal">
@@ -1514,7 +1512,7 @@ $exportQuery = http_build_query([
                         <div class="period-selects">
                             <select id="bulan_akhir" name="bulan_akhir" aria-label="Pilih bulan akhir">
                                 <?php foreach ($bulanOptions as $bulanValue => $bulanName): ?>
-                                    <option value="<?= htmlspecialchars($bulanValue); ?>" <?= $selectedBulanAkhir === $bulanValue ? 'selected' : ''; ?>><?= htmlspecialchars($bulanName); ?></option>
+                                    <option value="<?= htmlspecialchars((string) $bulanValue); ?>" <?= (string) $selectedBulanAkhir === (string) $bulanValue ? 'selected' : ''; ?>><?= htmlspecialchars($bulanName); ?></option>
                                 <?php endforeach; ?>
                             </select>
                             <select id="tahun_akhir" name="tahun_akhir" aria-label="Pilih tahun akhir">

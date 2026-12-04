@@ -489,6 +489,22 @@ $maxOutstanding = max(1, ...array_map(fn($r)=>(float)$r['value'], $outstanding ?
         .modal-export-btn:hover:not(:disabled),.modal-export-btn:focus:not(:disabled){background:#dff5e8}
         .modal-export-btn:disabled{opacity:.5;cursor:not-allowed}
         @media(max-width:720px){.filter-actions{display:grid;grid-template-columns:1fr 1fr;width:100%}.filter-actions .btn-export-all{grid-column:1/-1;justify-content:center}.excel-export-btn{padding:6px 8px}.modal-export-btn span{display:none}.modal-export-btn{width:34px;height:34px;padding:0;justify-content:center}}
+
+        /* Batasi daftar panjang agar satu wilayah tidak memanjangkan seluruh grid analitik. */
+        .bar-list,.payment-gauge-grid,.status-comparison-list{
+            overscroll-behavior:contain;
+            scrollbar-width:thin;
+            scrollbar-color:#cbd5e1 transparent;
+        }
+        .bar-list{max-height:320px;overflow-y:auto;padding-right:7px}
+        .payment-gauge-grid{max-height:390px;overflow-y:auto;align-content:start;padding:2px 6px 2px 0}
+        .status-comparison-list{max-height:390px;overflow-y:auto;padding-right:6px}
+        .bar-list::-webkit-scrollbar,.payment-gauge-grid::-webkit-scrollbar,.status-comparison-list::-webkit-scrollbar{width:6px}
+        .bar-list::-webkit-scrollbar-thumb,.payment-gauge-grid::-webkit-scrollbar-thumb,.status-comparison-list::-webkit-scrollbar-thumb{background:#cbd5e1;border-radius:999px}
+        @media(max-width:720px){
+            .bar-list{max-height:340px}
+            .payment-gauge-grid,.status-comparison-list{max-height:420px}
+        }
     </style>
 </head>
 <body>
@@ -531,7 +547,7 @@ $maxOutstanding = max(1, ...array_map(fn($r)=>(float)$r['value'], $outstanding ?
                         <label>Dari Periode</label>
                         <div class="period-pair">
                         <select name="bulan_awal">
-                            <?php foreach($bulanOptions as $v=>$n): ?><option value="<?= $v ?>" <?= $range['bulan_awal']===$v?'selected':'' ?>><?= htmlspecialchars($n) ?></option><?php endforeach; ?>
+                            <?php foreach($bulanOptions as $v=>$n): ?><option value="<?= htmlspecialchars((string) $v) ?>" <?= (string) $range['bulan_awal']===(string) $v?'selected':'' ?>><?= htmlspecialchars($n) ?></option><?php endforeach; ?>
                         </select>
                         <select name="tahun_awal">
                             <?php foreach($yearOptions as $y): ?><option value="<?= $y ?>" <?= $range['tahun_awal']===$y?'selected':'' ?>><?= $y ?></option><?php endforeach; ?>
@@ -548,7 +564,7 @@ $maxOutstanding = max(1, ...array_map(fn($r)=>(float)$r['value'], $outstanding ?
                         <label>Sampai Periode</label>
                         <div class="period-pair">
                         <select name="bulan_akhir">
-                            <?php foreach($bulanOptions as $v=>$n): ?><option value="<?= $v ?>" <?= $range['bulan_akhir']===$v?'selected':'' ?>><?= htmlspecialchars($n) ?></option><?php endforeach; ?>
+                            <?php foreach($bulanOptions as $v=>$n): ?><option value="<?= htmlspecialchars((string) $v) ?>" <?= (string) $range['bulan_akhir']===(string) $v?'selected':'' ?>><?= htmlspecialchars($n) ?></option><?php endforeach; ?>
                         </select>
                         <select name="tahun_akhir">
                             <?php foreach($yearOptions as $y): ?><option value="<?= $y ?>" <?= $range['tahun_akhir']===$y?'selected':'' ?>><?= $y ?></option><?php endforeach; ?>
@@ -900,8 +916,8 @@ $maxOutstanding = max(1, ...array_map(fn($r)=>(float)$r['value'], $outstanding ?
                 <div class="map-head-main">
                     <div class="map-head-icon"><i class="fas fa-map-location-dot"></i></div>
                     <div>
-                        <h3>Peta Ringkasan Wilayah</h3>
-                        <div class="map-meta">Warna area mengikuti kondisi tunggakan</div>
+                        <h3>Peta Ringkasan Router PPPoE</h3>
+                        <div class="map-meta">Perkiraan area per router PPPoE; bukan batas administrasi resmi</div>
                     </div>
                 </div>
                 <div class="map-legend" aria-label="Legenda status peta">
@@ -1066,7 +1082,7 @@ $maxOutstanding = max(1, ...array_map(fn($r)=>(float)$r['value'], $outstanding ?
     const map = L.map(mapNode, {
         zoomControl: true,
         scrollWheelZoom: false
-    }).setView([-7.85, 110.48], 12);
+    }).setView([-7.50462, 110.46855], 14);
 
     L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
         maxZoom: 19,
@@ -1118,10 +1134,10 @@ $maxOutstanding = max(1, ...array_map(fn($r)=>(float)$r['value'], $outstanding ?
         const status = item.status_key || 'nodata';
         const label = item.label || item.key || 'Wilayah';
         const detailType = item.detail_type || 'outstanding';
-        const detailKey = item.detail_key || item.key || '';
+        const detailKey = item.detail_key || '';
         return `<div class="map-popup">
             <div class="map-popup-title">${esc(label)}</div>
-            <div class="map-popup-meta">Ringkasan wilayah pada periode terpilih</div>
+            <div class="map-popup-meta">Ringkasan router PPPoE pada periode terpilih</div>
             <div class="map-popup-badges">
                 <span class="map-badge ${esc(status)}">${esc(item.status_label || 'Status wilayah')}</span>
                 <span class="map-badge unknown"><i class="fas fa-location-dot"></i>${Number(item.pppoe_titik || 0)} titik PPPoE</span>
@@ -1133,7 +1149,7 @@ $maxOutstanding = max(1, ...array_map(fn($r)=>(float)$r['value'], $outstanding ?
                 <div class="map-popup-stat"><span>Total tunggakan</span><b>${esc(rupiah(item.total_tunggakan || 0))}</b></div>
             </div>
             <div class="map-popup-note">Online: <b>${Number(item.online || 0)}</b> · Offline: <b>${Number(item.offline || 0)}</b> · Lama tunggakan tertinggi: <b>${Number(item.max_lama_bulan || 0)} bulan</b></div>
-            <button type="button" class="map-detail-btn" data-map-detail-type="${esc(detailType)}" data-map-detail-key="${esc(detailKey)}" data-map-region="${esc(item.key || '')}"><i class="fas fa-table-list"></i> Lihat detail wilayah</button>
+            ${item.detail_available && detailKey ? `<button type="button" class="map-detail-btn" data-map-detail-type="${esc(detailType)}" data-map-detail-key="${esc(detailKey)}" data-map-region="${esc(item.key || '')}"><i class="fas fa-table-list"></i> Lihat detail tagihan wilayah</button>` : ''}
         </div>`;
     }
 
@@ -1178,7 +1194,7 @@ $maxOutstanding = max(1, ...array_map(fn($r)=>(float)$r['value'], $outstanding ?
         L.marker([lat, lng], {
             interactive: false,
             keyboard: false,
-            icon: chipIcon(p.label || p.key || 'Wilayah', p.status_key || 'nodata')
+            icon: chipIcon(p.map_label || p.label || p.key || 'Wilayah', p.status_key || 'nodata')
         }).addTo(labelLayer);
     }
 
@@ -1231,7 +1247,7 @@ $maxOutstanding = max(1, ...array_map(fn($r)=>(float)$r['value'], $outstanding ?
             }
 
             const c = payload.counts || {};
-            setStatus(`<i class="fas fa-map-location-dot"></i> ${Number(c.total || 0)} wilayah · ${Number(c.paid || 0)} aman · ${Number(c.warning || 0)} perhatian · ${Number(c.critical || 0)} prioritas`);
+            setStatus(`<i class="fas fa-map-location-dot"></i> ${Number(c.total || 0)} router · ${Number(c.paid || 0)} aman · ${Number(c.warning || 0)} perhatian · ${Number(c.critical || 0)} prioritas`);
             hideStatusSoon();
         } catch (err) {
             setStatus(`<i class="fas fa-triangle-exclamation"></i> ${esc(err.message)}`, true);

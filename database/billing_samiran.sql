@@ -21,14 +21,6 @@ SET time_zone = "+00:00";
 -- Database: `billing_samiran`
 --
 
-DELIMITER $$
---
--- Prosedur
---
-CREATE DEFINER=`root`@`localhost` PROCEDURE `sp_reset_tagihan_bulanan_salam` ()   BEGIN     DECLARE EXIT HANDLER FOR SQLEXCEPTION     BEGIN         ROLLBACK;         RESIGNAL;     END;      START TRANSACTION;      /* Simpan kondisi terakhir periode lama ke histori */     INSERT INTO tagihan_salam (         pelanggan_id,         periode,         id_pelanggan_snapshot,         nama_snapshot,         alamat_snapshot,         paket_snapshot,         tarif_snapshot,         nominal_tagihan,         status_bayar,         tanggal_jatuh_tempo,         tanggal_bayar,         nominal_dibayar,         nomor_invoice     )     SELECT         p.id,         DATE_FORMAT(p.waktu, '%Y-%m-01'),         COALESCE(p.id_pelanggan, ''),         p.nama,         p.alamat,         p.paket,         COALESCE(p.tarif_langganan, 0),         COALESCE(NULLIF(p.tarif_langganan, 0), p.tagihan, 0),         p.status_bayar,         p.langganan_selesai,         p.tanggal_bayar,         p.nominal_dibayar,         p.nomor_invoice     FROM pelanggan_salam p     WHERE p.status_pelanggan = 'Aktif'       AND p.waktu IS NOT NULL       AND p.waktu < DATE_FORMAT(CURDATE(), '%Y-%m-01')      ON DUPLICATE KEY UPDATE         id_pelanggan_snapshot = VALUES(id_pelanggan_snapshot),         nama_snapshot = VALUES(nama_snapshot),         alamat_snapshot = VALUES(alamat_snapshot),         paket_snapshot = VALUES(paket_snapshot),         tarif_snapshot = VALUES(tarif_snapshot),         nominal_tagihan = VALUES(nominal_tagihan),         status_bayar = VALUES(status_bayar),         tanggal_jatuh_tempo = VALUES(tanggal_jatuh_tempo),         tanggal_bayar = VALUES(tanggal_bayar),         nominal_dibayar = VALUES(nominal_dibayar),         nomor_invoice = VALUES(nomor_invoice);      /* Reset tabel utama ke bulan berjalan */     UPDATE pelanggan_salam     SET         waktu = DATE_FORMAT(CURDATE(), '%Y-%m-01'),         langganan_selesai = LAST_DAY(CURDATE()),         status_bayar = 'Belum Lunas',         tagihan = tarif_langganan,         tanggal_bayar = NULL,         nominal_dibayar = NULL,         nomor_invoice = CONCAT(             'SLM/INV/',             LPAD(id, 5, '0'),             '/',             DATE_FORMAT(CURDATE(), '%m/%Y')         )     WHERE status_pelanggan = 'Aktif'       AND (           waktu IS NULL           OR waktu < DATE_FORMAT(CURDATE(), '%Y-%m-01')       );      COMMIT;
-END$$
-
-DELIMITER ;
 
 -- --------------------------------------------------------
 
@@ -159,7 +151,7 @@ CREATE TABLE `pelanggan_salam` (
   `tagihan` decimal(12,2) NOT NULL DEFAULT 0.00 COMMENT 'Tagihan pada periode berjalan',
   `status_bayar` enum('Lunas','Belum Lunas') NOT NULL DEFAULT 'Belum Lunas',
   `status_pelanggan` enum('Aktif','Tidak Aktif') NOT NULL DEFAULT 'Aktif',
-  `waktu` date NOT NULL COMMENT 'Tanggal awal periode tagihan',
+  `waktu` date NOT NULL COMMENT 'Penanda bulan awal periode tagihan',
   `langganan_selesai` date NOT NULL COMMENT 'Akhir periode tagihan / masa aktif sampai',
   `tanggal_daftar` date DEFAULT NULL,
   `tanggal_bayar` date DEFAULT NULL,
@@ -868,7 +860,18 @@ DELIMITER $$
 CREATE TRIGGER `trg_bi_pelanggan_salam` BEFORE INSERT ON `pelanggan_salam` FOR EACH ROW BEGIN
   SET NEW.tanggal_daftar = COALESCE(NEW.tanggal_daftar, CURDATE());
   SET NEW.waktu = DATE_FORMAT(CURDATE(), '%Y-%m-01');
-  SET NEW.langganan_selesai = LAST_DAY(CURDATE());
+  SET NEW.langganan_selesai = DATE_SUB(
+    DATE_ADD(
+      DATE_FORMAT(DATE_ADD(CURDATE(), INTERVAL 1 MONTH), '%Y-%m-01'),
+      INTERVAL (
+        LEAST(
+          DAY(NEW.tanggal_daftar),
+          DAY(LAST_DAY(DATE_ADD(CURDATE(), INTERVAL 1 MONTH)))
+        ) - 1
+      ) DAY
+    ),
+    INTERVAL 1 DAY
+  );
 
   IF NEW.tarif_langganan IS NULL OR NEW.tarif_langganan = 0 THEN
     SET NEW.tarif_langganan = COALESCE(NEW.tagihan, 0);
@@ -5497,13 +5500,6 @@ ALTER TABLE `biaya_instalasi_samiran`
 ALTER TABLE `pelanggan_detail_salam`
   ADD CONSTRAINT `fk_pelanggan_detail_salam_pelanggan` FOREIGN KEY (`pelanggan_id`) REFERENCES `pelanggan_salam` (`id`) ON DELETE CASCADE ON UPDATE CASCADE;
 
-DELIMITER $$
---
--- Event
---
-CREATE DEFINER=`root`@`localhost` EVENT `evt_reset_tagihan_salam` ON SCHEDULE EVERY 1 DAY STARTS '2026-07-06 14:41:40' ON COMPLETION PRESERVE ENABLE DO CALL `sp_reset_tagihan_bulanan_salam`()$$
-
-DELIMITER ;
 COMMIT;
 
 /*!40101 SET CHARACTER_SET_CLIENT=@OLD_CHARACTER_SET_CLIENT */;
