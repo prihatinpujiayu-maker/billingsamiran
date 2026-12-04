@@ -393,19 +393,16 @@ body.mode-biaya-instalasi #biaya-instalasi {
         max-width: 100%;
     }
     .paket-badge {
-        display: inline-flex;
-        align-items: center;
-        justify-content: center;
-        gap: 4px;
+        display: inline-block;
         box-sizing: border-box;
         max-width: 100%;
-        padding: 3px 8px;
+        padding: 3px 6px;
         border-radius: 12px;
         font-size: 11px;
         font-weight: 700;
         line-height: 1.2;
-        white-space: nowrap;
-        overflow-wrap: normal;
+        white-space: normal;
+        overflow-wrap: anywhere;
         word-break: normal;
         text-align: center;
         cursor: pointer;
@@ -1884,10 +1881,10 @@ body.mode-biaya-instalasi #biaya-instalasi {
 
             #table-container .modern-table th:nth-child(8),
             #table-container .modern-table td:nth-child(8) {
-                width: 5.0% !important;
-                text-align: center !important;
-                padding-left: 4px !important;
-                padding-right: 4px !important; 
+                width: 7.0% !important;
+                text-align: left !important;
+                padding-left: 6px !important;
+                padding-right: 6px !important;
             }
 
             #table-container .modern-table th:nth-child(9),
@@ -3979,8 +3976,7 @@ window.pulihkanBiayaInstalasi = async function(id) {
                     .then(r => r.json())
                     .then(data => {
                         if (!data.success) throw new Error(data.message || 'Status gagal diperbarui.');
-                        const r = data.receipt;
-                        const pesan = `Halo Bapak/Ibu ${r.nama},\n\n${r.nama_layanan} telah dikonfirmasi pembayarannya.\n\nID Pelanggan: ${r.id_pelanggan}\nPaket: ${r.paket}\nPeriode Tagihan: ${r.periode}\nMasa Aktif Sampai: ${r.masa_aktif}\nNominal Dibayar: ${r.nominal}\nTanggal Bayar: ${r.tanggal_bayar}\nStatus: Lunas\n\nTerima kasih.`;
+                        const pesan = data.receipt.pesan;
                         const url = 'https://wa.me/' + nomorWhatsApp + '?text=' + encodeURIComponent(pesan);
                         if (whatsappWindow && !whatsappWindow.closed) whatsappWindow.location.href = url;
                         else window.open(url, '_blank');

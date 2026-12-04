@@ -2303,7 +2303,7 @@ $exportQuery = http_build_query([
                             <input type="hidden" name="konfigurasi[<?= $idx; ?>][id]" value="<?= (int)$cfg['id']; ?>">
                             <div class="form-row" style="margin-bottom:8px;">
                                 <label style="font-size:12px;">Nama Penerima</label>
-                                <input type="text" name="konfigurasi[<?= $idx; ?>][nama_penerima]" value="<?= htmlspecialchars($cfg['nama_penerima']); ?>" required>
+                                <input type="text" name="konfigurasi[<?= $idx; ?>][nama_penerima]" value="<?= htmlspecialchars($cfg['nama_pihak']); ?>" required>
                             </div>
                             <div class="form-row-grid" style="margin-bottom:0;">
                                 <div class="form-row" style="margin-bottom:0;">

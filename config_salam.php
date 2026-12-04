@@ -1,10 +1,10 @@
 <?php
 /*
- | Config WhatsApp/pembayaran per wilayah.
+ | Pengaturan pembayaran Billing Samiran dan konfigurasi wilayah lama.
  | Nilai config disimpan di config_wilayah.json agar dapat diedit
  | oleh Super Admin tanpa menambah tabel atau kolom database.
  |
- | Setiap wilayah dapat memiliki metode pembayaran tanpa batas, misalnya:
+ | Pengaturan pembayaran mendukung beberapa metode, misalnya:
  | - 2 rekening bank
  | - 1 bank + beberapa e-wallet
  | - bank saja
@@ -232,66 +232,44 @@ function salamAmbilMetodePembayaranDariForm(array $values): array
     ]);
 }
 
-function salamBangunInfoPembayaran(array $config, string $namaWilayah): string
+function salamBangunInfoPembayaran(array $config): string
 {
     $metodePembayaran = salamNormalisasiMetodePembayaran($config);
     $nomorWhatsApp = salamNormalisasiNomorConfig($config['nomor_whatsapp'] ?? '');
     $catatan = trim((string) ($config['catatan_pembayaran'] ?? ''));
 
-    $bagian = [];
-
-    if ($metodePembayaran !== []) {
-        $daftar = ['Pembayaran dapat dilakukan melalui:'];
-
-        foreach ($metodePembayaran as $index => $metode) {
-            $nomorUrut = $index + 1;
-            $jenis = $metode['jenis'];
-            $nama = trim((string) $metode['nama']);
-            $nomor = trim((string) $metode['nomor']);
-            $atasNama = trim((string) $metode['atas_nama']);
-
-            $teks = $nomorUrut . ') ';
-            if ($jenis === 'ewallet') {
-                $teks .= 'E-Wallet';
-                if ($nama !== '') {
-                    $teks .= ' ' . $nama;
-                }
-                if ($nomor !== '') {
-                    $teks .= ' - Nomor ' . $nomor;
-                }
-            } else {
-                $teks .= 'Bank';
-                if ($nama !== '') {
-                    $teks .= ' ' . $nama;
-                }
-                if ($nomor !== '') {
-                    $teks .= ' - No. rek ' . $nomor;
-                }
-            }
-
-            if ($atasNama !== '') {
-                $teks .= ' atas nama ' . $atasNama;
-            }
-
-            $daftar[] = $teks;
+    $bank = [];
+    $ewallet = [];
+    foreach ($metodePembayaran as $metode) {
+        $pemilik = $metode['atas_nama'] !== '' ? ' ' . $metode['atas_nama'] : '';
+        if ($metode['jenis'] === 'ewallet') {
+            $ewallet[] = (count($ewallet) + 1) . ') ' . $metode['nama']
+                . ' (' . $metode['nomor'] . ')' . $pemilik;
+        } else {
+            $bank[] = (count($bank) + 1) . ') Bank ' . $metode['nama']
+                . "\nNo. rek " . $metode['nomor'] . $pemilik;
         }
-
-        $bagian[] = implode("\n", $daftar);
     }
 
-    if ($nomorWhatsApp !== '') {
-        $bagian[] = 'Konfirmasikan pembayaran ke WhatsApp admin: wa.me/' . $nomorWhatsApp;
+    $utama = [];
+    if ($bank !== []) {
+        $utama[] = "Untuk transfer bisa melalui:\n" . implode("\n", $bank);
     }
-
     if ($catatan !== '') {
-        $bagian[] = $catatan;
+        $utama[] = $catatan;
+    }
+    if ($nomorWhatsApp !== '') {
+        $utama[] = 'Konfirmasikan pembayaran ke nomor wa.me/' . $nomorWhatsApp;
     }
 
-    if ($bagian === []) {
-        $bagian[] = 'Konfirmasikan pembayaran kepada admin wilayah ' . $namaWilayah . '.';
+    $bagian = $utama === [] ? [] : [implode("\n", $utama)];
+    if ($ewallet !== []) {
+        $bagian[] = "Pembayaran bulanan bisa melalui e-wallet seperti:\n" . implode("\n", $ewallet);
     }
 
-    return implode("\n\n", $bagian);
+    return $bagian === []
+        ? 'Hubungi admin Billing untuk informasi pembayaran.'
+        : implode("\n--------------------------------------------\n", $bagian);
 }
 
 /**
@@ -380,7 +358,7 @@ function salamSemuaConfigWilayah(): array
         $config['metode_pembayaran'] = salamNormalisasiMetodePembayaran($config);
         $config['nomor_whatsapp'] = salamNormalisasiNomorConfig($config['nomor_whatsapp'] ?? '');
         $config['catatan_pembayaran'] = trim((string) ($config['catatan_pembayaran'] ?? ''));
-        $config['info_pembayaran'] = salamBangunInfoPembayaran($config, $namaWilayah);
+        $config['info_pembayaran'] = salamBangunInfoPembayaran($config);
         $config = salamTambahkanFieldKompatibilitas($config);
     }
     unset($config);
@@ -442,6 +420,8 @@ function salamSimpanConfigWilayah(string $wilayah, array $values): bool
         'nomor_whatsapp' => salamNormalisasiNomorConfig(
             $values['nomor_whatsapp'] ?? $current['nomor_whatsapp'] ?? ''
         ),
+        'teks_tagihan' => trim((string) ($values['teks_tagihan'] ?? $current['teks_tagihan'] ?? '')),
+        'teks_resi' => trim((string) ($values['teks_resi'] ?? $current['teks_resi'] ?? '')),
         'catatan_pembayaran' => trim((string) (
             $values['catatan_pembayaran']
             ?? $current['catatan_pembayaran']
@@ -484,20 +464,41 @@ function salamPastikanConfigWilayah(string $wilayah): bool
     ]);
 }
 
+function salamTemplatePesanDefault(): array
+{
+    return [
+        'teks_tagihan' => "Pelanggan Yth.\nBapak/Ibu/Sdr : {nama}\n"
+            . "--------------------------------------------\n{rincian}\n"
+            . "--------------------------------------------\n{pembayaran}\n"
+            . "--------------------------------------------\n"
+            . "Abaikan informasi ini jika Anda telah melakukan pembayaran. Terima kasih.",
+        'teks_resi' => "Halo Bapak/Ibu {nama},\n\nPembayaran {layanan} telah dikonfirmasi.\n\n"
+            . "{rincian}\n\nTerima kasih.",
+    ];
+}
+
+function salamTemplatePesanBilling(string $jenis, array $config): string
+{
+    $teks = trim((string) ($config[$jenis] ?? ''));
+    return $teks !== '' ? $teks : salamTemplatePesanDefault()[$jenis];
+}
+
+function salamConfigPembayaranBilling(): array
+{
+    $config = salamSemuaConfigWilayah()['samiran']
+        ?? salamBuatConfigDefault('SAMIRAN', [], '', '');
+
+    if ($config['nama_layanan'] === 'Billing SAMIRAN' || $config['nama_layanan'] === '') {
+        $config['nama_layanan'] = 'Reguler CLEON';
+    }
+    $config['info_pembayaran'] = salamBangunInfoPembayaran($config);
+
+    return $config;
+}
+
 function salamConfigUntukAlamat(?string $alamat): array
 {
-    $key = salamNormalisasiKunci($alamat);
-    $configs = salamSemuaConfigWilayah();
-
-    if (isset($configs[$key])) {
-        return $configs[$key];
-    }
-
-    $nama = salamNamaWilayahTampilan($alamat);
-    $config = salamBuatConfigDefault($nama);
-    $config['info_pembayaran'] = salamBangunInfoPembayaran($config, $nama);
-
-    return salamTambahkanFieldKompatibilitas($config);
+    return salamConfigPembayaranBilling();
 }
 
 function salamNamaLayananUntukAlamat(?string $alamat): string
@@ -512,10 +513,5 @@ function salamInfoPembayaranUntukAlamat(?string $alamat): string
 
 // Tetap tersedia agar kode lama yang memanggil konstanta ini tidak error.
 if (!defined('SALAM_INFO_PEMBAYARAN')) {
-    $configPembayaranDefaultSamiran = salamBuatConfigDefault('SAMIRAN');
-    define(
-        'SALAM_INFO_PEMBAYARAN',
-        salamBangunInfoPembayaran($configPembayaranDefaultSamiran, 'SAMIRAN')
-    );
+    define('SALAM_INFO_PEMBAYARAN', salamConfigPembayaranBilling()['info_pembayaran']);
 }
-?>

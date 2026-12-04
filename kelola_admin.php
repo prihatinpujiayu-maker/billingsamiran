@@ -17,7 +17,7 @@ function kelolaEsc($value): string
 
 function kelolaRedirect(string $query = ''): void
 {
-    header('Location: kelola_admin.php' . ($query !== '' ? '?' . $query : ''));
+    header('Location: kelola_admin.php' . ($query === '' || str_starts_with($query, '#') ? $query : '?' . $query));
     exit;
 }
 
@@ -45,79 +45,13 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
     $action = (string) ($_POST['action'] ?? '');
 
-    if ($action === 'add_admin') {
-        $username = strtolower(trim((string) ($_POST['username'] ?? '')));
-        $password = (string) ($_POST['password'] ?? '');
-        $wilayah = salamNormalisasiAlamatInput($_POST['wilayah'] ?? '');
-        if ($password === '') {
-            $password = 's0t0kudus';
-        }
-
-        if (!kelolaValidUsername($username)) {
-            kelolaSetFlash('error', 'Username harus 3–50 karakter dan hanya boleh berisi huruf, angka, titik, garis bawah, atau tanda minus.');
-            kelolaRedirect('bagian=tambah');
-        }
-        if (kelolaPanjang($password) < 6) {
-            kelolaSetFlash('error', 'Password minimal 6 karakter.');
-            kelolaRedirect('bagian=tambah');
-        }
-        if ($wilayah === '' || kelolaPanjang($wilayah) > 50) {
-            kelolaSetFlash('error', 'Nama wilayah wajib diisi dan maksimal 50 karakter.');
-            kelolaRedirect('bagian=tambah');
-        }
-        if (salamWilayahDikeluarkanDariSamiran($wilayah)) {
-            kelolaSetFlash('error', 'Wilayah tersebut bukan wilayah Billing Samiran.');
-            kelolaRedirect('bagian=tambah');
-        }
-
-        $checkUsername = $koneksi->prepare('SELECT id FROM users WHERE username = ? LIMIT 1');
-        $checkUsername->bind_param('s', $username);
-        $checkUsername->execute();
-        $usernameExists = $checkUsername->get_result()->num_rows > 0;
-        $checkUsername->close();
-        if ($usernameExists) {
-            kelolaSetFlash('error', 'Username tersebut sudah digunakan.');
-            kelolaRedirect('bagian=tambah');
-        }
-
-        $wilayahKey = salamNormalisasiKunci($wilayah);
-        $wilayahSql = salamSqlNormalisasiAlamat('wilayah');
-        $checkWilayah = $koneksi->prepare("SELECT id FROM users WHERE role = 'admin' AND {$wilayahSql} = ? LIMIT 1");
-        $checkWilayah->bind_param('s', $wilayahKey);
-        $checkWilayah->execute();
-        $wilayahExists = $checkWilayah->get_result()->num_rows > 0;
-        $checkWilayah->close();
-        if ($wilayahExists) {
-            kelolaSetFlash('error', 'Wilayah ' . $wilayah . ' sudah mempunyai akun admin.');
-            kelolaRedirect('bagian=tambah');
-        }
-
-        $hash = password_hash($password, PASSWORD_DEFAULT);
-        $role = 'admin';
-        $insert = $koneksi->prepare('INSERT INTO users (username, password, role, wilayah) VALUES (?, ?, ?, ?)');
-        $insert->bind_param('ssss', $username, $hash, $role, $wilayah);
-        $ok = $insert->execute();
-        $insert->close();
-
-        if (!$ok) {
-            kelolaSetFlash('error', 'Admin gagal ditambahkan. Tidak ada data lama yang diubah.');
-            kelolaRedirect('bagian=tambah');
-        }
-
-        if (!salamIsWilayahSemua($wilayah)) {
-            salamPastikanConfigWilayah($wilayah);
-        }
-        kelolaSetFlash('success', 'Admin ' . $username . ' untuk wilayah ' . $wilayah . ' berhasil ditambahkan.');
-        kelolaRedirect(salamIsWilayahSemua($wilayah) ? '' : 'wilayah=' . rawurlencode($wilayah));
-    }
-
     if ($action === 'edit_admin') {
         $id = (int) ($_POST['id'] ?? 0);
         $username = strtolower(trim((string) ($_POST['username'] ?? '')));
         $password = (string) ($_POST['password'] ?? '');
         $wilayah = salamNormalisasiAlamatInput($_POST['wilayah'] ?? '');
 
-        $targetStmt = $koneksi->prepare("SELECT id, wilayah FROM users WHERE id = ? AND role = 'admin' LIMIT 1");
+        $targetStmt = $koneksi->prepare("SELECT id, username, wilayah, role FROM users WHERE id = ? AND role IN ('admin', 'superadmin') LIMIT 1");
         $targetStmt->bind_param('i', $id);
         $targetStmt->execute();
         $targetAdmin = $targetStmt->get_result()->fetch_assoc() ?: null;
@@ -131,9 +65,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             kelolaSetFlash('error', 'Akun wilayah luar Billing Samiran tidak dapat dikelola dari halaman ini.');
             kelolaRedirect();
         }
-        if (salamIsWilayahSemua($targetAdmin['wilayah'] ?? '')) {
-            kelolaSetFlash('error', 'Akun admin pusat dengan akses semua wilayah tidak termasuk daftar admin wilayah.');
-            kelolaRedirect();
+        $role = $targetAdmin['role'];
+        $fixedWilayah = $role === 'superadmin' || salamIsWilayahSemua($targetAdmin['wilayah']);
+        if ($fixedWilayah) {
+            $wilayah = $targetAdmin['wilayah'];
         }
         if (!kelolaValidUsername($username)) {
             kelolaSetFlash('error', 'Username admin tidak valid.');
@@ -143,7 +78,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             kelolaSetFlash('error', 'Password baru minimal 6 karakter.');
             kelolaRedirect('edit_admin=' . $id);
         }
-        if ($wilayah === '' || kelolaPanjang($wilayah) > 50) {
+        if (!$fixedWilayah && ($wilayah === '' || kelolaPanjang($wilayah) > 50)) {
             kelolaSetFlash('error', 'Nama wilayah wajib diisi dan maksimal 50 karakter.');
             kelolaRedirect('edit_admin=' . $id);
         }
@@ -162,25 +97,27 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             kelolaRedirect('edit_admin=' . $id);
         }
 
-        $wilayahKey = salamNormalisasiKunci($wilayah);
-        $wilayahSql = salamSqlNormalisasiAlamat('wilayah');
-        $checkWilayah = $koneksi->prepare("SELECT id FROM users WHERE role = 'admin' AND {$wilayahSql} = ? AND id <> ? LIMIT 1");
-        $checkWilayah->bind_param('si', $wilayahKey, $id);
-        $checkWilayah->execute();
-        $wilayahExists = $checkWilayah->get_result()->num_rows > 0;
-        $checkWilayah->close();
-        if ($wilayahExists) {
-            kelolaSetFlash('error', 'Wilayah ' . $wilayah . ' sudah digunakan admin lain.');
-            kelolaRedirect('edit_admin=' . $id);
+        if (!$fixedWilayah) {
+            $wilayahKey = salamNormalisasiKunci($wilayah);
+            $wilayahSql = salamSqlNormalisasiAlamat('wilayah');
+            $checkWilayah = $koneksi->prepare("SELECT id FROM users WHERE role = 'admin' AND {$wilayahSql} = ? AND id <> ? LIMIT 1");
+            $checkWilayah->bind_param('si', $wilayahKey, $id);
+            $checkWilayah->execute();
+            $wilayahExists = $checkWilayah->get_result()->num_rows > 0;
+            $checkWilayah->close();
+            if ($wilayahExists) {
+                kelolaSetFlash('error', 'Wilayah ' . $wilayah . ' sudah digunakan admin lain.');
+                kelolaRedirect('edit_admin=' . $id);
+            }
         }
 
         if ($password !== '') {
             $hash = password_hash($password, PASSWORD_DEFAULT);
-            $update = $koneksi->prepare("UPDATE users SET username = ?, password = ?, wilayah = ? WHERE id = ? AND role = 'admin'");
-            $update->bind_param('sssi', $username, $hash, $wilayah, $id);
+            $update = $koneksi->prepare("UPDATE users SET username = ?, password = ?, wilayah = ? WHERE id = ? AND role = ?");
+            $update->bind_param('sssis', $username, $hash, $wilayah, $id, $role);
         } else {
-            $update = $koneksi->prepare("UPDATE users SET username = ?, wilayah = ? WHERE id = ? AND role = 'admin'");
-            $update->bind_param('ssi', $username, $wilayah, $id);
+            $update = $koneksi->prepare("UPDATE users SET username = ?, wilayah = ? WHERE id = ? AND role = ?");
+            $update->bind_param('ssis', $username, $wilayah, $id, $role);
         }
         $ok = $update->execute();
         $update->close();
@@ -190,7 +127,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             kelolaRedirect('edit_admin=' . $id);
         }
 
-        if (!salamIsWilayahSemua($wilayah)) {
+        if ($targetAdmin['username'] === ($_SESSION['username'] ?? '')) {
+            $_SESSION['username'] = $username;
+        }
+        if (!$fixedWilayah) {
             salamPastikanConfigWilayah($wilayah);
         }
         kelolaSetFlash('success', 'Data admin berhasil diperbarui.');
@@ -249,11 +189,23 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     }
 
     if ($action === 'save_config') {
-        $wilayah = salamNormalisasiAlamatInput($_POST['wilayah'] ?? '');
+        $wilayah = 'SAMIRAN';
         $namaLayanan = trim((string) ($_POST['nama_layanan'] ?? ''));
         $nomorWhatsAppRaw = trim((string) ($_POST['nomor_whatsapp'] ?? ''));
         $nomorWhatsApp = salamNormalisasiNomorConfig($nomorWhatsAppRaw);
         $catatan = trim((string) ($_POST['catatan_pembayaran'] ?? ''));
+        $teksTagihan = trim((string) ($_POST['teks_tagihan'] ?? ''));
+        $teksResi = trim((string) ($_POST['teks_resi'] ?? ''));
+        foreach ([$teksTagihan, $teksResi] as $teks) {
+            if ($teks !== '' && (kelolaPanjang($teks) > 2000 || !str_contains($teks, '{rincian}'))) {
+                kelolaSetFlash('error', 'Template maksimal 2.000 karakter dan harus memuat {rincian}.');
+                kelolaRedirect('#config-wilayah');
+            }
+        }
+        if ($teksTagihan !== '' && !str_contains($teksTagihan, '{pembayaran}')) {
+            kelolaSetFlash('error', 'Template tagihan harus memuat {pembayaran}.');
+            kelolaRedirect('#config-wilayah');
+        }
 
         $jenisList = is_array($_POST['metode_jenis'] ?? null)
             ? $_POST['metode_jenis']
@@ -268,24 +220,16 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             ? $_POST['metode_atas_nama']
             : [];
 
-        if ($wilayah === '') {
-            kelolaSetFlash('error', 'Wilayah config tidak valid.');
-            kelolaRedirect('bagian=config');
-        }
-        if (salamWilayahDikeluarkanDariSamiran($wilayah)) {
-            kelolaSetFlash('error', 'Config wilayah luar Billing Samiran tidak dapat diubah dari halaman ini.');
-            kelolaRedirect('bagian=config');
-        }
         if ($namaLayanan === '') {
-            $namaLayanan = 'Billing ' . $wilayah;
+            $namaLayanan = 'Reguler CLEON';
         }
         if ($nomorWhatsAppRaw !== '' && !preg_match('/^62\d{8,14}$/', $nomorWhatsApp)) {
             kelolaSetFlash('error', 'Nomor WhatsApp tidak valid. Gunakan format 08..., 62..., atau +62....');
-            kelolaRedirect('wilayah=' . rawurlencode($wilayah));
+            kelolaRedirect('#config-wilayah');
         }
         if (kelolaPanjang($namaLayanan) > 150 || kelolaPanjang($catatan) > 1000) {
             kelolaSetFlash('error', 'Nama layanan atau catatan pembayaran terlalu panjang.');
-            kelolaRedirect('wilayah=' . rawurlencode($wilayah));
+            kelolaRedirect('#config-wilayah');
         }
 
         $jumlahMetode = max(
@@ -311,7 +255,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     'error',
                     'Setiap metode pembayaran yang diisi wajib memiliki nama bank/e-wallet dan nomor pembayaran.'
                 );
-                kelolaRedirect('wilayah=' . rawurlencode($wilayah));
+                kelolaRedirect('#config-wilayah');
             }
 
             if (
@@ -320,7 +264,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 || kelolaPanjang($atasNama) > 150
             ) {
                 kelolaSetFlash('error', 'Salah satu data metode pembayaran terlalu panjang.');
-                kelolaRedirect('wilayah=' . rawurlencode($wilayah));
+                kelolaRedirect('#config-wilayah');
             }
 
             $metodePembayaran[] = [
@@ -336,15 +280,17 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             'metode_pembayaran' => $metodePembayaran,
             'nomor_whatsapp' => $nomorWhatsApp,
             'catatan_pembayaran' => $catatan,
+            'teks_tagihan' => $teksTagihan,
+            'teks_resi' => $teksResi,
         ]);
 
         if (!$ok) {
             kelolaSetFlash('error', 'Config gagal disimpan. Pastikan file config_wilayah.json dapat ditulis oleh aplikasi.');
-            kelolaRedirect('wilayah=' . rawurlencode($wilayah));
+            kelolaRedirect('#config-wilayah');
         }
 
-        kelolaSetFlash('success', 'Config wilayah ' . $wilayah . ' berhasil diperbarui.');
-        kelolaRedirect('wilayah=' . rawurlencode($wilayah));
+        kelolaSetFlash('success', 'Pengaturan pembayaran berhasil disimpan.');
+        kelolaRedirect('#config-wilayah');
     }
 
     kelolaSetFlash('error', 'Perintah tidak dikenali.');
@@ -355,73 +301,17 @@ $flash = $_SESSION['kelola_admin_flash'] ?? null;
 unset($_SESSION['kelola_admin_flash']);
 
 $admins = [];
-$adminResult = $koneksi->query("SELECT id, username, wilayah FROM users WHERE role = 'admin' ORDER BY wilayah ASC, username ASC");
+$adminResult = $koneksi->query("SELECT id, username, wilayah, role FROM users WHERE role IN ('admin', 'superadmin') ORDER BY (role = 'superadmin') DESC, wilayah ASC, username ASC");
 if ($adminResult) {
     while ($row = $adminResult->fetch_assoc()) {
-        if (salamWilayahDikeluarkanDariSamiran($row['wilayah'] ?? '') || salamIsWilayahSemua($row['wilayah'] ?? '')) {
+        if ($row['role'] === 'admin' && salamWilayahDikeluarkanDariSamiran($row['wilayah'] ?? '')) {
             continue;
         }
         $admins[] = $row;
     }
 }
 
-$allConfigs = salamSemuaConfigWilayah();
-$wilayahOptions = [];
-foreach ($allConfigs as $key => $config) {
-    $nama = salamNormalisasiAlamatInput($config['wilayah'] ?? $key);
-    if ($nama !== '' && !salamWilayahDikeluarkanDariSamiran($nama)) {
-        $wilayahOptions[salamNormalisasiKunci($nama)] = $nama;
-    }
-}
-foreach ($admins as $admin) {
-    $nama = salamNormalisasiAlamatInput($admin['wilayah'] ?? '');
-    if ($nama !== '' && !salamWilayahDikeluarkanDariSamiran($nama) && !salamIsWilayahSemua($nama)) {
-        $wilayahOptions[salamNormalisasiKunci($nama)] = $nama;
-    }
-}
-$billingWilayahResult = $koneksi->query("
-    SELECT alamat
-    FROM (
-        SELECT alamat
-        FROM pelanggan_salam
-        WHERE alamat IS NOT NULL AND TRIM(alamat) <> ''
-
-        UNION
-
-        SELECT alamat_snapshot AS alamat
-        FROM tagihan_salam
-        WHERE alamat_snapshot IS NOT NULL AND TRIM(alamat_snapshot) <> ''
-    ) AS wilayah_billing
-    ORDER BY alamat ASC
-    LIMIT 500
-");
-if ($billingWilayahResult instanceof mysqli_result) {
-    while ($wilayahRow = $billingWilayahResult->fetch_assoc()) {
-        $nama = salamNormalisasiAlamatInput($wilayahRow['alamat'] ?? '');
-        if ($nama !== '' && !salamWilayahDikeluarkanDariSamiran($nama)) {
-            $wilayahOptions[salamNormalisasiKunci($nama)] = $nama;
-        }
-    }
-}
-if ($wilayahOptions === []) {
-    $wilayahOptions[salamNormalisasiKunci('SAMIRAN')] = 'SAMIRAN';
-}
-asort($wilayahOptions, SORT_NATURAL | SORT_FLAG_CASE);
-
-$selectedWilayah = salamNormalisasiAlamatInput($_GET['wilayah'] ?? '');
-if ($selectedWilayah === '' || !isset($wilayahOptions[salamNormalisasiKunci($selectedWilayah)])) {
-    $selectedWilayah = reset($wilayahOptions) ?: 'SAMIRAN';
-}
-$selectedKey = salamNormalisasiKunci($selectedWilayah);
-$selectedConfig = $allConfigs[$selectedKey] ?? [
-    'wilayah' => $selectedWilayah,
-    'nama_layanan' => 'Billing ' . $selectedWilayah,
-    'metode_pembayaran' => [],
-    'nomor_whatsapp' => '',
-    'catatan_pembayaran' => '',
-    'info_pembayaran' => 'Konfirmasikan pembayaran kepada admin wilayah ' . $selectedWilayah . '.',
-];
-
+$selectedConfig = salamConfigPembayaranBilling();
 $selectedMetodePembayaran = salamNormalisasiMetodePembayaran($selectedConfig);
 if ($selectedMetodePembayaran === []) {
     $selectedMetodePembayaran[] = [
@@ -435,15 +325,16 @@ if ($selectedMetodePembayaran === []) {
 $editAdmin = null;
 $editAdminId = (int) ($_GET['edit_admin'] ?? 0);
 if ($editAdminId > 0) {
-    $editStmt = $koneksi->prepare("SELECT id, username, wilayah FROM users WHERE id = ? AND role = 'admin' LIMIT 1");
+    $editStmt = $koneksi->prepare("SELECT id, username, wilayah, role FROM users WHERE id = ? AND role IN ('admin', 'superadmin') LIMIT 1");
     $editStmt->bind_param('i', $editAdminId);
     $editStmt->execute();
     $editAdmin = $editStmt->get_result()->fetch_assoc() ?: null;
     $editStmt->close();
-    if ($editAdmin && (salamWilayahDikeluarkanDariSamiran($editAdmin['wilayah'] ?? '') || salamIsWilayahSemua($editAdmin['wilayah'] ?? ''))) {
+    if ($editAdmin && salamWilayahDikeluarkanDariSamiran($editAdmin['wilayah'] ?? '')) {
         kelolaRedirect();
     }
 }
+$editWilayahTetap = $editAdmin && ($editAdmin['role'] === 'superadmin' || salamIsWilayahSemua($editAdmin['wilayah']));
 ?>
 <!DOCTYPE html>
 <html lang="id">
@@ -1117,7 +1008,7 @@ if ($editAdminId > 0) {
 </head>
 <body>
 <header class="header">
-    <h1><i class="fas fa-user-gear"></i> Kelola Admin &amp; Config Billing Samiran</h1>
+    <h1><i class="fas fa-user-gear"></i> Kelola Admin Billing Samiran</h1>
     <div class="header-actions">
         <a class="top-btn btn-dashboard" href="dashboard_salam.php"><i class="fas fa-arrow-left"></i> Dashboard</a>
         <a class="top-btn btn-logout" href="logout.php"><i class="fas fa-sign-out-alt"></i> Logout</a>
@@ -1127,9 +1018,8 @@ if ($editAdminId > 0) {
 <main class="container">
     <section class="page-hero">
         <div>
-            <h2>Pengaturan Super Admin</h2>
+            <h2>Pengaturan Pembayaran</h2>
         </div>
-        <div class="hero-badge"><i class="fas fa-users"></i> <?= count($admins); ?> Admin Wilayah</div>
     </section>
 
     <?php if (is_array($flash)): ?>
@@ -1139,202 +1029,50 @@ if ($editAdminId > 0) {
     <?php endif; ?>
 
     <nav class="quick-nav" aria-label="Navigasi cepat halaman">
-        <a href="#tambah-admin"><i class="fas fa-user-plus"></i> Tambah Admin</a>
+        <a href="#config-wilayah"><i class="fas fa-wallet"></i> Pesan &amp; Pembayaran</a>
         <a href="#daftar-admin"><i class="fas fa-users-gear"></i> Daftar Admin</a>
-        <a href="#config-wilayah"><i class="fas fa-wallet"></i> Pembayaran &amp; WhatsApp</a>
     </nav>
 
     <div class="page-stack">
-        <section class="section-card" id="tambah-admin">
-            <div class="section-head">
-                <div class="section-title-wrap">
-                    <div class="section-icon"><i class="fas fa-user-plus"></i></div>
-                    <div>
-                        <span class="section-kicker">Bagian 1</span>
-                        <h3>Tambah Admin Wilayah</h3>
-                        <p>Buat satu akun admin untuk satu wilayah baru.</p>
-                    </div>
-                </div>
-            </div>
-            <div class="section-body">
-                <form method="post" autocomplete="off">
-                    <input type="hidden" name="csrf_token" value="<?= kelolaEsc($csrfToken); ?>">
-                    <input type="hidden" name="action" value="add_admin">
-                    <div class="admin-form-grid">
-                        <div class="field">
-                            <label for="username">Username Admin</label>
-                            <input id="username" name="username" type="text" required maxlength="50" placeholder="contoh: adminpengkok">
-                           
-                        </div>
-                        <div class="field">
-                            <label for="password">Password Awal</label>
-                            <input id="password" name="password" type="text" required value="s0t0kudus">
-    
-                        </div>
-                        <div class="field">
-                            <label for="wilayah">Wilayah Admin</label>
-                            <input id="wilayah" name="wilayah" type="text" required maxlength="50" placeholder="contoh: PENGKOK">
-                            
-                        </div>
-                    </div>
-                    <div class="form-actions">
-                        <button class="btn btn-success" type="submit"><i class="fas fa-save"></i> Tambah Admin Wilayah</button>
-                    </div>
-                </form>
-            </div>
-        </section>
-
-        <?php if ($editAdmin): ?>
-        <section class="section-card" id="edit-admin">
-            <div class="section-head">
-                <div class="section-title-wrap">
-                    <div class="section-icon"><i class="fas fa-user-pen"></i></div>
-                    <div>
-                        <span class="section-kicker">Edit Akun</span>
-                        <h3>Edit Admin Wilayah</h3>
-                        <p>Ubah username, wilayah, atau password admin yang dipilih.</p>
-                    </div>
-                </div>
-            </div>
-            <div class="section-body">
-                <form method="post" autocomplete="off">
-                    <input type="hidden" name="csrf_token" value="<?= kelolaEsc($csrfToken); ?>">
-                    <input type="hidden" name="action" value="edit_admin">
-                    <input type="hidden" name="id" value="<?= (int) $editAdmin['id']; ?>">
-                    <div class="admin-form-grid">
-                        <div class="field">
-                            <label for="edit_username">Username Admin</label>
-                            <input id="edit_username" name="username" type="text" required maxlength="50" value="<?= kelolaEsc($editAdmin['username']); ?>">
-                        </div>
-                        <div class="field">
-                            <label for="edit_password">Password Baru</label>
-                            <input id="edit_password" name="password" type="text" placeholder="Kosongkan jika tidak diubah">
-                            <span class="hint">Biarkan kosong apabila password lama tetap digunakan.</span>
-                        </div>
-                        <div class="field">
-                            <label for="edit_wilayah">Wilayah Admin</label>
-                            <input id="edit_wilayah" name="wilayah" type="text" required maxlength="50" value="<?= kelolaEsc(salamNamaWilayahTampilan($editAdmin['wilayah'])); ?>">
-                        </div>
-                    </div>
-                    <div class="form-actions">
-                        <a class="btn btn-muted" href="kelola_admin.php"><i class="fas fa-xmark"></i> Batal</a>
-                        <button class="btn btn-primary" type="submit"><i class="fas fa-save"></i> Simpan Perubahan</button>
-                    </div>
-                </form>
-
-                <div class="delete-admin-box">
-                    <div>
-                        <strong>Hapus Admin Wilayah</strong>
-                        <span>Akun login akan dihapus, tetapi data pelanggan, tagihan, dan config wilayah tetap tersimpan.</span>
-                    </div>
-
-                    <form
-                        method="post"
-                        onsubmit="return confirm('Yakin ingin menghapus admin <?= kelolaEsc($editAdmin['username']); ?>? Akun ini tidak dapat digunakan untuk login lagi.');"
-                    >
-                        <input type="hidden" name="csrf_token" value="<?= kelolaEsc($csrfToken); ?>">
-                        <input type="hidden" name="action" value="delete_admin">
-                        <input type="hidden" name="id" value="<?= (int) $editAdmin['id']; ?>">
-
-                        <button class="btn btn-danger-soft" type="submit">
-                            <i class="fas fa-trash"></i> Hapus Admin
-                        </button>
-                    </form>
-                </div>
-            </div>
-        </section>
-        <?php endif; ?>
-
-        <section class="section-card" id="daftar-admin">
-            <div class="section-head">
-                <div class="section-title-wrap">
-                    <div class="section-icon"><i class="fas fa-users-gear"></i></div>
-                    <div>
-                        <span class="section-kicker">Bagian 2</span>
-                        <h3>Daftar Admin Wilayah</h3>
-                        
-                    </div>
-                </div>
-                <div class="hero-badge"><?= count($admins); ?> akun</div>
-            </div>
-            <div class="table-wrap">
-                <table class="admin-table">
-                    <thead>
-                        <tr><th>No</th><th>Username</th><th>Wilayah</th><th>Aksi</th></tr>
-                    </thead>
-                    <tbody>
-                    <?php if ($admins === []): ?>
-                        <tr><td colspan="4" class="empty">Belum ada akun admin khusus wilayah Samiran. Akun dengan akses SEMUA tidak ditampilkan di sini.</td></tr>
-                    <?php else: ?>
-                        <?php foreach ($admins as $index => $admin): ?>
-                        <tr>
-                            <td class="table-number" data-label="No"><?= $index + 1; ?></td>
-                            <td data-label="Username"><strong><?= kelolaEsc($admin['username']); ?></strong></td>
-                            <td data-label="Wilayah"><span class="pill"><?= kelolaEsc(salamNamaWilayahTampilan($admin['wilayah'])); ?></span></td>
-                            <td class="table-actions" data-label="Aksi"><a class="btn btn-primary" href="kelola_admin.php?edit_admin=<?= (int) $admin['id']; ?>#edit-admin"><i class="fas fa-pen"></i> Edit Admin</a></td>
-                        </tr>
-                        <?php endforeach; ?>
-                    <?php endif; ?>
-                    </tbody>
-                </table>
-            </div>
-        </section>
-
         <section class="section-card" id="config-wilayah">
             <div class="section-head">
                 <div class="section-title-wrap">
                     <div class="section-icon"><i class="fas fa-sliders"></i></div>
                     <div>
-                        <span class="section-kicker">Bagian 3</span>
-                        <h3>Pengaturan Pembayaran & WhatsApp Wilayah</h3>
-                        
+                        <h3>Pesan WhatsApp dan Pembayaran</h3>
+
                     </div>
                 </div>
             </div>
             <div class="section-body">
-                <form method="get" action="kelola_admin.php" class="config-selector">
-                    <div class="field">
-                        <label for="pilih_wilayah">Pilih Wilayah yang Akan Diatur</label>
-                        <div class="config-selector-row">
-                            <select id="pilih_wilayah" name="wilayah" onchange="this.form.submit()">
-                                <?php foreach ($wilayahOptions as $option): ?>
-                                    <option value="<?= kelolaEsc($option); ?>" <?= salamNormalisasiKunci($option) === $selectedKey ? 'selected' : ''; ?>><?= kelolaEsc($option); ?></option>
-                                <?php endforeach; ?>
-                            </select>
-                            <div class="selected-area"><i class="fas fa-location-dot"></i> <?= kelolaEsc($selectedWilayah); ?></div>
-                        </div>
-                        <span class="hint">Pilihan wilayah diambil dari data pelanggan dan riwayat tagihan Billing Samiran.</span>
-                    </div>
-                </form>
-
                 <form method="post" autocomplete="off">
                     <input type="hidden" name="csrf_token" value="<?= kelolaEsc($csrfToken); ?>">
                     <input type="hidden" name="action" value="save_config">
-                    <input type="hidden" name="wilayah" value="<?= kelolaEsc($selectedWilayah); ?>">
 
                     <div class="config-block">
                         <div class="config-block-head">
-                            <div class="config-block-title">
-                                <div class="config-step">1</div>
-                                <div>
-                                    <h4>Identitas Layanan</h4>
-                                    <p>Nama layanan yang akan ditampilkan untuk wilayah ini.</p>
-                                </div>
-                            </div>
+                            <div class="config-block-title"><h4>Template Pesan WhatsApp</h4></div>
                         </div>
-                        <div class="field">
-                            <label for="nama_layanan">Nama Layanan</label>
-                            <input id="nama_layanan" name="nama_layanan" type="text" maxlength="150" value="<?= kelolaEsc($selectedConfig['nama_layanan'] ?? ''); ?>">
+                        <div class="config-two-column">
+                            <div class="field">
+                                <label for="teks_tagihan">Teks Tagihan</label>
+                                <textarea id="teks_tagihan" name="teks_tagihan" rows="9" maxlength="2000" aria-describedby="hint-teks-tagihan"><?= kelolaEsc(salamTemplatePesanBilling('teks_tagihan', $selectedConfig)); ?></textarea>
+                                <span class="hint" id="hint-teks-tagihan"><?= kelolaEsc('{nama}, {layanan}, {rincian}, dan {pembayaran} diisi otomatis. Kosongkan untuk kembali ke bawaan.'); ?></span>
+                            </div>
+                            <div class="field">
+                                <label for="teks_resi">Teks Resi Pembayaran</label>
+                                <textarea id="teks_resi" name="teks_resi" rows="9" maxlength="2000" aria-describedby="hint-teks-resi"><?= kelolaEsc(salamTemplatePesanBilling('teks_resi', $selectedConfig)); ?></textarea>
+                                <span class="hint" id="hint-teks-resi"><?= kelolaEsc('{nama}, {layanan}, dan {rincian} diisi otomatis. Kosongkan untuk kembali ke bawaan.'); ?></span>
+                            </div>
                         </div>
                     </div>
 
                     <div class="config-block">
                         <div class="config-block-head">
                             <div class="config-block-title">
-                                <div class="config-step">2</div>
                                 <div>
                                     <h4>Metode Pembayaran</h4>
-                                    
+
                                 </div>
                             </div>
                             <button class="btn btn-muted" id="tambah_metode" type="button">
@@ -1382,16 +1120,30 @@ if ($editAdminId > 0) {
                                 </div>
                             <?php endforeach; ?>
                         </div>
-                        
+
                     </div>
 
                     <div class="config-block">
                         <div class="config-block-head">
                             <div class="config-block-title">
-                                <div class="config-step">3</div>
+                                <div>
+                                    <h4>Identitas Layanan</h4>
+                                    <p>Nama layanan yang ditampilkan pada pesan tagihan.</p>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="field">
+                            <label for="nama_layanan">Nama Layanan</label>
+                            <input id="nama_layanan" name="nama_layanan" type="text" maxlength="150" value="<?= kelolaEsc($selectedConfig['nama_layanan'] ?? ''); ?>">
+                        </div>
+                    </div>
+
+                    <div class="config-block">
+                        <div class="config-block-head">
+                            <div class="config-block-title">
                                 <div>
                                     <h4>Kontak Admin & Catatan</h4>
-                                    
+
                                 </div>
                             </div>
                         </div>
@@ -1399,7 +1151,7 @@ if ($editAdminId > 0) {
                             <div class="field">
                                 <label for="nomor_whatsapp">WhatsApp Admin</label>
                                 <input id="nomor_whatsapp" name="nomor_whatsapp" type="text" maxlength="20" placeholder="08... atau 62..." value="<?= kelolaEsc($selectedConfig['nomor_whatsapp'] ?? ''); ?>">
-                                
+
                             </div>
                             <div class="field">
                                 <label for="catatan_pembayaran">Catatan Pembayaran Tambahan</label>
@@ -1411,7 +1163,6 @@ if ($editAdminId > 0) {
                     <div class="config-block">
                         <div class="config-block-head">
                             <div class="config-block-title">
-                                <div class="config-step">4</div>
                                 <div>
                                     <h4>Preview Informasi Pembayaran</h4>
                                     <p>Preview menampilkan konfigurasi yang saat ini tersimpan.</p>
@@ -1423,14 +1174,118 @@ if ($editAdminId > 0) {
 
                     <div class="save-bar">
                         <div>
-                            <strong>Simpan konfigurasi wilayah <?= kelolaEsc($selectedWilayah); ?></strong>
-                            <span>Perubahan hanya berlaku untuk wilayah yang sedang dipilih.</span>
+                            <strong>Pembayaran Billing Samiran</strong>
+                            <span>Digunakan untuk semua pelanggan Billing Samiran.</span>
                         </div>
-                        <button class="btn btn-primary" type="submit"><i class="fas fa-floppy-disk"></i> Simpan Config <?= kelolaEsc($selectedWilayah); ?></button>
+                        <button class="btn btn-primary" type="submit"><i class="fas fa-floppy-disk"></i> Simpan Pengaturan</button>
                     </div>
                 </form>
             </div>
         </section>
+
+        <?php if ($editAdmin): ?>
+        <section class="section-card" id="edit-admin">
+            <div class="section-head">
+                <div class="section-title-wrap">
+                    <div class="section-icon"><i class="fas fa-user-pen"></i></div>
+                    <div>
+                        <span class="section-kicker">Edit Akun</span>
+                        <h3>Edit Admin</h3>
+                        <p>Ubah username atau password akun admin.</p>
+                    </div>
+                </div>
+            </div>
+            <div class="section-body">
+                <form method="post" autocomplete="off">
+                    <input type="hidden" name="csrf_token" value="<?= kelolaEsc($csrfToken); ?>">
+                    <input type="hidden" name="action" value="edit_admin">
+                    <input type="hidden" name="id" value="<?= (int) $editAdmin['id']; ?>">
+                    <div class="admin-form-grid">
+                        <div class="field">
+                            <label for="edit_username">Username Admin</label>
+                            <input id="edit_username" name="username" type="text" required maxlength="50" value="<?= kelolaEsc($editAdmin['username']); ?>">
+                        </div>
+                        <div class="field">
+                            <label for="edit_password">Password Baru</label>
+                            <input id="edit_password" name="password" type="text" placeholder="Kosongkan jika tidak diubah">
+                            <span class="hint">Biarkan kosong apabila password lama tetap digunakan.</span>
+                        </div>
+                        <div class="field">
+                            <label for="edit_wilayah">Wilayah Admin</label>
+                            <input id="edit_wilayah" name="wilayah" type="text" <?= $editWilayahTetap ? 'readonly' : 'required'; ?> maxlength="50" value="<?= kelolaEsc(salamNamaWilayahTampilan($editAdmin['wilayah'])); ?>">
+                        </div>
+                    </div>
+                    <div class="form-actions">
+                        <a class="btn btn-muted" href="kelola_admin.php"><i class="fas fa-xmark"></i> Batal</a>
+                        <button class="btn btn-primary" type="submit"><i class="fas fa-save"></i> Simpan Perubahan</button>
+                    </div>
+                </form>
+
+                <?php if (!$editWilayahTetap): ?>
+                <div class="delete-admin-box">
+                    <div>
+                        <strong>Hapus Admin Wilayah</strong>
+                        <span>Akun login akan dihapus, tetapi data pelanggan, tagihan, dan config wilayah tetap tersimpan.</span>
+                    </div>
+
+                    <form
+                        method="post"
+                        onsubmit="return confirm('Yakin ingin menghapus admin <?= kelolaEsc($editAdmin['username']); ?>? Akun ini tidak dapat digunakan untuk login lagi.');"
+                    >
+                        <input type="hidden" name="csrf_token" value="<?= kelolaEsc($csrfToken); ?>">
+                        <input type="hidden" name="action" value="delete_admin">
+                        <input type="hidden" name="id" value="<?= (int) $editAdmin['id']; ?>">
+
+                        <button class="btn btn-danger-soft" type="submit">
+                            <i class="fas fa-trash"></i> Hapus Admin
+                        </button>
+                    </form>
+                </div>
+                <?php endif; ?>
+            </div>
+        </section>
+        <?php endif; ?>
+
+        <section class="section-card" id="daftar-admin">
+            <div class="section-head">
+                <div class="section-title-wrap">
+                    <div class="section-icon"><i class="fas fa-users-gear"></i></div>
+                    <div>
+                        <h3>Daftar Admin Billing</h3>
+                    </div>
+                </div>
+                <div class="hero-badge"><?= count($admins); ?> akun</div>
+            </div>
+            <div class="table-wrap">
+                <table class="admin-table">
+                    <thead>
+                        <tr><th>No</th><th>Username</th><th>Wilayah</th><th>Aksi</th></tr>
+                    </thead>
+                    <tbody>
+                    <?php if ($admins === []): ?>
+                        <tr><td colspan="4" class="empty">Belum ada akun admin Billing.</td></tr>
+                    <?php else: ?>
+                        <?php foreach ($admins as $index => $admin): ?>
+                        <tr>
+                            <td class="table-number" data-label="No"><?= $index + 1; ?></td>
+                            <td data-label="Username"><strong><?= kelolaEsc($admin['username']); ?></strong></td>
+                            <td data-label="Wilayah"><span class="pill"><?= kelolaEsc(salamNamaWilayahTampilan($admin['wilayah'])); ?></span></td>
+                            <td class="table-actions" data-label="Aksi">
+                                <?php if ($admin['role'] === 'superadmin'): ?>
+                                    <span class="pill">Super Admin</span>
+                                <?php elseif (salamIsWilayahSemua($admin['wilayah'])): ?>
+                                    <span class="pill">Admin Pusat</span>
+                                <?php endif; ?>
+                                <a class="btn btn-primary" href="kelola_admin.php?edit_admin=<?= (int) $admin['id']; ?>#edit-admin"><i class="fas fa-pen"></i> Edit Admin</a>
+                            </td>
+                        </tr>
+                        <?php endforeach; ?>
+                    <?php endif; ?>
+                    </tbody>
+                </table>
+            </div>
+        </section>
+
     </div>
 </main>
 

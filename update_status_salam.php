@@ -42,5 +42,19 @@ $response = ['success'=>true,'message'=>'Status pembayaran diperbarui.','receipt
     'wilayah'=>salamNamaWilayahTampilan($updated['alamat'] ?? ''),
     'periode_ym'=>$periode,
 ]];
+$receipt = $response['receipt'];
+$config = salamConfigPembayaranBilling();
+$receiptDetails = "ID Pelanggan: {$receipt['id_pelanggan']}\n"
+    . "Paket: {$receipt['paket']}\n"
+    . "Periode Tagihan: {$receipt['periode']}\n"
+    . "Masa Aktif Sampai: {$receipt['masa_aktif']}\n"
+    . "Nominal Dibayar: {$receipt['nominal']}\n"
+    . "Tanggal Bayar: {$receipt['tanggal_bayar']}\n"
+    . "Status: {$status}";
+$response['receipt']['pesan'] = strtr(salamTemplatePesanBilling('teks_resi', $config), [
+    '{nama}' => $receipt['nama'],
+    '{layanan}' => $receipt['nama_layanan'],
+    '{rincian}' => $receiptDetails,
+]);
 $koneksi->close();
 echo json_encode($response);
