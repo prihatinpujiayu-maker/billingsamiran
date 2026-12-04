@@ -3,7 +3,7 @@ BILLING SALAM - MONITORING PPPoE READ ONLY
 
 TUJUAN
 - Menambah menu Monitoring PPPoE pada Super Admin Billing.
-- Data jaringan tetap dibaca LIVE dari http://202.169.232.239:8078/api/pppoes.
+- Data jaringan tetap dibaca LIVE dari http://202.169.232.241:8082/api/pppoes.
 - Billing hanya melakukan GET (baca data), tidak mengirim perintah perubahan ke PPPoE/Mikrotik.
 - Saat marker diklik, popup dapat menampilkan data pelanggan Billing + foto rumah jika Username PPPoE sudah dipasangkan.
 
@@ -97,8 +97,8 @@ Endpoint get_pppoe_readonly.php secara sengaja:
 - tidak memanggil /edit, /api/update-pppoe, /api/clear-queue, atau endpoint perubahan lainnya
 
 JIKA PETA TIDAK MUNCUL
-- Buka langsung http://202.169.232.239:8078/ dari jaringan kantor dan pastikan PPPoE hidup.
-- Pastikan server Billing bisa mengakses 202.169.232.239 port 8078.
+- Buka langsung http://202.169.232.241:8082/ dari jaringan kantor dan pastikan PPPoE hidup.
+- Pastikan server Billing bisa mengakses 202.169.232.241 port 8082.
 - Monitoring Billing akan menampilkan pesan error apabila endpoint PPPoE tidak dapat dijangkau.
 
 FOTO RUMAH
