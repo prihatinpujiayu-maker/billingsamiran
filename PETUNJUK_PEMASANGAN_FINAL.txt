@@ -8,7 +8,7 @@ KONSEP FINAL
 - Username PPPoE, ID teknis PPPoE, Koordinat X/Y, IP, dan Online/Offline tidak diisi Admin Billing.
 - Billing yang menyesuaikan ke PPPoE dan menyimpan mapping di database Billing.
 - Website PPPoE tidak diubah.
-- Billing hanya melakukan GET ke http://202.169.232.239:8078/api/pppoes.
+- Billing hanya melakukan GET ke http://202.169.232.241:8082/api/pppoes.
 
 AUTO MAPPING
 1. Billing membaca data PPPoE asli.
