@@ -359,15 +359,18 @@ body.mode-biaya-instalasi #biaya-instalasi {
     .modern-table th:nth-child(1) { width: 3.5%; }  /* No */
     .modern-table th:nth-child(2) { width: 8.5%; }  /* ID Pelanggan */
     .modern-table th:nth-child(3) { width: 12%; }   /* Nama Pelanggan */
-    .modern-table th:nth-child(4) { width: 12%; }   /* Alamat */
-    .modern-table th:nth-child(5) { width: 8%; }    /* Tanggal Pasang */
-    .modern-table th:nth-child(6) { width: 7%; }    /* Status Pelanggan */
-    .modern-table th:nth-child(7) { width: 11%; }   /* Paket */
-    .modern-table th:nth-child(8) { width: 9%; }    /* Masa Aktif Sampai */
-    .modern-table th:nth-child(9) { width: 8%; }    /* Tagihan Bulan */
-    .modern-table th:nth-child(10) { width: 8%; }   /* Tagihan */
-    .modern-table th:nth-child(11) { width: 7%; }   /* Status Bayar */
-    .modern-table th:nth-child(12) { width: 16%; min-width: 250px; text-align: center; } /* Aksi */
+    .modern-table th:nth-child(4) { width: 7%; }    /* Alamat */
+    .modern-table th.address-detail { width: 11%; }
+    .modern-table th.address-detail,
+    .modern-table td.address-detail { white-space: normal !important; overflow-wrap: anywhere; }
+    .modern-table th:nth-child(6) { width: 8%; }    /* Tanggal Pasang */
+    .modern-table th:nth-child(7) { width: 7%; }    /* Status Pelanggan */
+    .modern-table th:nth-child(8) { width: 11%; }   /* Paket */
+    .modern-table th:nth-child(9) { width: 9%; }    /* Masa Aktif Sampai */
+    .modern-table th:nth-child(10) { width: 8%; }    /* Tagihan Bulan */
+    .modern-table th:nth-child(11) { width: 8%; }   /* Tagihan */
+    .modern-table th:nth-child(12) { width: 7%; }   /* Status Bayar */
+    .modern-table th:nth-child(13) { width: 16%; min-width: 250px; text-align: center; } /* Aksi */
         .modern-table td { padding: 14px 18px; border-bottom: 1px solid var(--light-gray); vertical-align: middle; color: #333; word-wrap: break-word; }
 
     /* Paket & Riwayat Status Styling */
@@ -719,17 +722,6 @@ body.mode-biaya-instalasi #biaya-instalasi {
         color: var(--secondary);
     }
 
-    /* Menambahkan data-label secara dinamis via CSS */
-    .modern-table td:nth-of-type(1)::before { content: "No"; }
-    .modern-table td:nth-of-type(2)::before { content: "ID Pelanggan"; }
-    .modern-table td:nth-of-type(3)::before { content: "Nama Pelanggan"; }
-    .modern-table td:nth-of-type(4)::before { content: "Paket"; }
-    .modern-table td:nth-of-type(5)::before { content: "Masa Aktif"; }
-    .modern-table td:nth-of-type(6)::before { content: "Bulan"; }
-    .modern-table td:nth-of-type(7)::before { content: "Tagihan"; }
-    .modern-table td:nth-of-type(8)::before { content: "Status"; }
-    .modern-table td:nth-of-type(9)::before { content: "Aksi"; }
-
     /* Penyesuaian untuk sel yang kontennya kompleks */
     .modern-table td .id-pill,
     .modern-table td .badge {
@@ -740,7 +732,7 @@ body.mode-biaya-instalasi #biaya-instalasi {
         text-align: right;
     }
     .name-cell { display: block; word-break: break-word; overflow-wrap: anywhere; text-align: left; padding: 6px 0; border-bottom: none; }
-    .modern-table td:nth-of-type(9) .action-btn {
+    .modern-table td.actions-cell .action-btn {
        margin-bottom: 5px;
     }
     
@@ -1736,11 +1728,6 @@ body.mode-biaya-instalasi #biaya-instalasi {
                 width: 9% !important;
             }
 
-            #table-container .modern-table th:nth-child(5),
-            #table-container .modern-table td:nth-child(5) {
-                width: 10% !important;
-            }
-
             #table-container .modern-table th:nth-child(6),
             #table-container .modern-table td:nth-child(6) {
                 width: 10% !important;
@@ -1748,16 +1735,21 @@ body.mode-biaya-instalasi #biaya-instalasi {
 
             #table-container .modern-table th:nth-child(7),
             #table-container .modern-table td:nth-child(7) {
-                width: 9% !important;
+                width: 10% !important;
             }
 
             #table-container .modern-table th:nth-child(8),
             #table-container .modern-table td:nth-child(8) {
-                width: 8% !important;
+                width: 9% !important;
             }
 
             #table-container .modern-table th:nth-child(9),
             #table-container .modern-table td:nth-child(9) {
+                width: 8% !important;
+            }
+
+            #table-container .modern-table th:nth-child(10),
+            #table-container .modern-table td:nth-child(10) {
                 width: 7% !important;
                 text-align: center !important;
             }
@@ -1831,8 +1823,7 @@ body.mode-biaya-instalasi #biaya-instalasi {
                 padding-right: 5px !important;
             }
 
-            /* 1:No, 2:ID, 3:Nama, 4:Alamat, 5:Tgl Pasang, 6:Status Pelanggan,
-               7:Paket, 8:Masa Aktif, 9:Bulan, 10:Tagihan, 11:Status, 12:Aksi */
+            /* Lebar kolom daftar pelanggan pada desktop. */
             #table-container .modern-table th:nth-child(1),
             #table-container .modern-table td:nth-child(1) { width: 3.0% !important; text-align: center !important; }
 
@@ -1843,38 +1834,40 @@ body.mode-biaya-instalasi #biaya-instalasi {
             #table-container .modern-table td:nth-child(3) { width: 11.2% !important; }
 
             #table-container .modern-table th:nth-child(4),
-            #table-container .modern-table td:nth-child(4) { width: 8.0% !important; }
+            #table-container .modern-table td:nth-child(4) { width: 6.0% !important; }
 
-            #table-container .modern-table th:nth-child(5),
-            #table-container .modern-table td:nth-child(5) { width: 7.4% !important; }
+            #table-container .modern-table th.address-detail { width: 9% !important; }
 
             #table-container .modern-table th:nth-child(6),
-            #table-container .modern-table td:nth-child(6) { width: 7.2% !important; text-align: center!important; }
+            #table-container .modern-table td:nth-child(6) { width: 7.4% !important; }
 
             #table-container .modern-table th:nth-child(7),
-            #table-container .modern-table td:nth-child(7) { 
+            #table-container .modern-table td:nth-child(7) { width: 7.2% !important; text-align: center!important; }
+
+            #table-container .modern-table th:nth-child(8),
+            #table-container .modern-table td:nth-child(8) {
                 width: 5.8% !important;
                 text-align: center !important;
                 padding-left: 4px !important;
                 padding-right: 4px !important; 
             }
 
-            #table-container .modern-table th:nth-child(8),
-            #table-container .modern-table td:nth-child(8) { width: 7.8% !important; }
-
             #table-container .modern-table th:nth-child(9),
-            #table-container .modern-table td:nth-child(9) { width: 7.4% !important; }
+            #table-container .modern-table td:nth-child(9) { width: 7.8% !important; }
 
             #table-container .modern-table th:nth-child(10),
-            #table-container .modern-table td:nth-child(10) { 
+            #table-container .modern-table td:nth-child(10) { width: 7.4% !important; }
+
+            #table-container .modern-table th:nth-child(11),
+            #table-container .modern-table td:nth-child(11) {
                 width: 7.2% !important; 
                 text-align: left !important;
                 padding-left: 6px !important;
                 padding-right: 4px !important;
             }
 
-            #table-container .modern-table th:nth-child(11),
-            #table-container .modern-table td:nth-child(11) {
+            #table-container .modern-table th:nth-child(12),
+            #table-container .modern-table td:nth-child(12) {
                 width: 7.6% !important;
                 min-width: 0 !important;
                 text-align: center !important;
@@ -1882,8 +1875,8 @@ body.mode-biaya-instalasi #biaya-instalasi {
                 padding-right: 4px !important;
             }
 
-            #table-container .modern-table th:nth-child(12),
-            #table-container .modern-table td:nth-child(12) {
+            #table-container .modern-table th:nth-child(13),
+            #table-container .modern-table td:nth-child(13) {
                 width: 18.4% !important;
                 min-width: 0 !important;
                 text-align: center !important;
@@ -1891,7 +1884,7 @@ body.mode-biaya-instalasi #biaya-instalasi {
                 padding-right: 6px !important;
             }
 
-            #table-container .modern-table td:nth-child(11) .badge {
+            #table-container .modern-table td:nth-child(12) .badge {
                 margin: 0 !important;
                 min-width: 72px !important;
             }
@@ -2734,8 +2727,8 @@ body.mode-biaya-instalasi #biaya-instalasi {
                                     <input type="text" name="kode_pelanggan" placeholder="Contoh: SLM001">
                                 </div>
                                 <div class="col">
-                                    <label class="small">Wilayah</label>
-                                    <input type="text" name="alamat" list="alamat-salam-options" autocomplete="off" value="<?= $canAccessAllWilayah ? '' : htmlspecialchars(salamWilayahLogin()); ?>" placeholder="<?= $canAccessAllWilayah ? 'Pilih alamat atau ketik manual' : 'Wilayah akun'; ?>" <?= $canAccessAllWilayah ? '' : 'readonly'; ?>>
+                                    <label class="small" for="add-alamat">Alamat</label>
+                                    <input type="text" id="add-alamat" name="alamat" list="alamat-salam-options" autocomplete="off" value="<?= $canAccessAllWilayah ? '' : htmlspecialchars(salamWilayahLogin()); ?>" placeholder="<?= $canAccessAllWilayah ? 'Pilih atau ketik nama dusun' : 'Wilayah akun'; ?>" <?= $canAccessAllWilayah ? '' : 'readonly'; ?>>
                                 </div>
                             </div>
                             <datalist id="alamat-salam-options">
@@ -2744,8 +2737,8 @@ body.mode-biaya-instalasi #biaya-instalasi {
                                 <?php endforeach; ?>
                             </datalist>
                             <div class="col" style="margin-top:12px">
-                                <label class="small" for="add-detail-alamat">Detail alamat (opsional)</label>
-                                <input type="text" id="add-detail-alamat" name="detail_alamat" maxlength="255" placeholder="Contoh: Desa Samiran, RT 003/RW 002, dekat balai desa" <?= $detailAlamatTersedia ? '' : 'disabled'; ?>>
+                                <label class="small" for="add-detail-alamat">Detail Alamat (opsional)</label>
+                                <input type="text" id="add-detail-alamat" name="detail_alamat" maxlength="255" placeholder="RT 003/RW 002, dekat balai desa" <?= $detailAlamatTersedia ? '' : 'disabled'; ?>>
                             </div>
                             <div class="grid" style="margin-top:12px">
                                 <div class="col">

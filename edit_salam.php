@@ -507,8 +507,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['update'])) {
 
                 <div class="grid" style="margin-top:12px">
                     <div class="col">
-                        <label class="small">Wilayah</label>
-                        <input type="text" name="alamat" list="alamat-salam-options" autocomplete="off" value="<?= htmlspecialchars($canAccessAllWilayah ? salamNamaWilayahTampilan((string) ($data['alamat'] ?? '')) : salamWilayahLogin()); ?>" placeholder="Pilih alamat atau ketik manual" <?= ($canAccessAllWilayah && !$isHistorical) ? '' : 'readonly'; ?>>
+                        <label class="small" for="edit-alamat">Alamat</label>
+                        <input type="text" id="edit-alamat" name="alamat" list="alamat-salam-options" autocomplete="off" value="<?= htmlspecialchars($canAccessAllWilayah ? salamNamaWilayahTampilan((string) ($data['alamat'] ?? '')) : salamWilayahLogin()); ?>" placeholder="Pilih atau ketik nama dusun" <?= ($canAccessAllWilayah && !$isHistorical) ? '' : 'readonly'; ?>>
                         <datalist id="alamat-salam-options">
                             <?php foreach (array_values(salamDaftarWilayahResmi()) as $wilayahOption): ?>
                                 <option value="<?= htmlspecialchars($wilayahOption); ?>"></option>
@@ -523,8 +523,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['update'])) {
 
                 <?php if (!$isHistorical): ?>
                 <div class="col" style="margin-top:12px">
-                    <label class="small" for="edit-detail-alamat">Detail alamat (opsional)</label>
-                    <input type="text" id="edit-detail-alamat" name="detail_alamat" maxlength="255" value="<?= htmlspecialchars($detailAlamat, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8'); ?>" placeholder="Contoh: Desa Samiran, RT 003/RW 002, dekat balai desa" <?= array_key_exists('detail_alamat', $masterData) ? '' : 'disabled'; ?>>
+                    <label class="small" for="edit-detail-alamat">Detail Alamat (opsional)</label>
+                    <input type="text" id="edit-detail-alamat" name="detail_alamat" maxlength="255" value="<?= htmlspecialchars($detailAlamat, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8'); ?>" placeholder="RT 003/RW 002, dekat balai desa" <?= array_key_exists('detail_alamat', $masterData) ? '' : 'disabled'; ?>>
                 </div>
                 <div id="paket-change-note-box" style="margin-top:12px;padding:12px 14px;background:#f8fafc;border:1px dashed #cbd5e1;border-radius:8px;">
                     <div style="font-size:12px;font-weight:700;color:#334155;margin-bottom:8px;display:flex;align-items:center;gap:6px;">

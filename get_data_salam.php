@@ -209,7 +209,7 @@ function salamPesanSemuaTunggakan(array $row, array $tunggakan): string {
 ob_start();
 ?>
 <table class="modern-table">
-    <thead><tr><th>No</th><th>ID Pelanggan</th><th>Nama Pelanggan</th><th>Alamat</th><th>Tanggal Pasang</th><th>Status Pelanggan</th><th>Paket</th><th>Masa Aktif Sampai</th><th>Tagihan Bulan</th><th>Tagihan</th><th>Status</th><th>Aksi</th></tr></thead>
+    <thead><tr><th>No</th><th>ID Pelanggan</th><th>Nama Pelanggan</th><th>Alamat</th><th class="address-detail">Detail Alamat</th><th>Tanggal Pasang</th><th>Status Pelanggan</th><th>Paket</th><th>Masa Aktif Sampai</th><th>Tagihan Bulan</th><th>Tagihan</th><th>Status</th><th>Aksi</th></tr></thead>
     <tbody>
 <?php if (!empty($pageRows)): ?>
 <?php $no = $offset + 1; foreach ($pageRows as $row):
@@ -245,12 +245,8 @@ ob_start();
 <td><?= $no++; ?></td>
 <td><span class="id-pill"><?= esc($row['id_pelanggan'] ?: '-'); ?></span></td>
 <td><div class="name-cell"><?= esc($row['nama']); ?></div><small class="muted"><?= esc($row['nomor_pelanggan'] ?: '-'); ?></small></td>
-<td>
-    <?= esc(salamNamaWilayahTampilan($row['alamat'] ?: '-')); ?>
-    <?php if (($row['detail_alamat'] ?? '') !== ''): ?>
-        <br><small class="muted"><?= esc($row['detail_alamat']); ?></small>
-    <?php endif; ?>
-</td>
+<td><?= esc(salamNamaWilayahTampilan($row['alamat'] ?: '-')); ?></td>
+<td class="address-detail"><?= esc(trim((string) ($row['detail_alamat'] ?? '')) ?: '?'); ?></td>
 <td><?= esc($row['tanggal_pasang'] ?: '-'); ?></td>
 <td><button type="button" class="badge <?= $statusPelanggan === 'Aktif' ? 'badge-success' : 'badge-danger'; ?>" onclick="updateStatusPelanggan(<?= $pelangganId; ?>, '<?= $statusPelanggan; ?>')" title="Klik untuk mengubah status pelanggan" style="border:0;cursor:pointer;"><?= esc($statusPelanggan); ?></button></td>
 <td>
@@ -354,7 +350,7 @@ ob_start();
 <?php endif; ?>
 </div></td>
 </tr>
-<?php endforeach; else: ?><tr><td colspan="12" style="text-align:center; padding:30px; color:#6c757d;">Tidak ada data ditemukan untuk periode ini.</td></tr><?php endif; ?>
+<?php endforeach; else: ?><tr><td colspan="13" style="text-align:center; padding:30px; color:#6c757d;">Tidak ada data ditemukan untuk periode ini.</td></tr><?php endif; ?>
 </tbody></table>
 <?php
 $table = ob_get_clean();
