@@ -36,12 +36,12 @@ function analitikRequireAccess(): void
     }
 }
 
-function analitikResolveWilayah(?string $requested): array
+function analitikResolveWilayah(?string $requested, array $wilayahTersedia = []): array
 {
     analitikRequireAccess();
 
     if (!salamCanAccessAllWilayah()) {
-        $wilayah = salamNormalisasiAlamatInput($_SESSION['wilayah'] ?? '');
+        $wilayah = salamNamaWilayahDariAlamat($_SESSION['wilayah'] ?? '');
         return [
             'value' => $wilayah,
             'label' => salamNamaWilayahTampilan($wilayah),
@@ -60,8 +60,18 @@ function analitikResolveWilayah(?string $requested): array
         ];
     }
 
-    $wilayah = salamWilayahResmiDariInput($requested, false);
-    if ($wilayah === null) {
+    $wilayah = salamNamaWilayahDariAlamat($requested);
+    $wilayahKey = salamNormalisasiKunci($wilayah);
+    $wilayahTersediaPerKunci = [];
+    foreach ($wilayahTersedia as $namaWilayah) {
+        $namaWilayah = salamNamaWilayahDariAlamat((string) $namaWilayah);
+        $keyWilayah = salamNormalisasiKunci($namaWilayah);
+        if ($keyWilayah !== '') {
+            $wilayahTersediaPerKunci[$keyWilayah] = $namaWilayah;
+        }
+    }
+
+    if ($wilayah === '-' || !isset($wilayahTersediaPerKunci[$wilayahKey])) {
         return [
             'value' => 'all',
             'label' => 'SEMUA WILAYAH',
@@ -70,6 +80,7 @@ function analitikResolveWilayah(?string $requested): array
         ];
     }
 
+    $wilayah = $wilayahTersediaPerKunci[$wilayahKey];
     return [
         'value' => $wilayah,
         'label' => $wilayah,
@@ -194,18 +205,11 @@ function analitikPeriodLabel(string $ym, bool $short = false): string
 
 function analitikWilayahDariAlamat(?string $alamat, ?string $kodeWilayah = null): string
 {
-    $alamat = trim((string) $alamat);
-    $parts = preg_split('/[,;\r\n]+/u', $alamat, 2);
-    $wilayah = preg_replace('/\s+(?:RT|RW)\b.*$/iu', '', trim((string) ($parts[0] ?? ''))) ?? '';
-
-    if ($wilayah === '') {
-        $wilayah = trim((string) $kodeWilayah);
+    $wilayah = salamNamaWilayahDariAlamat($alamat);
+    if ($wilayah === '-' && trim((string) $kodeWilayah) !== '') {
+        $wilayah = salamNamaWilayahDariAlamat($kodeWilayah);
     }
-    if ($wilayah === '' || $wilayah === '-') {
-        return '-';
-    }
-
-    return salamNamaWilayahTampilan($wilayah);
+    return $wilayah;
 }
 
 function analitikMonthsInclusive(string $from, string $to): int

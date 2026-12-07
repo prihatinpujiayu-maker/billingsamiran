@@ -48,7 +48,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     if ($action === 'add_admin') {
         $username = strtolower(trim((string) ($_POST['username'] ?? '')));
         $password = (string) ($_POST['password'] ?? '');
-        $wilayah = salamNormalisasiAlamatInput($_POST['wilayah'] ?? '');
+        $wilayah = salamNamaWilayahDariAlamat($_POST['wilayah'] ?? '');
         if ($password === '') {
             $password = 's0t0kudus';
         }
@@ -115,7 +115,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $id = (int) ($_POST['id'] ?? 0);
         $username = strtolower(trim((string) ($_POST['username'] ?? '')));
         $password = (string) ($_POST['password'] ?? '');
-        $wilayah = salamNormalisasiAlamatInput($_POST['wilayah'] ?? '');
+        $wilayah = salamNamaWilayahDariAlamat($_POST['wilayah'] ?? '');
 
         $targetStmt = $koneksi->prepare("SELECT id, wilayah FROM users WHERE id = ? AND role = 'admin' LIMIT 1");
         $targetStmt->bind_param('i', $id);
@@ -249,7 +249,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     }
 
     if ($action === 'save_config') {
-        $wilayah = salamNormalisasiAlamatInput($_POST['wilayah'] ?? '');
+        $wilayah = salamNamaWilayahDariAlamat($_POST['wilayah'] ?? '');
         $namaLayanan = trim((string) ($_POST['nama_layanan'] ?? ''));
         $nomorWhatsAppRaw = trim((string) ($_POST['nomor_whatsapp'] ?? ''));
         $nomorWhatsApp = salamNormalisasiNomorConfig($nomorWhatsAppRaw);
@@ -368,14 +368,14 @@ if ($adminResult) {
 $allConfigs = salamSemuaConfigWilayah();
 $wilayahOptions = [];
 foreach ($allConfigs as $key => $config) {
-    $nama = salamNormalisasiAlamatInput($config['wilayah'] ?? $key);
-    if ($nama !== '' && !salamWilayahDikeluarkanDariSamiran($nama)) {
+    $nama = salamNamaWilayahDariAlamat($config['wilayah'] ?? $key);
+    if ($nama !== '' && $nama !== '-' && !salamWilayahDikeluarkanDariSamiran($nama)) {
         $wilayahOptions[salamNormalisasiKunci($nama)] = $nama;
     }
 }
 foreach ($admins as $admin) {
-    $nama = salamNormalisasiAlamatInput($admin['wilayah'] ?? '');
-    if ($nama !== '' && !salamWilayahDikeluarkanDariSamiran($nama) && !salamIsWilayahSemua($nama)) {
+    $nama = salamNamaWilayahDariAlamat($admin['wilayah'] ?? '');
+    if ($nama !== '' && $nama !== '-' && !salamWilayahDikeluarkanDariSamiran($nama) && !salamIsWilayahSemua($nama)) {
         $wilayahOptions[salamNormalisasiKunci($nama)] = $nama;
     }
 }
@@ -397,8 +397,8 @@ $billingWilayahResult = $koneksi->query("
 ");
 if ($billingWilayahResult instanceof mysqli_result) {
     while ($wilayahRow = $billingWilayahResult->fetch_assoc()) {
-        $nama = salamNormalisasiAlamatInput($wilayahRow['alamat'] ?? '');
-        if ($nama !== '' && !salamWilayahDikeluarkanDariSamiran($nama)) {
+        $nama = salamNamaWilayahDariAlamat($wilayahRow['alamat'] ?? '');
+        if ($nama !== '' && $nama !== '-' && !salamWilayahDikeluarkanDariSamiran($nama)) {
             $wilayahOptions[salamNormalisasiKunci($nama)] = $nama;
         }
     }
@@ -408,7 +408,7 @@ if ($wilayahOptions === []) {
 }
 asort($wilayahOptions, SORT_NATURAL | SORT_FLAG_CASE);
 
-$selectedWilayah = salamNormalisasiAlamatInput($_GET['wilayah'] ?? '');
+$selectedWilayah = salamNamaWilayahDariAlamat($_GET['wilayah'] ?? '');
 if ($selectedWilayah === '' || !isset($wilayahOptions[salamNormalisasiKunci($selectedWilayah)])) {
     $selectedWilayah = reset($wilayahOptions) ?: 'SAMIRAN';
 }
@@ -1173,7 +1173,10 @@ if ($editAdminId > 0) {
                         </div>
                         <div class="field">
                             <label for="wilayah">Wilayah Admin</label>
-                            <input id="wilayah" name="wilayah" type="text" required maxlength="50" placeholder="contoh: PENGKOK">
+                            <input id="wilayah" name="wilayah" type="text" list="daftar-wilayah-billing" required maxlength="50" placeholder="contoh: PENGKOK">
+                            <datalist id="daftar-wilayah-billing">
+                                <?php foreach ($wilayahOptions as $option): ?><option value="<?= kelolaEsc($option); ?>"></option><?php endforeach; ?>
+                            </datalist>
                             
                         </div>
                     </div>
@@ -1213,7 +1216,7 @@ if ($editAdminId > 0) {
                         </div>
                         <div class="field">
                             <label for="edit_wilayah">Wilayah Admin</label>
-                            <input id="edit_wilayah" name="wilayah" type="text" required maxlength="50" value="<?= kelolaEsc(salamNamaWilayahTampilan($editAdmin['wilayah'])); ?>">
+                            <input id="edit_wilayah" name="wilayah" type="text" list="daftar-wilayah-billing" required maxlength="50" value="<?= kelolaEsc(salamNamaWilayahDariAlamat($editAdmin['wilayah'])); ?>">
                         </div>
                     </div>
                     <div class="form-actions">

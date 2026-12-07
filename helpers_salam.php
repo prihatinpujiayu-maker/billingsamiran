@@ -86,6 +86,8 @@ function salamNormalisasiAlamatInput(?string $value): string
         return '';
     }
 
+    $value = salamPisahkanAlamatDetail($value)['alamat'];
+
     $resmi = salamWilayahResmiDariInput($value, true);
     if ($resmi !== null) {
         return $resmi;
@@ -98,7 +100,8 @@ function salamNormalisasiAlamatInput(?string $value): string
 
 function salamKodeWilayah(?string $value): string
 {
-    $key = salamNormalisasiKunci($value);
+    $wilayah = salamNamaWilayahDariAlamat($value);
+    $key = salamNormalisasiKunci($wilayah);
     $codes = [
         'baran' => 'BRN',
         'gunungmanuk' => 'GNM',
@@ -111,12 +114,19 @@ function salamKodeWilayah(?string $value): string
         return $codes[$key];
     }
 
-    $raw = strtoupper(preg_replace('/[^a-z0-9]/i', '', (string) $value) ?? '');
+    $raw = strtoupper(preg_replace('/[^a-z0-9]/i', '', $wilayah) ?? '');
     return str_pad(substr($raw, 0, 3), 3, 'X');
 }
 
 function salamNamaWilayahTampilan(?string $value): string
 {
+    $value = salamPisahkanAlamatDetail($value)['alamat'];
+    $parts = preg_split('/[,;\r\n]+/u', $value, 2);
+    $value = trim((string) ($parts[0] ?? ''));
+    if ($value === '') {
+        return '-';
+    }
+
     $resmi = salamWilayahResmiDariInput($value, false);
     if ($resmi !== null) {
         return $resmi;
@@ -124,6 +134,108 @@ function salamNamaWilayahTampilan(?string $value): string
 
     $normal = salamNormalisasiAlamatInput($value);
     return $normal !== '' ? $normal : '-';
+}
+
+function salamNamaWilayahDariAlamat(?string $value): string
+{
+    $alamat = salamPisahkanAlamatDetail($value)['alamat'];
+    $parts = preg_split('/[,;\r\n]+/u', $alamat, 2);
+    $wilayah = trim((string) ($parts[0] ?? ''));
+
+    return salamNamaWilayahTampilan($wilayah);
+}
+
+function salamAmbilDaftarWilayah(mysqli $koneksi): array
+{
+    $wilayah = [];
+    $seen = [];
+    $add = static function ($value) use (&$wilayah, &$seen): void {
+        $nama = salamNamaWilayahDariAlamat((string) $value);
+        if ($nama === '' || $nama === '-' || salamIsWilayahSemua($nama)
+            || salamWilayahDikeluarkanDariSamiran($nama)) {
+            return;
+        }
+
+        $key = salamNormalisasiKunci($nama);
+        if ($key === '' || isset($seen[$key])) {
+            return;
+        }
+        $seen[$key] = true;
+        $wilayah[] = $nama;
+    };
+
+    foreach (salamDaftarWilayahResmi() as $nama) {
+        $add($nama);
+    }
+
+    $result = $koneksi->query("
+        SELECT alamat
+        FROM (
+            SELECT alamat
+            FROM pelanggan_salam
+            WHERE alamat IS NOT NULL AND TRIM(alamat) <> ''
+
+            UNION
+
+            SELECT alamat_snapshot AS alamat
+            FROM tagihan_salam
+            WHERE alamat_snapshot IS NOT NULL AND TRIM(alamat_snapshot) <> ''
+        ) AS daftar_wilayah
+        ORDER BY alamat ASC
+        LIMIT 3000
+    ");
+    if ($result instanceof mysqli_result) {
+        while ($row = $result->fetch_assoc()) {
+            $add($row['alamat'] ?? '');
+        }
+    }
+
+    sort($wilayah, SORT_NATURAL | SORT_FLAG_CASE);
+    return $wilayah;
+}
+
+function salamDaftarWilayahAkses(mysqli $koneksi): array
+{
+    if (salamCanAccessAllWilayah()) {
+        return salamAmbilDaftarWilayah($koneksi);
+    }
+
+    $wilayah = salamWilayahLogin();
+    if ($wilayah === '' || $wilayah === '-' || salamWilayahDikeluarkanDariSamiran($wilayah)) {
+        return [];
+    }
+
+    return [$wilayah];
+}
+
+function salamPisahkanAlamatDetail(?string $alamat, ?string $detailAlamat = null): array
+{
+    $alamat = trim((string) $alamat);
+    $detailAlamat = trim((string) $detailAlamat);
+
+    $posisiDetail = strlen($alamat);
+    if (preg_match('/[,;\r\n]/u', $alamat, $match, PREG_OFFSET_CAPTURE) === 1) {
+        $posisiDetail = min($posisiDetail, (int) $match[0][1]);
+    }
+    if (preg_match('/(?<![\pL\pN])(?:(?:RT|RW)(?!\pL)|\d{1,3}\s*\/\s*\d{1,3}(?!\d))/iu', $alamat, $match, PREG_OFFSET_CAPTURE) === 1) {
+        $posisiDetail = min($posisiDetail, (int) $match[0][1]);
+    }
+
+    if ($posisiDetail < strlen($alamat)) {
+        $wilayah = trim(substr($alamat, 0, $posisiDetail), " \t\n\r\0\x0B,;");
+        $detailLama = trim(substr($alamat, $posisiDetail), " \t\n\r\0\x0B,;");
+        if ($wilayah !== '') {
+            $alamat = $wilayah;
+            if ($detailAlamat === '') {
+                $detailAlamat = $detailLama;
+            }
+        }
+    }
+
+    return [
+        'alamat' => $alamat,
+        'detail_alamat' => $detailAlamat,
+    ];
 }
 
 function salamRequireLogin(): void
@@ -180,12 +292,12 @@ function salamWilayahLogin(): string
         return 'SEMUA WILAYAH';
     }
 
-    return salamNormalisasiAlamatInput($_SESSION['wilayah'] ?? '');
+    return salamNamaWilayahDariAlamat($_SESSION['wilayah'] ?? '');
 }
 
 function salamKunciWilayahLogin(): string
 {
-    return salamNormalisasiKunci($_SESSION['wilayah'] ?? '');
+    return salamNormalisasiKunci(salamNamaWilayahDariAlamat($_SESSION['wilayah'] ?? ''));
 }
 
 function salamSqlNormalisasiAlamat(string $column = 'alamat'): string
@@ -194,7 +306,12 @@ function salamSqlNormalisasiAlamat(string $column = 'alamat'): string
         throw new InvalidArgumentException('Nama kolom alamat tidak valid.');
     }
 
-    return "LOWER(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(TRIM(COALESCE({$column}, '')), ' ', ''), '-', ''), '_', ''), '.', ''), '/', ''))";
+    $raw = "LOWER(TRIM(COALESCE({$column}, '')))";
+    $area = "SUBSTRING_INDEX({$raw}, ',', 1)";
+    $area = "SUBSTRING_INDEX({$area}, ' rt', 1)";
+    $area = "SUBSTRING_INDEX({$area}, ' rw', 1)";
+
+    return "LOWER(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(TRIM({$area}), ' ', ''), '-', ''), '_', ''), '.', ''), '/', ''))";
 }
 
 function salamScopeCondition(mysqli $koneksi, string $column = 'alamat'): string
@@ -214,7 +331,7 @@ function salamWilayahFilterCondition(mysqli $koneksi, ?string $filter, string $c
         return '1=1';
     }
 
-    $key = $koneksi->real_escape_string(salamNormalisasiKunci($filter));
+    $key = $koneksi->real_escape_string(salamNormalisasiKunci(salamNamaWilayahDariAlamat($filter)));
     if ($key === '') {
         return '1=0';
     }
@@ -225,7 +342,7 @@ function salamWilayahFilterCondition(mysqli $koneksi, ?string $filter, string $c
 function salamCanAccessAlamat(?string $alamat): bool
 {
     return salamCanAccessAllWilayah()
-        || salamNormalisasiKunci($alamat) === salamKunciWilayahLogin();
+        || salamNormalisasiKunci(salamNamaWilayahDariAlamat($alamat)) === salamKunciWilayahLogin();
 }
 
 function salamFindPelangganById(mysqli $koneksi, int $id): ?array

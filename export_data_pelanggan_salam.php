@@ -293,7 +293,7 @@ function arsipBuatXlsx(array $pelanggan, array $transaksi): string
 
     $pelangganHeaders = [
         'No', 'ID Pelanggan', 'Kode Pelanggan', 'Nama Pelanggan', 'Nama KTP', 'NIK',
-        'Nomor WhatsApp', 'Alamat/Wilayah', 'Paket', 'Tarif Langganan', 'Status Pelanggan',
+        'Nomor WhatsApp', 'Wilayah', 'Paket', 'Tarif Langganan', 'Status Pelanggan',
         'Tanggal Daftar', 'Koordinat X / Longitude PPPoE', 'Koordinat Y / Latitude PPPoE',
         'Koordinat X / Longitude Admin', 'Koordinat Y / Latitude Admin'
     ];
@@ -307,7 +307,7 @@ function arsipBuatXlsx(array $pelanggan, array $transaksi): string
             $row['nama_ktp'] ?: '-',
             $row['nik'] ?: '-',
             $row['nomor_pelanggan'] ?: '-',
-            $row['alamat'] ?: '-',
+            salamNamaWilayahDariAlamat($row['alamat'] ?? ''),
             $row['paket'] ?: '-',
             $row['tarif_langganan'] ?? 0,
             $row['status_pelanggan'] ?: '-',
@@ -320,7 +320,7 @@ function arsipBuatXlsx(array $pelanggan, array $transaksi): string
     }
 
     $transaksiHeaders = [
-        'No', 'ID Pelanggan', 'Nama Pelanggan', 'Alamat', 'Periode', 'Nominal Tagihan',
+        'No', 'ID Pelanggan', 'Nama Pelanggan', 'Wilayah', 'Periode', 'Nominal Tagihan',
         'Status Bayar', 'Tanggal Jatuh Tempo', 'Tanggal Bayar', 'Nominal Dibayar', 'Nomor Invoice'
     ];
     $transaksiRows = [];
@@ -329,7 +329,7 @@ function arsipBuatXlsx(array $pelanggan, array $transaksi): string
             $index + 1,
             $row['id_pelanggan'] ?: '-',
             $row['nama'] ?: '-',
-            $row['alamat'] ?: '-',
+            salamNamaWilayahDariAlamat($row['alamat'] ?? ''),
             $row['periode'] ?: '-',
             $row['nominal_tagihan'] ?? 0,
             $row['status_bayar'] ?: '-',
@@ -445,7 +445,7 @@ if (in_array($statusPelanggan, ['Aktif', 'Tidak Aktif'], true)) {
     $types .= 's'; $params[] = $statusPelanggan;
 } else $statusPelanggan = 'all';
 if ($alamat !== '' && $alamat !== 'all') {
-    $alamat = salamNormalisasiAlamatInput($alamat);
+    $alamat = salamNamaWilayahDariAlamat($alamat);
     $conditions[] = salamSqlNormalisasiAlamat('p.alamat') . ' = ?';
     $types .= 's'; $params[] = salamNormalisasiKunci($alamat);
 } else $alamat = 'all';
@@ -578,7 +578,7 @@ header('Content-Type: text/html; charset=utf-8');
             <div class="item"><b>Nama KTP</b><?= arsipHtml($p['nama_ktp'] ?: '-') ?></div>
             <div class="item"><b>NIK</b><?= arsipHtml($p['nik'] ?: '-') ?></div>
             <div class="item"><b>Nomor WhatsApp</b><?= arsipHtml($p['nomor_pelanggan'] ?: '-') ?></div>
-            <div class="item"><b>Alamat/Wilayah</b><?= arsipHtml($p['alamat'] ?: '-') ?></div>
+            <div class="item"><b>Wilayah</b><?= arsipHtml(salamNamaWilayahDariAlamat($p['alamat'] ?? '')) ?></div>
             <div class="item"><b>Paket</b><?= arsipHtml($p['paket'] ?: '-') ?></div>
             <div class="item"><b>Tarif</b><?= arsipHtml(salamRupiah($p['tarif_langganan'] ?? 0)) ?></div>
             <div class="item"><b>Status Pelanggan</b><?= arsipHtml($p['status_pelanggan'] ?: '-') ?></div>

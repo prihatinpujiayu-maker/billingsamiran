@@ -219,11 +219,15 @@ function salamPesanRincianTagihan(array $row, array $tunggakan, string $pembuka,
 ob_start();
 ?>
 <table class="modern-table">
-    <thead><tr><th>No</th><th>ID Pelanggan</th><th>Nama Pelanggan</th><th>Alamat</th><th class="address-detail">Detail Alamat</th><th>Tanggal Pasang</th><th>Status Pelanggan</th><th>Paket</th><th>Masa Aktif Sampai</th><th>Tagihan Bulan</th><th>Tagihan</th><th>Tunggakan Sebelumnya</th><th>Status</th><th>Aksi</th></tr></thead>
+    <thead><tr><th>No</th><th>ID Pelanggan</th><th>Nama Pelanggan</th><th>Wilayah</th><th class="address-detail">Detail Alamat</th><th>Tanggal Pasang</th><th>Status Pelanggan</th><th>Paket</th><th>Masa Aktif Sampai</th><th>Tagihan Bulan</th><th>Tagihan</th><th>Tunggakan Sebelumnya</th><th>Status</th><th>Aksi</th></tr></thead>
     <tbody>
 <?php if (!empty($pageRows)): ?>
 <?php $no = $offset + 1; foreach ($pageRows as $row):
     $pelangganId = (int) ($row['pelanggan_id'] ?? $row['id']);
+    $alamatPelanggan = salamPisahkanAlamatDetail(
+        (string) ($row['alamat'] ?? ''),
+        (string) ($row['detail_alamat'] ?? '')
+    );
     $rowPeriode = salamPeriodeYm((string) ($row['waktu'] ?? $periode), $periode);
     $rowIs2025 = substr($rowPeriode, 0, 4) === '2025' || substr($periode, 0, 4) === '2025';
     $changeInfo = $rowIs2025 ? null : ($paketStatusMap[$pelangganId] ?? null);
@@ -281,8 +285,8 @@ ob_start();
 <td><?= $no++; ?></td>
 <td><span class="id-pill"><?= esc($row['id_pelanggan'] ?: '-'); ?></span></td>
 <td><div class="name-cell"><?= esc($row['nama']); ?></div><small class="muted"><?= esc($row['nomor_pelanggan'] ?: '-'); ?></small></td>
-<td><?= esc(salamNamaWilayahTampilan($row['alamat'] ?: '-')); ?></td>
-<td class="address-detail"><?= esc(trim((string) ($row['detail_alamat'] ?? '')) ?: '?'); ?></td>
+<td><?= esc(salamNamaWilayahTampilan($alamatPelanggan['alamat'] ?: '-')); ?></td>
+<td class="address-detail"><?= esc($alamatPelanggan['detail_alamat'] ?: '-'); ?></td>
 <td><?= esc($row['tanggal_pasang'] ?: '-'); ?></td>
 <td><button type="button" class="badge <?= $statusPelanggan === 'Aktif' ? 'badge-success' : 'badge-danger'; ?>" onclick="updateStatusPelanggan(<?= $pelangganId; ?>, '<?= $statusPelanggan; ?>')" title="Klik untuk mengubah status pelanggan" style="border:0;cursor:pointer;"><?= esc($statusPelanggan); ?></button></td>
 <td>

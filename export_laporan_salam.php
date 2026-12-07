@@ -919,8 +919,8 @@ $alamatDefaultOptions = array_values(salamDaftarWilayahResmi());
 $alamatOptions = [];
 $alamatSeen = [];
 $addAlamatOption = function ($value) use (&$alamatOptions, &$alamatSeen) {
-    $value = salamNormalisasiAlamatInput($value);
-    if ($value === '') {
+    $value = salamNamaWilayahDariAlamat($value);
+    if ($value === '' || $value === '-') {
         return;
     }
     $key = salamNormalisasiKunci($value);
@@ -1084,7 +1084,7 @@ if (in_array($statusPelanggan, ['Aktif', 'Tidak Aktif'], true)) {
 }
 
 if ($alamatFilter !== 'all' && $alamatFilter !== '') {
-    $alamatFilter = salamNormalisasiAlamatInput($alamatFilter);
+    $alamatFilter = salamNamaWilayahDariAlamat($alamatFilter);
     $conditions[] = salamSqlNormalisasiAlamat('alamat') . ' = ?';
     $types .= 's';
     $params[] = salamNormalisasiKunci($alamatFilter);
@@ -1181,7 +1181,7 @@ function salamExportXlsx(
     }
 
     $headers = [
-        'No', 'ID Pelanggan', 'Kode', 'Nama', 'Alamat', 'No. WhatsApp',
+        'No', 'ID Pelanggan', 'Kode', 'Nama', 'Wilayah', 'No. WhatsApp',
         'Paket', 'Periode', 'Masa Aktif', 'Tarif', 'Status Bayar',
         'Status Pelanggan', 'Tanggal Bayar', 'Nominal Dibayar',
     ];
@@ -1211,7 +1211,7 @@ function salamExportXlsx(
     $sheetRows[] = '<row r="5">'
         . salamExcelTextCell('A5', 'Status Pelanggan', 3)
         . salamExcelTextCell('B5', $statusPelanggan === 'all' ? 'Semua' : $statusPelanggan, 4)
-        . salamExcelTextCell('C5', 'Alamat', 3)
+        . salamExcelTextCell('C5', 'Wilayah', 3)
         . salamExcelTextCell('D5', $alamatFilter === 'all' ? 'Semua' : $alamatFilter, 4)
         . '</row>';
     $sheetRows[] = '<row r="6">'
@@ -1248,7 +1248,7 @@ function salamExportXlsx(
         $cells .= salamExcelTextCell('B' . $excelRow, $row['id_pelanggan'] ?: '-', 10);
         $cells .= salamExcelTextCell('C' . $excelRow, $row['kode_pelanggan'] ?: '-', 10);
         $cells .= salamExcelTextCell('D' . $excelRow, $row['nama'] ?? '-', 10);
-        $cells .= salamExcelTextCell('E' . $excelRow, $row['alamat'] ?: '-', 10);
+        $cells .= salamExcelTextCell('E' . $excelRow, salamNamaWilayahDariAlamat($row['alamat'] ?? ''), 10);
         $cells .= salamExcelTextCell('F' . $excelRow, $row['nomor_pelanggan'] ?: '-', 10);
         $cells .= salamExcelTextCell('G' . $excelRow, $row['paket'] ?? '-', 10);
         $cells .= salamExcelTextCell('H' . $excelRow, salamBulananIndonesia($row['waktu'] ?? null, false), 9);
@@ -1700,7 +1700,7 @@ header('Content-Type: text/html; charset=utf-8');
         <tr>
             <td class="meta-label">Status Pelanggan</td>
             <td><?= h($statusPelanggan === 'all' ? 'Semua' : $statusPelanggan); ?></td>
-            <td class="meta-label">Alamat</td>
+            <td class="meta-label">Wilayah</td>
             <td><?= h($alamatFilter === 'all' ? 'Semua' : $alamatFilter); ?></td>
         </tr>
         <tr>
@@ -1727,7 +1727,7 @@ header('Content-Type: text/html; charset=utf-8');
                 <th>ID Pelanggan</th>
                 <th>Kode</th>
                 <th>Nama</th>
-                <th>Alamat</th>
+                <th>Wilayah</th>
                 <th>No. WhatsApp</th>
                 <th>Paket</th>
                 <th>Periode</th>
@@ -1749,7 +1749,7 @@ header('Content-Type: text/html; charset=utf-8');
                         <td class="text"><?= h($row['id_pelanggan'] ?: '-'); ?></td>
                         <td class="text"><?= h($row['kode_pelanggan'] ?: '-'); ?></td>
                         <td><?= h($row['nama']); ?></td>
-                        <td><?= h($row['alamat'] ?: '-'); ?></td>
+                        <td><?= h(salamNamaWilayahDariAlamat($row['alamat'] ?? '')); ?></td>
                         <td class="text"><?= h($row['nomor_pelanggan'] ?: '-'); ?></td>
                         <td><?= h($row['paket']); ?></td>
                         <td><?= h(salamBulananIndonesia($row['waktu'] ?? null, false)); ?></td>

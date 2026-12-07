@@ -34,7 +34,12 @@ if (!$data) {
     exit('Tagihan pada periode yang dipilih tidak ditemukan atau bukan wilayah akun ini.');
 }
 $isHistorical = (($data['sumber_data'] ?? '') === 'riwayat');
-$detailAlamat = $masterData['detail_alamat'] ?? '';
+$alamatPelanggan = salamPisahkanAlamatDetail(
+    (string) ($data['alamat'] ?? $masterData['alamat'] ?? ''),
+    (string) ($masterData['detail_alamat'] ?? '')
+);
+$alamatUntukForm = $alamatPelanggan['alamat'];
+$detailAlamat = $alamatPelanggan['detail_alamat'];
 if (!salamDetailPelangganTableReady($koneksi)) {
     exit('Database fitur profil pelanggan belum dipasang. Import database_update_billing_pppoe_FINAL.sql terlebih dahulu.');
 }
@@ -61,9 +66,14 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['update'])) {
     $idPelanggan = trim((string) ($_POST['id_pelanggan'] ?? ''));
     $kode = trim((string) ($_POST['kode_pelanggan'] ?? ''));
     $nomor = trim((string) ($_POST['nomor_pelanggan'] ?? ''));
-    $alamat = $canAccessAllWilayah
-        ? salamNormalisasiAlamatInput($_POST['alamat'] ?? '')
+    $alamatInput = $canAccessAllWilayah
+        ? (string) ($_POST['alamat'] ?? '')
         : salamWilayahLogin();
+    $alamatTerpisah = salamPisahkanAlamatDetail($alamatInput, $_POST['detail_alamat'] ?? null);
+    $alamat = salamNamaWilayahTampilan($alamatTerpisah['alamat']);
+    $detailAlamatInput = array_key_exists('detail_alamat', $_POST)
+        ? $alamatTerpisah['detail_alamat']
+        : null;
     $paket = trim((string) ($_POST['paket'] ?? ''));
     $alasanPaket = trim((string) ($_POST['alasan_paket'] ?? ''));
     $tanggalEfektifPaket = trim((string) ($_POST['tanggal_efektif_paket'] ?? ''));
@@ -160,6 +170,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['update'])) {
     if (!$isHistorical) {
     if (!empty($errorMessage)) {
         // Pesan validasi profil pelanggan sudah ditentukan di atas.
+    } elseif ($alamat === '' || $alamat === '-') {
+        $errorMessage = 'Nama wilayah wajib diisi.';
     } elseif ($nama === '' || $paket === '') {
         $errorMessage = 'Nama dan paket wajib diisi.';
     } elseif ($tagihanPeriode < 0) {
@@ -263,7 +275,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['update'])) {
             if (!$stmt || !$stmt->execute()) {
                 throw new RuntimeException($stmt ? $stmt->error : $koneksi->error);
             }
-            salamSimpanDetailAlamat($koneksi, $id, $_POST['detail_alamat'] ?? null);
+            salamSimpanDetailAlamat($koneksi, $id, $detailAlamatInput);
             if ($stmt) {
                 $stmt->close();
                 $stmt = null;
@@ -381,6 +393,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['update'])) {
     $data['kode_pelanggan'] = $isHistorical ? ($data['kode_pelanggan'] ?? $kode) : $kode;
     $data['nomor_pelanggan'] = $isHistorical ? ($data['nomor_pelanggan'] ?? $nomor) : $nomor;
     $data['alamat'] = $isHistorical ? ($data['alamat'] ?? $alamat) : $alamat;
+    $alamatUntukForm = $isHistorical ? (string) ($data['alamat'] ?? $alamatUntukForm) : $alamat;
     $data['paket'] = $isHistorical ? ($data['paket'] ?? $paket) : $paket;
     $data['tarif_langganan'] = $isHistorical ? ($data['tarif_langganan'] ?? $tagihanPeriode) : $tarif;
     $data['tagihan'] = $statusBayar === 'Lunas' ? 0 : $tagihanPeriode;
@@ -389,8 +402,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['update'])) {
     $data['status_bayar'] = $statusBayar;
     if (!$isHistorical) $detail['nama_ktp'] = $namaKtp ?? ($detail['nama_ktp'] ?? '');
     if (!$isHistorical) $detail['nik'] = $nik ?? ($detail['nik'] ?? '');
-    if (!$isHistorical && is_string($_POST['detail_alamat'] ?? null)) {
-        $detailAlamat = $_POST['detail_alamat'];
+    if (!$isHistorical && is_string($detailAlamatInput)) {
+        $detailAlamat = $detailAlamatInput;
     }
 }
 ?>
@@ -525,10 +538,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['update'])) {
 
                 <div class="grid" style="margin-top:12px">
                     <div class="col">
-                        <label class="small" for="edit-alamat">Alamat</label>
-                        <input type="text" id="edit-alamat" name="alamat" list="alamat-salam-options" autocomplete="off" value="<?= htmlspecialchars($canAccessAllWilayah ? salamNamaWilayahTampilan((string) ($data['alamat'] ?? '')) : salamWilayahLogin()); ?>" placeholder="Pilih atau ketik nama dusun" <?= ($canAccessAllWilayah && !$isHistorical) ? '' : 'readonly'; ?>>
+                        <label class="small" for="edit-alamat">Wilayah</label>
+                        <input type="text" id="edit-alamat" name="alamat" list="alamat-salam-options" autocomplete="off" value="<?= htmlspecialchars($canAccessAllWilayah ? salamNamaWilayahDariAlamat($alamatUntukForm) : salamWilayahLogin()); ?>" placeholder="Pilih atau ketik nama daerah" required <?= ($canAccessAllWilayah && !$isHistorical) ? '' : 'readonly'; ?>>
                         <datalist id="alamat-salam-options">
-                            <?php foreach (array_values(salamDaftarWilayahResmi()) as $wilayahOption): ?>
+                            <?php foreach (salamDaftarWilayahAkses($koneksi) as $wilayahOption): ?>
                                 <option value="<?= htmlspecialchars($wilayahOption); ?>"></option>
                             <?php endforeach; ?>
                         </datalist>
@@ -914,7 +927,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['update'])) {
 </div>
 <script>
 (function () {
-    const defaults = <?= json_encode(array_values(salamDaftarWilayahResmi()), JSON_UNESCAPED_UNICODE); ?>;
+    const defaults = <?= json_encode(salamDaftarWilayahAkses($koneksi), JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP); ?>;
     const datalist = document.getElementById('alamat-salam-options');
     if (!datalist) return;
 

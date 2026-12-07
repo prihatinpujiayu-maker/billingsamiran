@@ -21,9 +21,14 @@ $paket = $paketInput !== '' ? $paketInput : '-';
 $tanggalPasangInput = trim((string) ($_POST['tanggal_pasang'] ?? ''));
 $tanggalPasang = $tanggalPasangInput !== '' ? $tanggalPasangInput : '-';
 $nomor = trim($_POST['nomor_pelanggan'] ?? '');
-$alamat = salamCanAccessAllWilayah()
-    ? salamNormalisasiAlamatInput($_POST['alamat'] ?? '')
+$alamatInput = salamCanAccessAllWilayah()
+    ? (string) ($_POST['alamat'] ?? '')
     : salamWilayahLogin();
+$alamatTerpisah = salamPisahkanAlamatDetail($alamatInput, $_POST['detail_alamat'] ?? null);
+$alamat = salamNamaWilayahTampilan($alamatTerpisah['alamat']);
+$detailAlamatInput = array_key_exists('detail_alamat', $_POST)
+    ? $alamatTerpisah['detail_alamat']
+    : null;
 $tarif = (float) str_replace(',', '.', (string) ($_POST['tagihan'] ?? 0));
 $nominalDiskonInput = isset($_POST['nominal_diskon']) ? (float) str_replace(',', '.', (string) $_POST['nominal_diskon']) : 0.0;
 $keteranganDiskonInput = trim((string) ($_POST['keterangan_diskon'] ?? ''));
@@ -52,7 +57,7 @@ if ($nama === '') {
     echo json_encode(['success'=>false,'message'=>'Nama dan paket wajib diisi.']);
     exit;
 }
-if ($alamat === '') {
+if ($alamat === '' || $alamat === '-') {
     echo json_encode(['success'=>false,'message'=>'Alamat/wilayah wajib diisi.']);
     exit;
 }
@@ -76,7 +81,7 @@ try {
 
     $id = (int) $stmt->insert_id;
     $stmt->close();
-    salamSimpanDetailAlamat($koneksi, $id, $_POST['detail_alamat'] ?? null);
+    salamSimpanDetailAlamat($koneksi, $id, $detailAlamatInput);
     $kodeWilayah = salamKodeWilayah($alamat);
     $generatedId = $idPelanggan !== '' ? $idPelanggan : $kodeWilayah . '-' . str_pad((string) $id, 5, '0', STR_PAD_LEFT);
     $invoice = $kodeWilayah . '/INV/' . str_pad((string) $id, 5, '0', STR_PAD_LEFT) . '/' . date('m/Y');

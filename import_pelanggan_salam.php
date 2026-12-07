@@ -3,6 +3,7 @@ session_start();
 
 require_once __DIR__ . '/db_salam.php';
 require_once __DIR__ . '/helpers_salam.php';
+require_once __DIR__ . '/salam_bootstrap.php';
 require_once __DIR__ . '/pelanggan_detail_helper.php';
 require_once __DIR__ . '/salam_xlsx_import_helper.php';
 
@@ -264,6 +265,7 @@ if ($customerRows) {
         'nomor_pelanggan' => ['Nomor WhatsApp', 'No WhatsApp', 'WhatsApp', 'Nomor HP', 'No HP', 'Telepon'],
         'kode_pelanggan' => ['Kode Pelanggan', 'Kode', 'Customer Code'],
         'alamat' => ['Alamat', 'Wilayah', 'Address'],
+        'detail_alamat' => ['Detail Alamat', 'Detail Alamat (Opsional)', 'Rincian Alamat'],
         'paket' => ['Paket', 'Paket Layanan', 'Package'],
         'tagihan' => ['Tarif Langganan', 'Tarif', 'Tagihan', 'Harga', 'Nominal'],
         'status_pelanggan' => ['Status Pelanggan', 'Status Customer', 'Status Aktif'],
@@ -589,7 +591,12 @@ foreach ($customerRows as $index => $row) {
     $namaKtp = salamImportRowValue($row, $customerMap, 'nama_ktp');
     $nik = preg_replace('/\s+/', '', salamImportRowValue($row, $customerMap, 'nik')) ?? '';
     $nomor = preg_replace('/\s+/', '', salamImportRowValue($row, $customerMap, 'nomor_pelanggan')) ?? '';
-    $alamat = salamNormalisasiAlamatInput(salamImportRowValue($row, $customerMap, 'alamat'));
+    $alamatTerpisah = salamPisahkanAlamatDetail(
+        salamImportRowValue($row, $customerMap, 'alamat'),
+        salamImportRowValue($row, $customerMap, 'detail_alamat')
+    );
+    $alamat = salamNamaWilayahTampilan($alamatTerpisah['alamat']);
+    $detailAlamat = $alamatTerpisah['detail_alamat'];
     $paket = salamImportRowValue($row, $customerMap, 'paket');
     $tarif = salamImportNominal(salamImportRowValue($row, $customerMap, 'tagihan'));
     $statusPelanggan = salamImportNormalizeCustomerStatus(
@@ -620,7 +627,7 @@ foreach ($customerRows as $index => $row) {
         $namaKtp = $nama;
     }
 
-    if ($nama === '' || $alamat === '' || $paket === '' || $tarif === null || $tarif < 0) {
+    if ($nama === '' || $alamat === '' || $alamat === '-' || $paket === '' || $tarif === null || $tarif < 0) {
         $skipped++;
         $errors[] = "Data Pelanggan baris {$excelRow}: Nama, Alamat, Paket, dan Tarif wajib valid.";
         continue;
@@ -677,6 +684,9 @@ foreach ($customerRows as $index => $row) {
         }
 
         $pelangganDbId = (int) $insertCustomer->insert_id;
+        if ($detailAlamat !== '') {
+            salamSimpanDetailAlamat($koneksi, $pelangganDbId, $detailAlamat);
+        }
         $kodeWilayah = salamKodeWilayah($alamat);
         $generatedId = $idPelanggan !== ''
             ? $idPelanggan

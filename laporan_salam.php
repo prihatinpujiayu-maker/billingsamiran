@@ -88,8 +88,8 @@ $alamatDefaultOptions = array_values(salamDaftarWilayahResmi());
 $alamatOptions = [];
 $alamatSeen = [];
 $addAlamatOption = function ($value) use (&$alamatOptions, &$alamatSeen) {
-    $value = salamNormalisasiAlamatInput($value);
-    if ($value === '') {
+    $value = salamNamaWilayahDariAlamat($value);
+    if ($value === '' || $value === '-') {
         return;
     }
     $key = salamNormalisasiKunci($value);
@@ -283,7 +283,7 @@ if (in_array($statusPelanggan, ['Aktif', 'Tidak Aktif'], true)) {
 }
 
 if ($alamatFilter !== 'all' && $alamatFilter !== '') {
-    $alamatFilter = salamNormalisasiAlamatInput($alamatFilter);
+    $alamatFilter = salamNamaWilayahDariAlamat($alamatFilter);
     $conditions[] = salamSqlNormalisasiAlamat('alamat') . ' = ?';
     $types .= 's';
     $params[] = salamNormalisasiKunci($alamatFilter);
@@ -1642,7 +1642,7 @@ $exportQuery = http_build_query([
                                 <th>ID<br>Pelanggan</th>
                                 <th>Kode</th>
                                 <th>Nama</th>
-                                <th>Alamat</th>
+                                <th>Wilayah</th>
                                 <th>No.<br>WhatsApp</th>
                                 <th>Paket</th>
                                 <th>Periode</th>
@@ -1672,7 +1672,7 @@ $exportQuery = http_build_query([
                                         <td><span class="id-pill"><?= htmlspecialchars($row['id_pelanggan'] ?: '-'); ?></span></td>
                                         <td><?= htmlspecialchars($row['kode_pelanggan'] ?: '-'); ?></td>
                                         <td><span class="name-cell"><?= htmlspecialchars($row['nama']); ?></span></td>
-                                        <td><?= htmlspecialchars($row['alamat'] ?: '-'); ?></td>
+                                        <td><?= htmlspecialchars(salamNamaWilayahDariAlamat($row['alamat'] ?? '')); ?></td>
                                         <td><?= htmlspecialchars($row['nomor_pelanggan'] ?: '-'); ?></td>
                                         <td><?= htmlspecialchars($row['paket']); ?></td>
                                         <td><?= htmlspecialchars(salamBulananIndonesia($row['waktu'] ?? null, false)); ?></td>
@@ -1712,7 +1712,7 @@ $exportQuery = http_build_query([
                                     </div>
                                 </div>
                                 <div class="report-card-body">
-                                    <div class="report-row"><span class="report-info-label">Alamat</span><span class="report-info-value"><?= htmlspecialchars($row['alamat'] ?: '-'); ?></span></div>
+                                    <div class="report-row"><span class="report-info-label">Wilayah</span><span class="report-info-value"><?= htmlspecialchars(salamNamaWilayahDariAlamat($row['alamat'] ?? '')); ?></span></div>
                                     <div class="report-row"><span class="report-info-label">No. WhatsApp</span><span class="report-info-value"><?= htmlspecialchars($row['nomor_pelanggan'] ?: '-'); ?></span></div>
                                     <div class="report-row"><span class="report-info-label">Paket</span><span class="report-info-value"><?= htmlspecialchars($row['paket']); ?></span></div>
                                     <div class="report-row"><span class="report-info-label">Periode</span><span class="report-info-value"><?= htmlspecialchars(salamBulananIndonesia($row['waktu'] ?? null, false)); ?></span></div>

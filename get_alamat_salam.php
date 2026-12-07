@@ -6,7 +6,7 @@ header('Content-Type: application/json; charset=utf-8');
 salamRequireLogin();
 
 if (!salamCanAccessAllWilayah()) {
-    $wilayahLogin = salamWilayahLogin();
+    $wilayahLogin = salamNamaWilayahDariAlamat($_SESSION['wilayah'] ?? '');
     echo json_encode([
         'alamat' => salamWilayahDikeluarkanDariSamiran($wilayahLogin) ? [] : [$wilayahLogin],
     ], JSON_UNESCAPED_UNICODE);
@@ -16,30 +16,17 @@ if (!salamCanAccessAllWilayah()) {
 $alamat = [];
 $seen = [];
 $addAlamat = function ($value) use (&$alamat, &$seen) {
-    $value = salamNormalisasiAlamatInput($value);
-    if ($value === '' || salamWilayahDikeluarkanDariSamiran($value)) return;
+    $value = salamNamaWilayahDariAlamat($value);
+    if ($value === '' || $value === '-' || salamWilayahDikeluarkanDariSamiran($value)) return;
     $key = salamNormalisasiKunci($value);
+    if ($key === '') return;
     if (isset($seen[$key])) return;
     $seen[$key] = true;
     $alamat[] = $value;
 };
 
-foreach (salamDaftarWilayahResmi() as $item) {
+foreach (salamAmbilDaftarWilayah($koneksi) as $item) {
     $addAlamat($item);
-}
-
-$result = $koneksi->query("SELECT alamat FROM pelanggan_salam WHERE alamat IS NOT NULL AND TRIM(alamat) <> '' ORDER BY alamat ASC LIMIT 500");
-if ($result instanceof mysqli_result) {
-    while ($row = $result->fetch_assoc()) {
-        $addAlamat($row['alamat']);
-    }
-}
-
-$resultRiwayat = $koneksi->query("SELECT alamat_snapshot AS alamat FROM tagihan_salam WHERE alamat_snapshot IS NOT NULL AND TRIM(alamat_snapshot) <> '' ORDER BY alamat_snapshot ASC LIMIT 500");
-if ($resultRiwayat instanceof mysqli_result) {
-    while ($row = $resultRiwayat->fetch_assoc()) {
-        $addAlamat($row['alamat']);
-    }
 }
 
 sort($alamat, SORT_NATURAL | SORT_FLAG_CASE);

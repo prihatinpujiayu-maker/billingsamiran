@@ -13,7 +13,7 @@ $isAdminWilayahSalam = !$isSuperAdminSalam
 $canAccessAnalitikSalam = $isSuperAdminSalam || $isAdminSemuaWilayahSalam || $isAdminWilayahSalam;
 $canAccessAllWilayah = salamCanAccessAllWilayah();
 $dashboardWilayah = 'SAMIRAN';
-$alamatWilayahResmi = array_values(salamDaftarWilayahResmi());
+$alamatWilayahResmi = salamDaftarWilayahAkses($koneksi);
 $detailAlamatTersedia = salamTableHasColumn($koneksi, 'detail_alamat');
 
 date_default_timezone_set('Asia/Jakarta');
@@ -1854,6 +1854,19 @@ body.mode-biaya-instalasi #biaya-instalasi {
                 table-layout: fixed !important;
             }
 
+            #table-container .modern-table thead th {
+                white-space: normal !important;
+                overflow-wrap: normal !important;
+                word-break: normal !important;
+                line-height: 1.25 !important;
+                vertical-align: middle !important;
+            }
+
+            #table-container .modern-table tbody td {
+                overflow-wrap: break-word !important;
+                word-break: normal !important;
+            }
+
             #table-container .modern-table th,
             #table-container .modern-table td {
                 padding-left: 5px !important;
@@ -1865,19 +1878,19 @@ body.mode-biaya-instalasi #biaya-instalasi {
             #table-container .modern-table td:nth-child(1) { width: 3.0% !important; text-align: center !important; }
 
             #table-container .modern-table th:nth-child(2),
-            #table-container .modern-table td:nth-child(2) { width: 7.0% !important; }
+            #table-container .modern-table td:nth-child(2) { width: 6.0% !important; }
 
             #table-container .modern-table th:nth-child(3),
             #table-container .modern-table td:nth-child(3) { width: 8.0% !important; }
 
             #table-container .modern-table th:nth-child(4),
-            #table-container .modern-table td:nth-child(4) { width: 5.0% !important; }
+            #table-container .modern-table td:nth-child(4) { width: 7.0% !important; }
 
             #table-container .modern-table th.address-detail,
-            #table-container .modern-table td.address-detail { width: 7.0% !important; }
+            #table-container .modern-table td.address-detail { width: 8.0% !important; }
 
             #table-container .modern-table th:nth-child(6),
-            #table-container .modern-table td:nth-child(6) { width: 5.0% !important; }
+            #table-container .modern-table td:nth-child(6) { width: 7.0% !important; }
 
             #table-container .modern-table th:nth-child(7),
             #table-container .modern-table td:nth-child(7) {
@@ -1891,26 +1904,26 @@ body.mode-biaya-instalasi #biaya-instalasi {
             #table-container .modern-table td:nth-child(8) { width: 5.0% !important; }
 
             #table-container .modern-table th:nth-child(9),
-            #table-container .modern-table td:nth-child(9) { width: 6.0% !important; }
+            #table-container .modern-table td:nth-child(9) { width: 7.0% !important; }
 
             #table-container .modern-table th:nth-child(10),
             #table-container .modern-table td:nth-child(10) {
-                width: 8.0% !important;
-                min-width: 126px !important;
+                width: 7.0% !important;
+                min-width: 0 !important;
             }
 
             #table-container .modern-table th:nth-child(11),
             #table-container .modern-table td:nth-child(11) {
-                width: 7.0% !important;
-                min-width: 112px !important;
+                width: 6.0% !important;
+                min-width: 0 !important;
                 text-align: left !important;
-                padding-left: 12px !important;
-                padding-right: 6px !important;
+                padding-left: 5px !important;
+                padding-right: 5px !important;
             }
 
             #table-container .modern-table th:nth-child(12),
             #table-container .modern-table td:nth-child(12) {
-                width: 9.0% !important;
+                width: 7.0% !important;
                 min-width: 0 !important;
                 text-align: center !important;
                 padding-left: 4px !important;
@@ -1934,7 +1947,7 @@ body.mode-biaya-instalasi #biaya-instalasi {
 
             #table-container .modern-table th:nth-child(14),
             #table-container .modern-table td:nth-child(14) {
-                width: 18.0% !important;
+                width: 17.0% !important;
                 min-width: 0 !important;
             }
 
@@ -1971,6 +1984,26 @@ body.mode-biaya-instalasi #biaya-instalasi {
                 min-width: 28px !important;
                 height: 31px !important;
                 padding: 0 !important;
+            }
+
+            #table-container .modern-table thead th,
+            #table-container .modern-table tbody td {
+                text-align: center !important;
+            }
+
+            #table-container .modern-table tbody td:nth-child(11) {
+                text-align: center !important;
+                padding-left: 5px !important;
+                padding-right: 5px !important;
+            }
+
+            #table-container .modern-table td .name-cell,
+            #table-container .modern-table td .muted {
+                text-align: center !important;
+            }
+
+            #table-container .modern-table td .paket-cell {
+                align-items: center !important;
             }
         }
 
@@ -2766,11 +2799,15 @@ body.mode-biaya-instalasi #biaya-instalasi {
 
 @media (min-width: 821px) {
     #table-container .modern-table td.bill-period-cell {
-        padding-right: 10px !important;
+        padding-left: 5px !important;
+        padding-right: 5px !important;
+        text-align: center !important;
     }
 
     #table-container .modern-table td.bill-amount-cell {
-        padding-left: 12px !important;
+        padding-left: 5px !important;
+        padding-right: 5px !important;
+        text-align: center !important;
     }
 }
 
@@ -2937,8 +2974,8 @@ body.mode-biaya-instalasi #biaya-instalasi {
                                     <input type="text" name="kode_pelanggan" placeholder="Contoh: SLM001">
                                 </div>
                                 <div class="col">
-                                    <label class="small" for="add-alamat">Alamat</label>
-                                    <input type="text" id="add-alamat" name="alamat" list="alamat-salam-options" autocomplete="off" value="<?= $canAccessAllWilayah ? '' : htmlspecialchars(salamWilayahLogin()); ?>" placeholder="<?= $canAccessAllWilayah ? 'Pilih atau ketik nama dusun' : 'Wilayah akun'; ?>" <?= $canAccessAllWilayah ? '' : 'readonly'; ?>>
+                                    <label class="small" for="add-alamat">Wilayah</label>
+                                    <input type="text" id="add-alamat" name="alamat" list="alamat-salam-options" autocomplete="off" value="<?= $canAccessAllWilayah ? '' : htmlspecialchars(salamWilayahLogin()); ?>" placeholder="<?= $canAccessAllWilayah ? 'Pilih atau ketik nama daerah' : 'Wilayah akun'; ?>" <?= $canAccessAllWilayah ? '' : 'readonly'; ?>>
                                 </div>
                             </div>
                             <datalist id="alamat-salam-options">
@@ -4111,7 +4148,7 @@ window.pulihkanBiayaInstalasi = async function(id) {
         }
 
                 // Fungsi untuk membuka dan menutup modal tambah data
-        const ALAMAT_SALAM_DEFAULTS = <?= json_encode($alamatWilayahResmi, JSON_UNESCAPED_UNICODE); ?>;
+        const ALAMAT_SALAM_DEFAULTS = <?= json_encode($alamatWilayahResmi, JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP); ?>;
 
         function escapeOptionValue(value) {
             return String(value || '')

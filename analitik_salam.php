@@ -7,7 +7,8 @@ require_once __DIR__ . '/analitik_helper.php';
 analitikRequireAccess();
 
 $range = analitikResolvePeriodRange($_GET);
-$scope = analitikResolveWilayah($_GET['wilayah'] ?? 'all');
+$wilayahOptions = salamDaftarWilayahAkses($koneksi);
+$scope = analitikResolveWilayah($_GET['wilayah'] ?? 'all', $wilayahOptions);
 $isSuperAdminAnalitik = salamIsSuperAdmin();
 $isAdminSemuaWilayahAnalitik = salamIsAdminSemuaWilayah();
 $canPilihWilayahAnalitik = $isSuperAdminAnalitik || $isAdminSemuaWilayahAnalitik;
@@ -20,7 +21,6 @@ $bulanOptions = [
     '07'=>'Juli','08'=>'Agustus','09'=>'September','10'=>'Oktober','11'=>'November','12'=>'Desember',
 ];
 $yearOptions = analitikYearOptions($koneksi, $range['tahun_awal'], $range['tahun_akhir']);
-$wilayahOptions = array_values(salamDaftarWilayahResmi());
 
 $errorAnalitik = null;
 try {
