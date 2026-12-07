@@ -1,2 +1,4 @@
 /vendor/
 /.phpunit.cache/
+/uploads/bukti_bagi_hasil/*
+!/uploads/bukti_bagi_hasil/.htaccess

@@ -72,6 +72,8 @@ CREATE TABLE IF NOT EXISTS `pembayaran_bagi_hasil_salam` (
   `tanggal_bayar` DATE NOT NULL,
   `nominal_bayar` DECIMAL(14,2) NOT NULL DEFAULT 0.00,
   `metode_bayar` VARCHAR(60) NOT NULL DEFAULT 'Kas Tunai',
+  `referensi_bukti` VARCHAR(120) DEFAULT NULL,
+  `bukti_pembayaran` VARCHAR(255) DEFAULT NULL,
   `catatan` TEXT DEFAULT NULL,
   `admin_nama` VARCHAR(60) DEFAULT 'admin',
   `created_at` TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
