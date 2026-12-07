@@ -2,10 +2,14 @@
 session_start();
 require_once __DIR__ . '/db_salam.php';
 require_once __DIR__ . '/salam_bootstrap.php';
+require_once __DIR__ . '/pelanggan_detail_helper.php';
 salamRequireLogin();
 header('Cache-Control: no-store, no-cache, must-revalidate, max-age=0');
 header('Pragma: no-cache');
 $isSuperAdminSalam = salamIsSuperAdmin();
+if ($isSuperAdminSalam && empty($_SESSION['csrf_hapus_pelanggan'])) {
+    $_SESSION['csrf_hapus_pelanggan'] = bin2hex(random_bytes(32));
+}
 $isAdminSemuaWilayahSalam = salamIsAdminSemuaWilayah();
 $isAdminWilayahSalam = !$isSuperAdminSalam
     && !$isAdminSemuaWilayahSalam
@@ -612,7 +616,8 @@ body.mode-biaya-instalasi #biaya-instalasi {
     #add-modal .col { flex: 1; }
     #add-modal label.small { display: block; color: #6c757d; font-size: 13px; margin-bottom: 6px; }
     #add-modal input[type="text"],
-    #add-modal input[type="number"] {
+    #add-modal input[type="number"],
+    #add-modal #add-merek-router {
         width: 100%;
         padding: 10px 12px;
         border-radius: 8px;
@@ -2923,7 +2928,7 @@ body.mode-biaya-instalasi #biaya-instalasi {
                             <div class="grid" style="margin-top:12px">
                                 <div class="col">
                                     <label class="small">Paket</label>
-                                    <input type="text" name="paket" placeholder="">
+                                    <input type="text" name="paket" placeholder="" required>
                                 </div>
                                 <div class="col">
                                     <label class="small">Nomor WhatsApp</label>
@@ -2948,6 +2953,21 @@ body.mode-biaya-instalasi #biaya-instalasi {
                             <div class="col" style="margin-top:12px">
                                 <label class="small" for="add-detail-alamat">Detail Alamat (opsional)</label>
                                 <input type="text" id="add-detail-alamat" name="detail_alamat" maxlength="255" placeholder="RT 003/RW 002, dekat balai desa" <?= $detailAlamatTersedia ? '' : 'disabled'; ?>>
+                            </div>
+                            <div class="grid" style="margin-top:12px">
+                                <div class="col">
+                                    <label class="small" for="add-merek-router">Merek Router (opsional)</label>
+                                    <select id="add-merek-router" name="merek_router">
+                                        <option value="">Pilih merek router</option>
+                                        <?php foreach (salamPilihanMerekRouter() as $merek): ?>
+                                            <option value="<?= htmlspecialchars($merek); ?>"><?= htmlspecialchars($merek); ?></option>
+                                        <?php endforeach; ?>
+                                    </select>
+                                </div>
+                                <div class="col">
+                                    <label class="small" for="add-keterangan-pelanggan">Keterangan Pelanggan (opsional)</label>
+                                    <input type="text" id="add-keterangan-pelanggan" name="keterangan_pelanggan" maxlength="500" value="">
+                                </div>
                             </div>
                             <div class="grid" style="margin-top:12px">
                                 <div class="col">
@@ -4054,11 +4074,10 @@ window.pulihkanBiayaInstalasi = async function(id) {
             });
         }
 
-        function confirmDelete(id, periode = currentPeriode) {
-            const is2025 = String(periode || '').startsWith('2025');
-            const confirmMsg = is2025
-                ? 'Yakin ingin menghapus data sisa tagihan 2025 untuk pelanggan ini?'
-                : 'Data yang dihapus tidak dapat dikembalikan. Yakin ingin melanjutkan?';
+        function confirmDelete(id, periode, target) {
+            const confirmMsg = target === 'riwayat'
+                ? 'Hapus tagihan periode ' + periode + ' dari riwayat?'
+                : 'Hapus pelanggan ini beserta tagihan yang belum dibayar? Penghapusan bersifat permanen.';
             Swal.fire({
                 title: 'Hapus data?',
                 text: confirmMsg,
@@ -4069,7 +4088,7 @@ window.pulihkanBiayaInstalasi = async function(id) {
                 reverseButtons: true
             }).then((result) => {
                 if (result.isConfirmed) {
-                    fetch('delete_salam.php?v=20260911-final', {
+                    fetch('delete_salam.php', {
                         method: 'POST',
                         credentials: 'same-origin',
                         cache: 'no-store',
@@ -4080,6 +4099,8 @@ window.pulihkanBiayaInstalasi = async function(id) {
                         body: new URLSearchParams({
                             id: String(id),
                             periode: String(periode || ''),
+                            target: target,
+                            csrf_token: <?= json_encode($_SESSION['csrf_hapus_pelanggan'] ?? ''); ?>,
                             confirmed: '1'
                         }).toString()
                     })
@@ -4437,6 +4458,9 @@ window.pulihkanBiayaInstalasi = async function(id) {
         document.getElementById('add-customer-form').addEventListener('submit', function(event) {
             event.preventDefault(); // Mencegah form submit cara biasa
 
+            this.elements.paket.value = this.elements.paket.value.trim();
+            if (!this.elements.paket.reportValidity()) return;
+
             const formData = new FormData(this);
             const submitButton = this.querySelector('button[type="submit"]');
             submitButton.disabled = true;
@@ -4517,6 +4541,7 @@ window.pulihkanBiayaInstalasi = async function(id) {
                             : (text || 'Terjadi kesalahan server saat import.');
                         const importError = new Error(message);
                         importError.details = data && Array.isArray(data.errors) ? data.errors : [];
+                        importError.totals = data;
                         throw importError;
                     }
 
@@ -4542,7 +4567,9 @@ window.pulihkanBiayaInstalasi = async function(id) {
                         `\nPelanggan berhasil: ${importedCustomers}` +
                         `\nRiwayat berhasil: ${importedHistory}` +
                         `\nPelanggan dilewati: ${Number(data.skipped || 0)}` +
-                        `\nRiwayat dilewati: ${Number(data.history_skipped || 0)}`;
+                        `\nRiwayat dilewati: ${Number(data.history_skipped || 0)}` +
+                        `\nPelanggan gagal: ${Number(data.failed || 0)}` +
+                        `\nRiwayat gagal: ${Number(data.history_failed || 0)}`;
 
                     if (errors.length > 0) {
                         detail += '\n\nCatatan:\n- ' + errors.slice(0, 10).join('\n- ');
@@ -4553,7 +4580,7 @@ window.pulihkanBiayaInstalasi = async function(id) {
                     }
 
                     Swal.fire({
-                        icon: (importedCustomers > 0 || importedHistory > 0) ? 'success' : 'warning',
+                        icon: Number(data.failed || 0) + Number(data.history_failed || 0) > 0 ? 'warning' : 'success',
                         title: 'Import Excel Selesai',
                         text: detail
                     });
@@ -4568,8 +4595,12 @@ window.pulihkanBiayaInstalasi = async function(id) {
                     }
                 })
                 .catch(error => {
+                    const totals = error.totals;
+                    const jumlahGagal = totals && (Number(totals.failed || 0) + Number(totals.history_failed || 0));
                     showImportFailure(
-                        error.message || 'Tidak dapat memproses file Excel.',
+                        (error.message || 'Tidak dapat memproses file Excel.') +
+                            (jumlahGagal ? ' Pelanggan gagal ' + Number(totals.failed || 0) +
+                                ', riwayat gagal ' + Number(totals.history_failed || 0) + '.' : ''),
                         error.details || []
                     );
                 })
