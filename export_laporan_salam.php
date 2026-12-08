@@ -1015,7 +1015,7 @@ $baseLaporanSql = "
         p.alamat,
         p.paket,
         p.tarif_langganan,
-        p.tagihan,
+        " . salamSqlNominalTagihanBerjalan() . " AS tagihan,
         p.status_bayar,
         p.status_pelanggan,
         p.waktu,
@@ -1053,12 +1053,7 @@ $baseLaporanSql = "
     FROM tagihan_salam t
     LEFT JOIN pelanggan_salam p ON p.id = t.pelanggan_id
     WHERE {$historyRangeSql}
-      AND NOT EXISTS (
-          SELECT 1
-          FROM pelanggan_salam p_berjalan
-          WHERE p_berjalan.id = t.pelanggan_id
-            AND DATE_FORMAT(p_berjalan.waktu, '%Y-%m') = DATE_FORMAT(t.periode, '%Y-%m')
-      )
+      AND " . salamSqlRiwayatTanpaDuplikat() . "
 ";
 
 $conditions = ['1 = 1'];

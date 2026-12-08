@@ -859,7 +859,7 @@ try {
                 // Pelanggan baru sudah mendapat baris berjalan dari trigger. Isi hanya master untuk periode yang sama.
                 salamImportQuery($koneksi, 'UPDATE pelanggan_salam SET langganan_selesai = ?, status_bayar = ?,
                     tagihan = ?, tanggal_bayar = ?, nominal_dibayar = ?, nomor_invoice = ? WHERE id = ?', [
-                    $jatuhTempo, $status, $status === 'Lunas' ? 0.0 : $nominal, $tanggalBayar, $dibayar, $invoice, $id,
+                    $jatuhTempo, $status, $nominal, $tanggalBayar, $dibayar, $invoice, $id,
                 ])->close();
             } else {
                 salamImportQuery($koneksi, 'INSERT INTO tagihan_salam

@@ -128,15 +128,7 @@ function salamNamaWilayahTampilan(?string $value): string
 
 function salamRequireLogin(): void
 {
-    $role = strtolower((string) ($_SESSION['role'] ?? ''));
-    if (empty($_SESSION['login']) || !in_array($role, ['admin', 'superadmin'], true)) {
-        header('Location: login.php');
-        exit;
-    }
-
-    if ($role === 'admin' && salamNormalisasiKunci($_SESSION['wilayah'] ?? '') === '') {
-        session_unset();
-        session_destroy();
+    if (!salamIsSuperAdmin()) {
         header('Location: login.php');
         exit;
     }

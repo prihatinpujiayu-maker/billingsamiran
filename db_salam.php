@@ -7,11 +7,15 @@ date_default_timezone_set('Asia/Jakarta');
 $host = 'localhost';
 $username = 'root';
 $password = '';
-$dbname = 'samiran';
+$explicitDatabase = getenv('BILLING_SAMIRAN_DB_NAME');
+$dbname = $explicitDatabase ?: 'samiran';
 
 $koneksi = @new mysqli($host, $username, $password, $dbname);
 
 if ($koneksi->connect_error) {
+    if ($explicitDatabase) {
+        throw new RuntimeException('Database Billing yang dikonfigurasi tidak dapat dibuka.');
+    }
     // Fallback ke billing_samiran jika nama database berbeda
     $altDb = ($dbname === 'billingpppoe') ? 'billing_samiran' : 'billingpppoe';
     $koneksi = @new mysqli($host, $username, $password, $altDb);

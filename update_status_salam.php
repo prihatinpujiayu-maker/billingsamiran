@@ -9,38 +9,40 @@ salamRequireLogin();
 
 $input = json_decode(file_get_contents('php://input'), true) ?: [];
 $id = (int) ($input['id'] ?? 0);
+$historyId = max(0, (int) ($input['history_id'] ?? 0));
 $status = (string) ($input['status'] ?? '');
-$periode = salamPeriodeYm($input['periode'] ?? date('Y-m'));
+$periode = (string) ($input['periode'] ?? date('Y-m'));
 
-if ($id <= 0 || !in_array($status, ['Lunas','Belum Lunas'], true)) {
+if ($id <= 0 || !preg_match('/^\d{4}-(0[1-9]|1[0-2])$/D', $periode) || !in_array($status, ['Lunas','Belum Lunas'], true)) {
     echo json_encode(['success'=>false,'message'=>'Data status tidak valid.']);
     exit;
 }
 
-$data = salamFindTagihanPeriode($koneksi, $id, $periode);
+$data = salamFindTagihanPeriode($koneksi, $id, $periode, $historyId);
 if (!$data) {
-    echo json_encode(['success'=>false,'message'=>'Tagihan periode tersebut tidak ditemukan atau bukan wilayah akun ini.']);
+    echo json_encode(['success'=>false,'message'=>'Tagihan tidak ditemukan atau terdapat beberapa baris. Pilih kembali baris yang dimaksud dari Dashboard.']);
     exit;
 }
 
-$ok = salamUpdateStatusTagihanPeriode($koneksi, $id, $periode, $status);
+$ok = salamUpdateStatusTagihanPeriode($koneksi, $id, $periode, $status, $historyId);
 if (!$ok) {
     echo json_encode(['success'=>false,'message'=>'Status pembayaran gagal diperbarui.']);
     exit;
 }
 
-$updated = salamFindTagihanPeriode($koneksi, $id, $periode);
+$updated = salamFindTagihanPeriode($koneksi, $id, $periode, $historyId);
 $response = ['success'=>true,'message'=>'Status pembayaran diperbarui.','receipt'=>[
     'nama'=>$updated['nama'] ?? '-',
     'id_pelanggan'=>$updated['id_pelanggan'] ?? '-',
     'paket'=>$updated['paket'] ?? '-',
-    'periode'=>substr($periode, 0, 4) === '2025' || substr((string)($updated['waktu'] ?? ''), 0, 4) === '2025' ? 'Sisa Tagihan 2025' : salamBulananIndonesia($updated['waktu'] ?? null, false),
+    'periode'=>substr($periode, 0, 4) === '2025' || substr((string)($updated['waktu'] ?? ''), 0, 4) === '2025' ? 'Sisa Tagihan 2025 ? ' . $updated['waktu'] . ' ? #' . $updated['tagihan_riwayat_id'] : salamBulananIndonesia($updated['waktu'] ?? null, false),
     'masa_aktif'=>salamBulananIndonesia($updated['langganan_selesai'] ?? null, true),
     'tanggal_bayar'=>salamBulananIndonesia($updated['tanggal_bayar'] ?? null, true),
     'nominal'=>salamRupiah($updated['nominal_dibayar'] ?? 0),
     'nama_layanan'=>salamNamaLayananUntukAlamat($updated['alamat'] ?? ''),
     'wilayah'=>salamNamaWilayahTampilan($updated['alamat'] ?? ''),
     'periode_ym'=>$periode,
+    'history_id'=>$updated['tagihan_riwayat_id'] ?? null,
 ]];
 $receipt = $response['receipt'];
 $config = salamConfigPembayaranBilling();

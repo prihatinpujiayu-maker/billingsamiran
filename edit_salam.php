@@ -29,7 +29,11 @@ if (!$masterData) {
     exit('Data pelanggan tidak ditemukan atau bukan wilayah akun ini.');
 }
 $requestedPeriode = salamPeriodeYm($_GET['periode'] ?? ($masterData['waktu'] ?? date('Y-m')));
-$data = salamFindTagihanPeriode($koneksi, $id, $requestedPeriode);
+$historyId = max(0, (int) ($_GET['history_id'] ?? 0));
+$data = salamFindTagihanPeriode($koneksi, $id, $requestedPeriode, $historyId);
+if ($historyId > 0 && !$data) {
+    exit('Baris tagihan tidak ditemukan. Pilih kembali dari Dashboard.');
+}
 $profilSaja = $data === null;
 $data ??= $masterData;
 $konteksForm = $profilSaja ? 'profil' : $data['sumber_data'];
@@ -43,18 +47,38 @@ $riwayatPaket = salamGetSemuaRiwayatPaket($koneksi, $id);
 $riwayatDiskon = salamGetSemuaDiskonPelanggan($koneksi, $id);
 
 $requestedYm = salamPeriodeYm($requestedPeriode ?? ($data['waktu'] ?? date('Y-m')));
-$stmtCurDisk = $koneksi->prepare("SELECT * FROM diskon_pelanggan_salam WHERE pelanggan_id = ? AND periode = ? LIMIT 1");
+$stmtCurDisk = $koneksi->prepare("SELECT * FROM diskon_pelanggan_salam WHERE pelanggan_id = ? AND periode = ?");
 $diskonPeriodeIni = null;
+$diskonAmbigu = false;
 if ($stmtCurDisk) {
     $stmtCurDisk->bind_param('is', $id, $requestedYm);
     $stmtCurDisk->execute();
-    $diskonPeriodeIni = $stmtCurDisk->get_result()->fetch_assoc();
+    $diskonRows = $stmtCurDisk->get_result();
+    $diskonAmbigu = $diskonRows->num_rows > 1;
+    $diskonPeriodeIni = $diskonRows->num_rows === 1 ? $diskonRows->fetch_assoc() : null;
     $stmtCurDisk->close();
 }
 $tarifTersimpan = (float) ($data['tarif_langganan'] ?? $data['tagihan'] ?? 0);
 $tarifNormalPeriode = (float) ($diskonPeriodeIni['tarif_normal'] ?? $tarifTersimpan);
 $statusBayarTersimpan = (string) ($data['status_bayar'] ?? 'Belum Lunas');
-$tagihanForm = $isHistorical ? ($data['nominal_tagihan_asli'] ?? 0) : ($data['tagihan'] ?? 0);
+$bolehDiskon = !$profilSaja && !$diskonAmbigu && substr($requestedPeriode, 0, 4) !== '2025'
+    && $statusBayarTersimpan === 'Belum Lunas' && (float) ($data['nominal_dibayar'] ?? 0) <= 0;
+if ($isHistorical && $bolehDiskon) {
+    $stmt = $koneksi->prepare("SELECT COUNT(*) FROM tagihan_salam WHERE pelanggan_id=? AND DATE_FORMAT(periode,'%Y-%m')=?");
+    $stmt->execute([$id, $requestedPeriode]);
+    $bolehDiskon = (int) $stmt->get_result()->fetch_row()[0] === 1;
+    $stmt->close();
+}
+$tagihanForm = $data['nominal_tagihan_asli'] ?? $data['tagihan'] ?? 0;
+$sisaTagihanPilihan = max(0, (float) $tagihanForm - (float) ($data['nominal_dibayar'] ?? 0));
+$tunggakanSebelumnya = 0.0;
+if (!$profilSaja) {
+    foreach (salamListTunggakanPelanggan($koneksi, $id) as $tunggakan) {
+        if ($tunggakan['periode'] < $requestedPeriode) {
+            $tunggakanSebelumnya += $tunggakan['nominal'];
+        }
+    }
+}
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['update'])) {
     $nama = trim((string) ($_POST['nama'] ?? ''));
@@ -69,9 +93,14 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['update'])) {
     $tanggalEfektifPaket = trim((string) ($_POST['tanggal_efektif_paket'] ?? ''));
     $tagihanPeriode = filter_var($_POST['tagihan'] ?? '', FILTER_VALIDATE_FLOAT);
     $tarif = $isHistorical ? $tarifTersimpan : filter_var($_POST['tarif_langganan'] ?? $tarifTersimpan, FILTER_VALIDATE_FLOAT);
-    $nominalDiskonInput = (float) str_replace(',', '.', (string) ($_POST['nominal_diskon'] ?? 0));
-    $keteranganDiskonInput = trim((string) ($_POST['keterangan_diskon'] ?? ''));
+    $nominalDiskonInput = (float) str_replace(',', '.', (string) ($_POST['nominal_diskon'] ?? ($diskonPeriodeIni['nominal_diskon'] ?? 0)));
+    $keteranganDiskonInput = trim((string) ($_POST['keterangan_diskon'] ?? ($diskonPeriodeIni['keterangan'] ?? '')));
     $nominalDiskonBerubah = $nominalDiskonInput !== (float) ($diskonPeriodeIni['nominal_diskon'] ?? 0);
+    $diskonBerubah = $nominalDiskonBerubah
+        || $keteranganDiskonInput !== (string) ($diskonPeriodeIni['keterangan'] ?? '');
+    if ($diskonBerubah && (!$bolehDiskon || $nominalDiskonInput < 0)) {
+        $errorMessage = 'Diskon belum dapat diubah pada tagihan ini. Tinjau status pembayaran dan catatan periode.';
+    }
     $statusForm = $_POST['status_bayar_awal'] ?? $statusBayarTersimpan;
     if (!$profilSaja && $statusForm !== $statusBayarTersimpan) {
         $errorMessage = 'Status pembayaran sudah berubah. Buka ulang formulir dan coba lagi.';
@@ -112,18 +141,44 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['update'])) {
         } elseif (salamPeriodeYm($periodeTagihan, $requestedPeriode) !== $requestedPeriode) {
             $errorMessage = 'Periode riwayat tidak dapat dipindahkan. Pilih periode dari Dashboard.';
         } else {
-            $stmtHistory = $koneksi->prepare("UPDATE tagihan_salam
-                SET nominal_tagihan = ?, tanggal_jatuh_tempo = ?,
-                    tanggal_bayar = CASE WHEN status_bayar = ? THEN tanggal_bayar WHEN ? = 'Lunas' THEN NOW() ELSE NULL END,
-                    nominal_dibayar = CASE WHEN status_bayar = ? THEN nominal_dibayar WHEN ? = 'Lunas' THEN ? ELSE NULL END,
-                    status_bayar = ?
-                WHERE id = ?");
-            $stmtHistory->bind_param('dsssssdsi', $tagihanPeriode, $masaAktifSampai, $statusBayar, $statusBayar,
-                $statusBayar, $statusBayar, $tagihanPeriode, $statusBayar, $historyId);
-            $okHistory = $stmtHistory->execute();
-            $historyError = $stmtHistory->error;
-            $stmtHistory->close();
-            if ($okHistory) {
+            if ($diskonBerubah) {
+                $tagihanPeriode = max(0, $tarifNormalPeriode - $nominalDiskonInput);
+            }
+            $koneksi->begin_transaction();
+            try {
+                $lock = $koneksi->prepare('SELECT nominal_tagihan, status_bayar FROM tagihan_salam WHERE id=? FOR UPDATE');
+                $lock->execute([$historyId]);
+                $aktual = $lock->get_result()->fetch_assoc();
+                $lock->close();
+                if (!$aktual || $aktual['status_bayar'] !== $statusBayarTersimpan
+                    || (float) $aktual['nominal_tagihan'] !== (float) $tagihanForm) {
+                    throw new RuntimeException('Tagihan sudah berubah. Buka ulang formulir.');
+                }
+                $stmtHistory = $koneksi->prepare("UPDATE tagihan_salam
+                    SET nominal_tagihan = ?, tanggal_jatuh_tempo = ?,
+                        tanggal_bayar = CASE WHEN status_bayar = ? THEN tanggal_bayar WHEN ? = 'Lunas' THEN NOW() ELSE NULL END,
+                        nominal_dibayar = CASE WHEN status_bayar = ? THEN nominal_dibayar WHEN ? = 'Lunas' THEN ? ELSE NULL END,
+                        status_bayar = ?
+                    WHERE id = ?");
+                $stmtHistory->bind_param('dsssssdsi', $tagihanPeriode, $masaAktifSampai, $statusBayar, $statusBayar,
+                    $statusBayar, $statusBayar, $tagihanPeriode, $statusBayar, $historyId);
+                $okHistory = $stmtHistory->execute();
+                $stmtHistory->close();
+                if (!$okHistory || ($diskonBerubah && !salamCatatDiskonPelanggan($koneksi, [
+                    'pelanggan_id' => $id,
+                    'id_pelanggan' => $data['id_pelanggan'],
+                    'nama_pelanggan' => $data['nama'],
+                    'periode' => $requestedPeriode,
+                    'nominal_diskon' => $nominalDiskonInput,
+                    'keterangan' => $keteranganDiskonInput,
+                    'tarif_normal' => $tarifNormalPeriode,
+                    'tarif_setelah_diskon' => $tagihanPeriode,
+                    'admin_nama' => $_SESSION['username'] ?? 'Admin',
+                    'sumber' => 'manual',
+                ]))) {
+                    throw new RuntimeException('Tagihan atau diskon gagal disimpan.');
+                }
+                $koneksi->commit();
                 if ($isModal) {
                     ?>
                     <!doctype html><html lang="id"><head><meta charset="utf-8"><style>
@@ -138,8 +193,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['update'])) {
                 }
                 header('Location: dashboard_salam.php');
                 exit;
+            } catch (Throwable $error) {
+                $koneksi->rollback();
+                error_log($error->getMessage());
+                $errorMessage = 'Riwayat tagihan gagal disimpan. Muat ulang formulir dan coba lagi.';
             }
-            $errorMessage = 'Riwayat tagihan gagal diperbarui' . ($historyError !== '' ? ': ' . $historyError : '.');
         }
     }
 
@@ -156,8 +214,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['update'])) {
         $errorMessage = 'Masa aktif sampai tidak boleh lebih awal dari periode tagihan.';
     } else {
         $tarifBerubah = !$profilSaja && abs($tarif - $tarifTersimpan) > 0.01;
-        $dasarDiskon = $tarifBerubah ? $tarif : $tarifNormalPeriode;
-        if (!$profilSaja && ($nominalDiskonBerubah || ($tarifBerubah && $nominalDiskonInput > 0))) {
+        $dasarDiskon = ($tarifBerubah || $nominalDiskonBerubah) ? $tarif : $tarifNormalPeriode;
+        if (!$profilSaja && ($nominalDiskonBerubah || ($bolehDiskon && $tarifBerubah && $nominalDiskonInput > 0))) {
             $tagihanPeriode = max(0, $dasarDiskon - $nominalDiskonInput);
         }
 
@@ -169,7 +227,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['update'])) {
                     alamat = ?, paket = ?, tarif_langganan = ?, waktu = ?, langganan_selesai = ?,
                     tanggal_bayar = CASE WHEN status_bayar = ? THEN tanggal_bayar WHEN ? = 'Lunas' THEN NOW() ELSE NULL END,
                     nominal_dibayar = CASE WHEN status_bayar = ? THEN nominal_dibayar WHEN ? = 'Lunas' THEN ? ELSE NULL END,
-                    tagihan = CASE WHEN ? = 'Lunas' THEN 0 ELSE ? END,
+                    tagihan = ?,
                     status_bayar = ?
                 WHERE id = ?";
 
@@ -185,7 +243,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['update'])) {
             if (!$koneksi->begin_transaction()) {
                 throw new RuntimeException('Gagal memulai penyimpanan pelanggan.');
             }
-            $cek = $koneksi->prepare('SELECT id_pelanggan FROM pelanggan_salam WHERE id = ? FOR UPDATE');
+            $cek = $koneksi->prepare('SELECT id_pelanggan, waktu, tagihan, status_bayar, nominal_dibayar FROM pelanggan_salam WHERE id = ? FOR UPDATE');
             if (!$cek || !$cek->execute([$id])) {
                 throw new RuntimeException('Nomor pelanggan gagal diperiksa.');
             }
@@ -194,14 +252,19 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['update'])) {
             if (!$nomorAktual) {
                 throw new RuntimeException('Data pelanggan sudah tidak tersedia.');
             }
+            if (!$profilSaja && ($nomorAktual['waktu'] !== $data['waktu']
+                || $nomorAktual['status_bayar'] !== $statusBayarTersimpan
+                || (float) $nomorAktual['tagihan'] !== (float) $data['tagihan'])) {
+                throw new RuntimeException('Tagihan sudah berubah. Buka ulang formulir.');
+            }
             salamPastikanNomorPelangganUnik($koneksi, $idPelanggan, $id, trim((string) $nomorAktual['id_pelanggan']));
             $stmt = $koneksi->prepare($sql);
             if ($stmt && $profilSaja) {
                 $stmt->bind_param('ssssssi', $nama, $idPelanggan, $kode, $nomor, $alamat, $paket, $id);
             } elseif ($stmt) {
-                $stmt->bind_param('ssssssdssssssdsdsi', $nama, $idPelanggan, $kode, $nomor,
+                $stmt->bind_param('ssssssdssssssddsi', $nama, $idPelanggan, $kode, $nomor,
                     $alamat, $paket, $tarif, $periodeTagihan, $masaAktifSampai, $statusBayar, $statusBayar,
-                    $statusBayar, $statusBayar, $tagihanPeriode, $statusBayar, $tagihanPeriode, $statusBayar, $id);
+                    $statusBayar, $statusBayar, $tagihanPeriode, $tagihanPeriode, $statusBayar, $id);
             }
             if (!$stmt || !$stmt->execute()) {
                 throw new RuntimeException($stmt ? $stmt->error : $koneksi->error);
@@ -262,7 +325,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['update'])) {
             $diskonPerluDisimpan = $nominalDiskonBerubah || $tarifBerubah
                 || $keteranganDiskonInput !== (string) ($diskonPeriodeIni['keterangan'] ?? '')
                 || $periodeYmFinal !== $requestedYm;
-            if (!$profilSaja && $adaDiskon && $diskonPerluDisimpan) {
+            if ($bolehDiskon && $adaDiskon && $diskonPerluDisimpan) {
                 if (!salamCatatDiskonPelanggan($koneksi, [
                     'pelanggan_id' => $id,
                     'id_pelanggan' => $idPelanggan ?: ($data['id_pelanggan'] ?? ''),
@@ -277,7 +340,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['update'])) {
                 ])) {
                     throw new RuntimeException('Catatan diskon gagal disimpan.');
                 }
-            } elseif (!$profilSaja && !$adaDiskon && $diskonPeriodeIni && $periodeYmFinal === $requestedYm) {
+            } elseif ($bolehDiskon && !$adaDiskon && $diskonPeriodeIni && $periodeYmFinal === $requestedYm) {
                 $delDisk = $koneksi->prepare("DELETE FROM diskon_pelanggan_salam WHERE pelanggan_id = ? AND periode = ?");
                 if (!$delDisk || !$delDisk->execute([$id, $periodeYmFinal])) {
                     throw new RuntimeException('Catatan diskon gagal dihapus.');
@@ -582,6 +645,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['update'])) {
                 <?php if (!$profilSaja): ?>
                 <div style="margin-top:18px;padding-top:14px;border-top:1px solid #e6eef6;">
                     <div style="font-weight:700;color:#2c3e50;margin-bottom:10px;">Tagihan</div>
+                    <p class="note">
+                        Dibayar <?= htmlspecialchars(salamRupiah($data['nominal_dibayar'] ?? 0)); ?> ?
+                        Sisa periode ini <?= htmlspecialchars(salamRupiah($sisaTagihanPilihan)); ?> ?
+                        Tunggakan sebelumnya <?= htmlspecialchars(salamRupiah($tunggakanSebelumnya)); ?> ?
+                        <strong>Total kewajiban <?= htmlspecialchars(salamRupiah($sisaTagihanPilihan + $tunggakanSebelumnya)); ?></strong>
+                    </p>
                 <div class="grid" style="margin-top:12px">
                     <div class="col">
                         <label class="small">Periode Tagihan</label>
@@ -625,16 +694,16 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['update'])) {
                         </label>
                         <input type="number" id="nominal_diskon" name="nominal_diskon" 
                                value="<?= htmlspecialchars((string) ($diskonPeriodeIni['nominal_diskon'] ?? '')); ?>" 
-                               min="0" step="1000" placeholder="0" style="border-color:#d8b4fe;">
+                               min="0" step="0.01" placeholder="0" style="border-color:#d8b4fe;" <?= $bolehDiskon ? '' : 'readonly'; ?>>
                     </div>
                     <div class="col">
                         <label class="small" style="font-weight:700;color:#6b21a8;">Keterangan / Alasan Diskon</label>
                         <input type="text" name="keterangan_diskon" id="keterangan_diskon" 
                                value="<?= htmlspecialchars((string) ($diskonPeriodeIni['keterangan'] ?? '')); ?>" 
-                               placeholder="Contoh: Rp20.000 / Promo khusus / Keringanan" style="border-color:#d8b4fe;">
+                               placeholder="Contoh: Rp20.000 / Promo khusus / Keringanan" style="border-color:#d8b4fe;" <?= $bolehDiskon ? '' : 'readonly'; ?>>
                     </div>
                     <div class="col-12 note" style="color:#7e22ce;margin-top:6px;width:100%;">
-                        <i class="fas fa-info-circle"></i> <strong>Catatan Diskon:</strong> Diskon mengurangi tagihan pada periode ini dan dicatat terpisah dari Upgrade/Downgrade.
+                        <i class="fas fa-info-circle"></i> <strong>Catatan Diskon:</strong> <?= $isHistorical ? 'Perubahan diskon berlaku pada tagihan yang dipilih.' : 'Diskon berlaku mulai periode ini dan berlanjut hingga diubah atau dicabut. Isi Rp0 untuk mencabut diskon.'; ?>
                     </div>
                 </div>
 
@@ -862,11 +931,13 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['update'])) {
                                             <td style="padding:8px 10px;color:#334155;font-style:italic;"><?= htmlspecialchars((string)($dItem['keterangan'] ?: '-')); ?></td>
                                             <td style="padding:8px 10px;color:#64748b;font-size:11px;white-space:nowrap;"><?= htmlspecialchars((string)($dItem['admin_nama'] ?: 'Sistem (Data Billing)')); ?></td>
                                             <td style="padding:8px 10px;white-space:nowrap;text-align:center;">
+                                                <?php if ($bolehDiskon && !$isHistorical && $dItem['periode'] === $requestedYm): ?>
                                                 <button type="button" class="btn-action-icon btn-delete-item" 
                                                         onclick="hapusDiskonPelanggan(<?= (int)($dItem['id'] ?? 0); ?>, '<?= htmlspecialchars(addslashes((string)$tglPeriode)); ?>')" 
-                                                        title="Hapus Catatan Diskon">
+                                                        title="Cabut Diskon">
                                                     <i class="fas fa-trash-alt"></i>
                                                 </button>
+                                                <?php endif; ?>
                                             </td>
                                         </tr>
                                         <?php endforeach; ?>
@@ -930,22 +1001,15 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['update'])) {
     const tagihan = document.getElementById('tagihan');
     const tarif = document.getElementById('tarif-langganan');
     const diskon = document.getElementById('nominal_diskon');
-    if (!status || !tagihan || !tarif || !diskon) return;
-
-    const awalLunas = <?= json_encode($statusBayarTersimpan === 'Lunas'); ?>;
-    const tarifDiskonAwal = <?= json_encode($tarifNormalPeriode); ?>;
-    const tarifAwal = <?= json_encode($tarifTersimpan); ?>;
+    if (!status || !tagihan || !diskon || diskon.readOnly) return;
+    const tarifHistoris = <?= json_encode($tarifNormalPeriode); ?>;
     function hitungTagihan() {
-        const tarifBaru = Number(tarif.value || 0);
-        const dasarDiskon = tarifBaru === tarifAwal ? tarifDiskonAwal : tarifBaru;
+        const dasarDiskon = tarif ? Number(tarif.value || 0) : tarifHistoris;
         tagihan.value = Math.max(0, dasarDiskon - Number(diskon.value || 0));
     }
 
-    status.addEventListener('change', function () {
-        if (awalLunas && this.value === 'Belum Lunas' && Number(tagihan.value) === 0) hitungTagihan();
-    });
     diskon.addEventListener('input', hitungTagihan);
-    tarif.addEventListener('input', function () {
+    tarif?.addEventListener('input', function () {
         if (Number(diskon.value) > 0) hitungTagihan();
     });
 })();
@@ -1293,13 +1357,13 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['update'])) {
         if (!id || id <= 0) return;
 
         Swal.fire({
-            title: 'Hapus Catatan Diskon?',
-            text: `Potongan diskon untuk periode ${periodeLabel} akan dihapus secara permanen.`,
+            title: 'Cabut Diskon?',
+            text: `Tagihan periode ${periodeLabel} dan periode berikutnya akan kembali ke tarif normal.`,
             icon: 'warning',
             showCancelButton: true,
             confirmButtonColor: '#dc2626',
             cancelButtonColor: '#64748b',
-            confirmButtonText: 'Ya, Hapus Diskon',
+            confirmButtonText: 'Ya, Cabut Diskon',
             cancelButtonText: 'Batal'
         }).then(result => {
             if (result.isConfirmed) {

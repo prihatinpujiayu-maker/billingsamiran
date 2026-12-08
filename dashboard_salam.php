@@ -2761,6 +2761,48 @@ body.mode-biaya-instalasi #biaya-instalasi {
     display: inline-block !important;
     white-space: nowrap !important;
 }
+.arrears-toggle {
+    border: 0;
+    font-family: inherit;
+    cursor: pointer;
+}
+.arrears-popover {
+    position: fixed;
+    z-index: 1000;
+    box-sizing: border-box;
+    width: max-content;
+    max-width: min(320px, calc(100vw - 16px));
+    padding: 4px;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    background: #fff;
+    color: var(--dark);
+    border: 1px solid #e6eef6;
+    border-radius: 8px;
+    box-shadow: 0 8px 24px rgba(15, 23, 42, .16);
+}
+.arrears-item {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 12px;
+    width: 100%;
+    min-height: 36px;
+    padding: 6px 8px;
+    border: 0;
+    border-radius: 6px;
+    background: transparent;
+    color: inherit;
+    font: inherit;
+    font-size: 13px;
+    text-align: left;
+    cursor: pointer;
+}
+.arrears-item:hover, .arrears-item:focus-visible { background: #f1f5f9; }
+.arrears-item strong { white-space: nowrap; text-align: right; }
+@media (pointer: coarse) {
+    .arrears-item { min-height: 44px; }
+}
 
 #table-container .modern-table .bill-amount-cell .tagihan-diskon-note {
     display: block !important;
@@ -2982,7 +3024,7 @@ body.mode-biaya-instalasi #biaya-instalasi {
                             <div class="grid" style="margin-top:12px;background:#faf5ff;padding:12px;border-radius:8px;border:1px solid #f3e8ff;">
                                 <div class="col">
                                     <label class="small" style="font-weight:700;color:#6b21a8;">🏷️ Potongan Diskon (Rp) <span style="font-weight:400;color:#9333ea;font-size:11px;">(opsional)</span></label>
-                                    <input type="number" name="nominal_diskon" min="0" step="1000" placeholder="0" style="border-color:#d8b4fe;">
+                                    <input type="number" name="nominal_diskon" min="0" step="0.01" placeholder="0" style="border-color:#d8b4fe;">
                                 </div>
                                 <div class="col">
                                     <label class="small" style="font-weight:700;color:#6b21a8;">Keterangan / Alasan Diskon</label>
@@ -3461,7 +3503,7 @@ body.mode-biaya-instalasi #biaya-instalasi {
     <script>
         // Modal logic (unchanged)
         function createEditModalIfNeeded() { if (document.getElementById('edit-modal')) return; const modal = document.createElement('div'); modal.id = 'edit-modal'; modal.innerHTML = `<div class="backdrop"></div><div class="modal-box"><div class="modal-header"><div class="modal-title">Edit Tagihan</div><button class="modal-close" onclick="closeEditModal()"><i class="fas fa-times"></i></button></div><iframe id="edit-iframe" class="modal-iframe" src="about:blank"></iframe></div>`; modal.querySelector('.backdrop').addEventListener('click', closeEditModal); document.body.appendChild(modal); document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeEditModal(); }); }
-        function openEditModal(id, periode = currentPeriode) { createEditModalIfNeeded(); const modal = document.getElementById('edit-modal'); const iframe = document.getElementById('edit-iframe'); iframe.src = `edit_salam.php?id=${id}&periode=${encodeURIComponent(periode)}&modal=1`; modal.classList.add('open'); }
+        function openEditModal(id, periode = currentPeriode, historyId = 0) { createEditModalIfNeeded(); const modal = document.getElementById('edit-modal'); const iframe = document.getElementById('edit-iframe'); iframe.src = `edit_salam.php?id=${id}&periode=${encodeURIComponent(periode)}&history_id=${historyId}&modal=1`; modal.classList.add('open'); }
         function closeEditModal() { const modal = document.getElementById('edit-modal'); if (!modal) return; modal.classList.remove('open'); setTimeout(() => { document.getElementById('edit-iframe').src = 'about:blank'; loadData(currentPage, currentSearch, currentFilter); loadStats(); }, 320); }
         window.addEventListener('message', (e) => { try { const data = JSON.parse(e.data); if (data && data.action === 'close') closeEditModal(); } catch (err) {} });
         
@@ -3668,6 +3710,97 @@ window.pulihkanBiayaInstalasi = async function(id) {
         let currentFilter = "all"; // Filter status
         let currentWilayah = "all"; // Khusus Super Admin
         let currentPeriode = <?= json_encode(date('Y-m')); ?>; // Periode tagihan yang sedang dikelola
+        let arrearsTarget = null;
+        let arrearsPopover = null;
+        let arrearsAnchor = null;
+        let billingRequest = 0;
+        let billingSearchTimeout;
+
+        function closeArrearsPopover(restoreFocus = false) {
+            if (!arrearsPopover) return;
+            arrearsPopover.remove();
+            arrearsAnchor.setAttribute('aria-expanded', 'false');
+            arrearsAnchor.removeAttribute('aria-controls');
+            if (restoreFocus) arrearsAnchor.focus();
+            arrearsPopover = null;
+            arrearsAnchor = null;
+        }
+
+        function positionArrearsPopover() {
+            if (!arrearsPopover) return;
+            const viewport = window.visualViewport;
+            const left = viewport?.offsetLeft ?? 0;
+            const top = viewport?.offsetTop ?? 0;
+            const right = left + (viewport?.width ?? document.documentElement.clientWidth);
+            const bottom = top + (viewport?.height ?? document.documentElement.clientHeight);
+            const anchor = arrearsAnchor.getBoundingClientRect();
+            const gap = 6;
+            const margin = 8;
+            arrearsPopover.style.maxWidth = `${Math.max(0, right - left - 2 * margin)}px`;
+            const below = bottom - anchor.bottom - gap - margin;
+            const above = anchor.top - top - gap - margin;
+            const desiredHeight = Math.min(240, arrearsPopover.scrollHeight + 2);
+            const placeBelow = below >= desiredHeight || below >= above;
+            arrearsPopover.style.maxHeight = `${Math.max(0, Math.min(240, placeBelow ? below : above))}px`;
+            const box = arrearsPopover.getBoundingClientRect();
+            arrearsPopover.style.left = `${Math.max(left + margin, Math.min(anchor.left, right - box.width - margin))}px`;
+            arrearsPopover.style.top = `${placeBelow ? anchor.bottom + gap : anchor.top - box.height - gap}px`;
+        }
+
+        function openArrearsPeriod(item) {
+            const [year, month] = item.dataset.period.split('-');
+            const yearSelect = document.getElementById('periode-tahun');
+            const monthSelect = document.getElementById('periode-bulan');
+            const search = document.getElementById('search');
+            clearTimeout(billingSearchTimeout);
+            search.value = arrearsAnchor.dataset.search;
+            currentSearch = search.value;
+            arrearsTarget = { customer: arrearsAnchor.dataset.customer, history: item.dataset.history, reveal: true };
+            closeArrearsPopover(true);
+            yearSelect.value = year;
+            syncPeriodFromSelectors(false);
+            if (year !== '2025') monthSelect.value = month;
+            syncPeriodFromSelectors(false);
+            const wilayah = document.getElementById('wilayah-filter');
+            if (wilayah) wilayah.value = 'all';
+            currentWilayah = 'all';
+            filterByStatus('all');
+            loadStats();
+        }
+
+        document.addEventListener('click', event => {
+            const trigger = event.target.closest('.arrears-toggle');
+            if (trigger) {
+                const wasOpen = trigger === arrearsAnchor;
+                closeArrearsPopover();
+                if (wasOpen) return;
+                arrearsAnchor = trigger;
+                arrearsPopover = document.createElement('div');
+                arrearsPopover.id = 'billing-arrears-popover';
+                arrearsPopover.className = 'arrears-popover';
+                arrearsPopover.setAttribute('role', 'group');
+                arrearsPopover.setAttribute('aria-label', 'Rincian tunggakan');
+                arrearsPopover.append(trigger.parentElement.querySelector('.arrears-items').content.cloneNode(true));
+                document.body.append(arrearsPopover);
+                trigger.setAttribute('aria-expanded', 'true');
+                trigger.setAttribute('aria-controls', arrearsPopover.id);
+                positionArrearsPopover();
+                arrearsPopover.querySelector('button').focus({ preventScroll: true });
+            } else if (arrearsPopover?.contains(event.target)) {
+                const item = event.target.closest('.arrears-item');
+                if (item) openArrearsPeriod(item);
+            } else {
+                closeArrearsPopover();
+            }
+        });
+        document.addEventListener('keydown', event => {
+            if (event.key === 'Escape' && arrearsPopover) closeArrearsPopover(true);
+        });
+        window.addEventListener('resize', positionArrearsPopover);
+        window.visualViewport?.addEventListener('resize', positionArrearsPopover);
+        window.addEventListener('scroll', event => {
+            if (event.target !== arrearsPopover) closeArrearsPopover();
+        }, true);
 
         // Fungsi BARU untuk menangani filter
         function filterByStatus(status) {
@@ -3716,6 +3849,9 @@ window.pulihkanBiayaInstalasi = async function(id) {
 
         // Fungsi loadData DIMODIFIKASI untuk menyertakan parameter filter
         function loadData(page, search = "", filter = "all") {
+            closeArrearsPopover();
+            const request = ++billingRequest;
+            if (search !== currentSearch) arrearsTarget = null;
             // remember current page so other actions (like closing edit modal) can reload the same page
             currentPage = page;
             currentSearch = search;
@@ -3725,25 +3861,40 @@ window.pulihkanBiayaInstalasi = async function(id) {
             // Tambahkan parameter &filter= ke URL fetch
             const fetchUrl = `get_data_salam.php?page=${page}&limit=${itemsPerPage}&search=${encodeURIComponent(search)}&filter=${encodeURIComponent(filter)}&wilayah=${encodeURIComponent(currentWilayah)}&periode=${encodeURIComponent(currentPeriode)}`;
 
-            fetch(fetchUrl)
+            const exact = arrearsTarget
+                ? `&pelanggan_id=${encodeURIComponent(arrearsTarget.customer)}&history_id=${encodeURIComponent(arrearsTarget.history)}`
+                : '';
+            fetch(fetchUrl + exact)
                 .then(response => response.json())
                 .then(data => {
-                    document.getElementById('table-container').innerHTML = data.table;
+                    if (request !== billingRequest) return;
+                    const table = document.getElementById('table-container');
+                    table.innerHTML = data.table;
                     renderPagination(data.totalPages, page);
+                    if (arrearsTarget?.reveal) {
+                        arrearsTarget.reveal = false;
+                        const row = table.querySelector('tbody tr');
+                        if (row) {
+                            row.tabIndex = -1;
+                            row.focus({ preventScroll: true });
+                            row.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+                        }
+                    }
                 })
                 .catch(err => {
+                    if (request !== billingRequest) return;
                     document.getElementById('table-container').innerHTML = `<div style="padding: 40px; text-align: center; color: var(--danger);">Error memuat data.</div>`;
                 });
         }
         
-        function updateStatus(id, currentStatus, periode = currentPeriode) {
+        function updateStatus(id, currentStatus, periode = currentPeriode, historyId = 0) {
             const newStatus = currentStatus === 'Lunas' ? 'Belum Lunas' : 'Lunas';
             Swal.fire({
                 title: 'Konfirmasi Perubahan Status', text: `Anda yakin ingin mengubah status menjadi "${newStatus}"?`, icon: 'warning', showCancelButton: true,
                 confirmButtonColor: '#3085d6', cancelButtonColor: '#d33', confirmButtonText: 'Ya, ubah!', cancelButtonText: 'Batal'
             }).then((result) => {
                 if (result.isConfirmed) {
-                    fetch('update_status_salam.php', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id: id, status: newStatus, periode: periode }) })
+                    fetch('update_status_salam.php', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id: id, status: newStatus, periode: periode, history_id: historyId }) })
                     .then(response => response.json())
                     .then(data => {
                         if (data.success) {
@@ -3899,6 +4050,7 @@ window.pulihkanBiayaInstalasi = async function(id) {
                 document.getElementById('label-belum-lunas-periode').textContent = `Belum Lunas ${periodeLabelDashboard(currentPeriode)}`;
             }
             if (reload) {
+                if (arrearsTarget) arrearsTarget.history = 0;
                 currentPage = 1;
                 loadData(currentPage, currentSearch, currentFilter);
                 loadStats();
@@ -3971,7 +4123,7 @@ window.pulihkanBiayaInstalasi = async function(id) {
             Swal.fire({icon:'info',title:'Tidak ada tagihan tertunggak',text:'Pelanggan ini tidak memiliki tagihan belum lunas pada periode sebelumnya atau periode yang dipilih.'});
         }
 
-        function sendReceipt(id, tujuan, currentStatus, periode = currentPeriode) {
+        function sendReceipt(id, tujuan, currentStatus, periode = currentPeriode, historyId = 0) {
             const nomorWhatsApp = normaliseWhatsAppNumber(tujuan);
             if (!nomorWhatsApp) {
                 Swal.fire({icon:'error', title:'Nomor WhatsApp tidak valid', text:'Isi nomor pelanggan dengan format 08xxxxxxxxxx atau 62xxxxxxxxxx terlebih dahulu.'});
@@ -3992,7 +4144,7 @@ window.pulihkanBiayaInstalasi = async function(id) {
                     whatsappWindow.document.write('<!doctype html><html><head><title>Membuka WhatsApp</title></head><body style="font-family:Arial,sans-serif;padding:24px">Membuka chat WhatsApp pelanggan...</body></html>');
                     whatsappWindow.document.close();
                 }
-                fetch('update_status_salam.php', {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({id:id,status:'Lunas',periode:periode})})
+                fetch('update_status_salam.php', {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({id:id,status:'Lunas',periode:periode,history_id:historyId})})
                     .then(r => r.json())
                     .then(data => {
                         if (!data.success) throw new Error(data.message || 'Status gagal diperbarui.');
@@ -4012,11 +4164,11 @@ window.pulihkanBiayaInstalasi = async function(id) {
 
         document.addEventListener('DOMContentLoaded', function() {
             const searchInput = document.getElementById('search');
-            let searchTimeout;
             searchInput.addEventListener('input', function() {
-                clearTimeout(searchTimeout);
-                searchTimeout = setTimeout(() => {
+                clearTimeout(billingSearchTimeout);
+                billingSearchTimeout = setTimeout(() => {
                     currentPage = 1;
+                    arrearsTarget = null;
                     loadData(currentPage, searchInput.value.trim(), currentFilter);
                 }, 300);
             });

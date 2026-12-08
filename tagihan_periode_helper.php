@@ -1,4 +1,5 @@
 <?php
+require_once __DIR__ . '/tagihan_nominal_helper.php';
 /**
  * Helper periode tagihan untuk Dashboard Billing.
  * Tidak mengubah struktur database. Data bulan berjalan tetap berasal dari
@@ -25,15 +26,17 @@ function salamPeriodeTanggalPertama(string $periodeYm): string
     return salamPeriodeYm($periodeYm) . '-01';
 }
 
-function salamFindTagihanPeriode(mysqli $koneksi, int $pelangganId, string $periodeYm): ?array
+function salamFindTagihanPeriode(mysqli $koneksi, int $pelangganId, string $periodeYm, int $historyId = 0): ?array
 {
     if ($pelangganId <= 0) return null;
     $periodeYm = salamPeriodeYm($periodeYm);
     $isYear2025 = (substr($periodeYm, 0, 4) === '2025');
 
-    if (!$isYear2025) {
+    if (!$isYear2025 && $historyId === 0) {
+        $nominalTagihan = salamSqlNominalTagihanBerjalan();
         $scopeCurrent = salamScopeCondition($koneksi, 'p.alamat');
-        $stmt = $koneksi->prepare("SELECT p.*, p.id AS pelanggan_id, 'berjalan' AS sumber_data, NULL AS tagihan_riwayat_id
+        $stmt = $koneksi->prepare("SELECT p.*, {$nominalTagihan} AS nominal_tagihan_asli,
+            p.id AS pelanggan_id, 'berjalan' AS sumber_data, NULL AS tagihan_riwayat_id
             FROM pelanggan_salam p
             WHERE p.id = ? AND DATE_FORMAT(p.waktu, '%Y-%m') = ? AND {$scopeCurrent}
             LIMIT 1");
@@ -45,7 +48,8 @@ function salamFindTagihanPeriode(mysqli $koneksi, int $pelangganId, string $peri
     }
 
     $scopeHistory = salamScopeCondition($koneksi, 't.alamat_snapshot');
-    $wherePeriod = $isYear2025 ? "YEAR(t.periode) = 2025" : "DATE_FORMAT(t.periode,'%Y-%m') = ?";
+    $wherePeriod = "DATE_FORMAT(t.periode,'%Y-%m') = ?";
+    $whereId = $historyId > 0 ? 'AND t.id = ?' : '';
     $stmt = $koneksi->prepare("SELECT
             p.id,
             t.pelanggan_id,
@@ -55,8 +59,8 @@ function salamFindTagihanPeriode(mysqli $koneksi, int $pelangganId, string $peri
             COALESCE(p.nomor_pelanggan,'') AS nomor_pelanggan,
             COALESCE(NULLIF(t.alamat_snapshot,''), p.alamat) AS alamat,
             COALESCE(NULLIF(t.paket_snapshot,''), p.paket) AS paket,
-            COALESCE(NULLIF(t.tarif_snapshot,0), p.tarif_langganan, t.nominal_tagihan, 0) AS tarif_langganan,
-            CASE WHEN t.status_bayar='Lunas' THEN 0 ELSE t.nominal_tagihan END AS tagihan,
+            t.tarif_snapshot AS tarif_langganan,
+            GREATEST(0, t.nominal_tagihan - COALESCE(t.nominal_dibayar, 0)) AS tagihan,
             t.status_bayar,
             COALESCE(p.status_pelanggan,'Aktif') AS status_pelanggan,
             t.periode AS waktu,
@@ -70,15 +74,15 @@ function salamFindTagihanPeriode(mysqli $koneksi, int $pelangganId, string $peri
             t.nominal_tagihan AS nominal_tagihan_asli
         FROM tagihan_salam t
         LEFT JOIN pelanggan_salam p ON p.id=t.pelanggan_id
-        WHERE t.pelanggan_id=? AND {$wherePeriod} AND {$scopeHistory}
-        LIMIT 1");
-    if ($isYear2025) {
-        $stmt->bind_param('i', $pelangganId);
+        WHERE t.pelanggan_id=? AND {$wherePeriod} AND {$scopeHistory} {$whereId}");
+    if ($historyId > 0) {
+        $stmt->bind_param('isi', $pelangganId, $periodeYm, $historyId);
     } else {
         $stmt->bind_param('is', $pelangganId, $periodeYm);
     }
     $stmt->execute();
-    $row = $stmt->get_result()->fetch_assoc() ?: null;
+    $result = $stmt->get_result();
+    $row = $result->num_rows === 1 ? $result->fetch_assoc() : null;
     $stmt->close();
     return $row;
 }
@@ -90,25 +94,23 @@ function salamListTunggakanPelanggan(mysqli $koneksi, int $pelangganId): array
     if (!$master) return [];
 
     $rows = [];
-    if (($master['status_bayar'] ?? '') === 'Belum Lunas' && !empty($master['waktu'])) {
-        $nominal = (float) ($master['tagihan'] ?? 0);
-        if ($nominal <= 0) $nominal = (float) ($master['tarif_langganan'] ?? 0);
+    $nominal = max(0, (float) $master['tagihan'] - (float) ($master['nominal_dibayar'] ?? 0));
+    if ($nominal > 0 && ($master['status_bayar'] ?? '') === 'Belum Lunas' && !empty($master['waktu'])) {
         $rows[] = [
             'periode' => salamPeriodeYm((string) $master['waktu']),
             'nominal' => $nominal,
             'sumber_data' => 'berjalan',
+            'history_id' => 0,
         ];
     }
 
     $scope = salamScopeCondition($koneksi, 't.alamat_snapshot');
-    $stmt = $koneksi->prepare("SELECT DATE_FORMAT(t.periode,'%Y-%m') AS periode, t.nominal_tagihan AS nominal
+    $stmt = $koneksi->prepare("SELECT t.id AS history_id, DATE_FORMAT(t.periode,'%Y-%m') AS periode,
+        t.nominal_tagihan - COALESCE(t.nominal_dibayar, 0) AS nominal
         FROM tagihan_salam t
         WHERE t.pelanggan_id=? AND t.status_bayar='Belum Lunas' AND {$scope}
-          AND NOT EXISTS (
-              SELECT 1 FROM pelanggan_salam p
-              WHERE p.id=t.pelanggan_id
-                AND DATE_FORMAT(p.waktu,'%Y-%m')=DATE_FORMAT(t.periode,'%Y-%m')
-          )
+          AND t.nominal_tagihan > COALESCE(t.nominal_dibayar, 0)
+          AND " . salamSqlRiwayatTanpaDuplikat() . "
         ORDER BY t.periode ASC");
     $stmt->bind_param('i', $pelangganId);
     $stmt->execute();
@@ -118,6 +120,7 @@ function salamListTunggakanPelanggan(mysqli $koneksi, int $pelangganId): array
             'periode' => salamPeriodeYm((string) $r['periode']),
             'nominal' => (float) ($r['nominal'] ?? 0),
             'sumber_data' => 'riwayat',
+            'history_id' => (int) $r['history_id'],
         ];
     }
     $stmt->close();
@@ -126,46 +129,43 @@ function salamListTunggakanPelanggan(mysqli $koneksi, int $pelangganId): array
     return $rows;
 }
 
-function salamUpdateStatusTagihanPeriode(mysqli $koneksi, int $pelangganId, string $periodeYm, string $status): bool
+function salamUpdateStatusTagihanPeriode(mysqli $koneksi, int $pelangganId, string $periodeYm, string $status, int $historyId = 0): bool
 {
     if (!in_array($status, ['Lunas', 'Belum Lunas'], true)) return false;
-    $record = salamFindTagihanPeriode($koneksi, $pelangganId, $periodeYm);
+    $record = salamFindTagihanPeriode($koneksi, $pelangganId, $periodeYm, $historyId);
     if (!$record) return false;
+    if ($record['status_bayar'] === $status) return true;
 
     if (($record['sumber_data'] ?? '') === 'berjalan') {
         if ($status === 'Lunas') {
-            if (($record['status_bayar'] ?? '') === 'Lunas') return true;
-            $nominal = (float) ($record['tagihan'] ?? 0);
-            if ($nominal <= 0) $nominal = (float) ($record['tarif_langganan'] ?? 0);
             $stmt = $koneksi->prepare("UPDATE pelanggan_salam
-                SET status_bayar='Lunas', nominal_dibayar=?, tanggal_bayar=NOW(), tagihan=0
-                WHERE id=?");
-            $stmt->bind_param('di', $nominal, $pelangganId);
+                SET status_bayar='Lunas', nominal_dibayar=tagihan, tanggal_bayar=NOW()
+                WHERE id=? AND DATE_FORMAT(waktu,'%Y-%m')=? AND status_bayar='Belum Lunas'");
+            $stmt->bind_param('is', $pelangganId, $periodeYm);
         } else {
             $stmt = $koneksi->prepare("UPDATE pelanggan_salam
-                SET status_bayar='Belum Lunas', tagihan=tarif_langganan, nominal_dibayar=NULL, tanggal_bayar=NULL
-                WHERE id=?");
-            $stmt->bind_param('i', $pelangganId);
+                SET tagihan=" . salamSqlNominalTagihanBerjalan('pelanggan_salam') . ",
+                    status_bayar='Belum Lunas', nominal_dibayar=NULL, tanggal_bayar=NULL
+                WHERE id=? AND DATE_FORMAT(waktu,'%Y-%m')=? AND status_bayar='Lunas'");
+            $stmt->bind_param('is', $pelangganId, $periodeYm);
         }
     } else {
         $historyId = (int) ($record['tagihan_riwayat_id'] ?? 0);
         if ($historyId <= 0) return false;
         if ($status === 'Lunas') {
-            if (($record['status_bayar'] ?? '') === 'Lunas') return true;
-            $nominal = (float) ($record['nominal_tagihan_asli'] ?? $record['tarif_langganan'] ?? 0);
             $stmt = $koneksi->prepare("UPDATE tagihan_salam
-                SET status_bayar='Lunas', nominal_dibayar=?, tanggal_bayar=NOW()
-                WHERE id=?");
-            $stmt->bind_param('di', $nominal, $historyId);
+                SET status_bayar='Lunas', nominal_dibayar=nominal_tagihan, tanggal_bayar=NOW()
+                WHERE id=? AND status_bayar='Belum Lunas'");
+            $stmt->bind_param('i', $historyId);
         } else {
             $stmt = $koneksi->prepare("UPDATE tagihan_salam
                 SET status_bayar='Belum Lunas', nominal_dibayar=NULL, tanggal_bayar=NULL
-                WHERE id=?");
+                WHERE id=? AND status_bayar='Lunas'");
             $stmt->bind_param('i', $historyId);
         }
     }
 
-    $ok = $stmt->execute();
+    $ok = $stmt->execute() && $stmt->affected_rows === 1;
     $stmt->close();
     return $ok;
 }

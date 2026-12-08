@@ -132,6 +132,57 @@ function salamCatatDiskonPelanggan(mysqli $koneksi, array $data): bool
     return $ok;
 }
 
+/** Bawa diskon manual dari tagihan berjalan ke tagihan berikutnya. */
+function salamTeruskanDiskonTagihan(
+    mysqli $koneksi,
+    array $pelanggan,
+    string $periodeLama,
+    string $periodeBaru,
+    float $tarif
+): float {
+    $pelangganId = (int) $pelanggan['id'];
+    $bulanLama = substr($periodeLama, 0, 7);
+    $bulanBaru = substr($periodeBaru, 0, 7);
+    $stmt = $koneksi->prepare('SELECT * FROM diskon_pelanggan_salam
+        WHERE pelanggan_id=? AND periode IN (?, ?) FOR UPDATE');
+    $stmt->execute([$pelangganId, $bulanLama, $bulanBaru]);
+    $rows = $stmt->get_result()->fetch_all(MYSQLI_ASSOC);
+    $stmt->close();
+
+    $perBulan = array_column($rows, null, 'periode');
+    if (count($perBulan) !== count($rows)) {
+        throw new DomainException("Diskon tidak unik untuk pelanggan {$pelangganId} ({$bulanLama}/{$bulanBaru}).");
+    }
+    $diskon = $perBulan[$bulanLama] ?? null;
+    $nominal = ($diskon['sumber'] ?? '') === 'manual' ? (float) $diskon['nominal_diskon'] : 0.0;
+    $tagihan = round(max(0, $tarif - $nominal), 2);
+    $diskonTujuan = $perBulan[$bulanBaru] ?? null;
+    if ($diskonTujuan) {
+        if ((float) $diskonTujuan['nominal_diskon'] !== $nominal
+            || (float) $diskonTujuan['tarif_normal'] !== $tarif
+            || (float) $diskonTujuan['tarif_setelah_diskon'] !== $tagihan
+            || ($nominal > 0 && $diskonTujuan['sumber'] !== 'manual')) {
+            throw new DomainException("Diskon {$bulanBaru} sudah tercatat untuk pelanggan {$pelangganId} dan perlu ditinjau.");
+        }
+        return $tagihan;
+    }
+    if ($nominal > 0 && !salamCatatDiskonPelanggan($koneksi, [
+        'pelanggan_id' => $pelangganId,
+        'id_pelanggan' => $pelanggan['id_pelanggan'],
+        'nama_pelanggan' => $pelanggan['nama'],
+        'periode' => $bulanBaru,
+        'nominal_diskon' => $nominal,
+        'keterangan' => $diskon['keterangan'],
+        'tarif_normal' => $tarif,
+        'tarif_setelah_diskon' => $tagihan,
+        'admin_nama' => $diskon['admin_nama'],
+        'sumber' => 'manual',
+    ])) {
+        throw new RuntimeException("Diskon {$bulanBaru} gagal disimpan untuk pelanggan {$pelangganId}.");
+    }
+    return $tagihan;
+}
+
 /**
  * Format label ringkas untuk badge diskon (misal: "20K" atau "10K").
  */
