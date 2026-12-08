@@ -19,6 +19,8 @@ function salamGetPelangganDetail(mysqli $koneksi, int $pelangganId): array
         'koordinat_x' => '',
         'koordinat_y' => '',
         'pppoe_user' => '',
+        'merek_router' => '',
+        'keterangan_pelanggan' => '',
     ];
 
     if ($pelangganId <= 0 || !salamDetailPelangganTableReady($koneksi)) {
@@ -26,7 +28,7 @@ function salamGetPelangganDetail(mysqli $koneksi, int $pelangganId): array
     }
 
     $stmt = $koneksi->prepare(
-        'SELECT nama_ktp, nik, foto_rumah, koordinat_x, koordinat_y, pppoe_user
+        'SELECT *
          FROM pelanggan_detail_salam
          WHERE pelanggan_id = ?
          LIMIT 1'
@@ -42,6 +44,35 @@ function salamGetPelangganDetail(mysqli $koneksi, int $pelangganId): array
     $stmt->close();
 
     return array_merge($default, $row);
+}
+
+function salamPilihanMerekRouter(): array
+{
+    return ['TP-Link', 'TOTOLINK', 'MERCUSYS', 'Lainnya'];
+}
+
+function salamValidasiCatatanPelanggan(array $input): array
+{
+    $merek = trim((string) ($input['merek_router'] ?? ''));
+    $keterangan = trim((string) ($input['keterangan_pelanggan'] ?? ''));
+    if ($merek !== '' && !in_array($merek, salamPilihanMerekRouter(), true)) {
+        throw new InvalidArgumentException('Pilih merek router yang tersedia.');
+    }
+    if (!preg_match('/\A.{0,500}\z/su', $keterangan)) {
+        throw new InvalidArgumentException('Keterangan pelanggan maksimal 500 karakter.');
+    }
+    return [$merek, $keterangan];
+}
+
+function salamSimpanCatatanPelanggan(mysqli $koneksi, int $id, string $merek, string $keterangan): void
+{
+    $stmt = $koneksi->prepare("UPDATE pelanggan_detail_salam
+        SET merek_router = NULLIF(?, ''), keterangan_pelanggan = NULLIF(?, '')
+        WHERE pelanggan_id = ?");
+    if (!$stmt || !$stmt->execute([$merek, $keterangan, $id])) {
+        throw new RuntimeException('Merek router dan keterangan pelanggan gagal disimpan.');
+    }
+    $stmt->close();
 }
 
 function salamFotoRumahUpload(array $file, string $idPelanggan = 'pelanggan'): ?string

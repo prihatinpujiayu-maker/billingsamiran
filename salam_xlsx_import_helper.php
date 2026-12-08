@@ -177,7 +177,8 @@ function salamImportReadSheetRows(
     string $path,
     string $entry,
     array $shared,
-    int $maxRows
+    int $maxRows,
+    ?array &$cellTypes = null
 ): array {
     $sheetRaw = salamImportArchiveRead($path, $entry);
 
@@ -194,6 +195,7 @@ function salamImportReadSheetRows(
 
     foreach ($rowMatches[1] ?? [] as $rowXml) {
         $row = [];
+        $types = [];
 
         // Match self-closing cells first so an empty cell cannot absorb the next cell's value.
         preg_match_all(
@@ -255,6 +257,7 @@ function salamImportReadSheetRows(
             }
 
             $row[$index] = $value;
+            $types[$index] = preg_match('/<(?:[A-Za-z0-9_]+:)?f\b/i', $body) ? 'formula' : $type;
         }
 
         if ($row) {
@@ -265,6 +268,9 @@ function salamImportReadSheetRows(
                 $dense[$index] = $value;
             }
             $rows[] = $dense;
+            if ($cellTypes !== null) {
+                $cellTypes[] = $types;
+            }
 
             if (count($rows) > $maxRows + 1) {
                 break;

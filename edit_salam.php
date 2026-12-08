@@ -1,13 +1,14 @@
 <?php
 session_start();
-require_once __DIR__ . '/db_salam.php';
 require_once __DIR__ . '/salam_bootstrap.php';
 require_once __DIR__ . '/pelanggan_detail_helper.php';
 require_once __DIR__ . '/tagihan_periode_helper.php';
 require_once __DIR__ . '/riwayat_paket_helper.php';
 require_once __DIR__ . '/diskon_helper.php';
+require_once __DIR__ . '/biaya_instalasi_helper.php';
 
-salamRequireLogin();
+salamRequireSuperAdmin();
+require_once __DIR__ . '/db_salam.php';
 $pppoeManualCsrf = $_SESSION['pppoe_manual_csrf'] ?? bin2hex(random_bytes(24));
 $_SESSION['pppoe_manual_csrf'] = $pppoeManualCsrf;
 $canAccessAllWilayah = salamCanAccessAllWilayah();
@@ -29,11 +30,19 @@ if (!$masterData) {
     exit('Data pelanggan tidak ditemukan atau bukan wilayah akun ini.');
 }
 $requestedPeriode = salamPeriodeYm($_GET['periode'] ?? ($masterData['waktu'] ?? date('Y-m')));
-$data = salamFindTagihanPeriode($koneksi, $id, $requestedPeriode);
-if (!$data) {
-    exit('Tagihan pada periode yang dipilih tidak ditemukan atau bukan wilayah akun ini.');
+$historyId = max(0, (int) ($_GET['history_id'] ?? 0));
+$data = salamFindTagihanPeriode($koneksi, $id, $requestedPeriode, $historyId);
+if ($historyId > 0 && !$data) {
+    exit('Baris tagihan tidak ditemukan. Pilih kembali dari Dashboard.');
 }
+$profilSaja = $data === null;
+$data ??= $masterData;
+$konteksForm = $profilSaja ? 'profil' : $data['sumber_data'];
 $isHistorical = (($data['sumber_data'] ?? '') === 'riwayat');
+$instalasiTersedia = !$isHistorical && salamBiayaInstalasiTersedia($koneksi);
+$instalasiLama = $instalasiTersedia ? salamBacaBiayaInstalasi($koneksi, $id) : null;
+$instalasiDiubah = !$isHistorical && ($_POST['instalasi_diubah'] ?? '') === '1';
+$inputInstalasi = $instalasiDiubah ? (array) ($_POST['instalasi'] ?? []) : null;
 $alamatPelanggan = salamPisahkanAlamatDetail(
     (string) ($data['alamat'] ?? $masterData['alamat'] ?? ''),
     (string) ($masterData['detail_alamat'] ?? '')
@@ -48,19 +57,38 @@ $riwayatPaket = salamGetSemuaRiwayatPaket($koneksi, $id);
 $riwayatDiskon = salamGetSemuaDiskonPelanggan($koneksi, $id);
 
 $requestedYm = salamPeriodeYm($requestedPeriode ?? ($data['waktu'] ?? date('Y-m')));
-$stmtCurDisk = $koneksi->prepare("SELECT * FROM diskon_pelanggan_salam WHERE pelanggan_id = ? AND periode = ? LIMIT 1");
+$stmtCurDisk = $koneksi->prepare("SELECT * FROM diskon_pelanggan_salam WHERE pelanggan_id = ? AND periode = ?");
 $diskonPeriodeIni = null;
+$diskonAmbigu = false;
 if ($stmtCurDisk) {
     $stmtCurDisk->bind_param('is', $id, $requestedYm);
     $stmtCurDisk->execute();
-    $diskonPeriodeIni = $stmtCurDisk->get_result()->fetch_assoc();
+    $diskonRows = $stmtCurDisk->get_result();
+    $diskonAmbigu = $diskonRows->num_rows > 1;
+    $diskonPeriodeIni = $diskonRows->num_rows === 1 ? $diskonRows->fetch_assoc() : null;
     $stmtCurDisk->close();
 }
-$tarifNormalPeriode = (float) ($diskonPeriodeIni['tarif_normal'] ?? 0);
-if ($tarifNormalPeriode <= 0) {
-    $tarifNormalPeriode = (float) ($data['tarif_langganan'] ?? $data['tagihan'] ?? 0);
+$tarifTersimpan = (float) ($data['tarif_langganan'] ?? $data['tagihan'] ?? 0);
+$paketTersimpan = (string) ($data['paket'] ?? '');
+$paketTampilanAwal = salamNamaPaketTampilan($paketTersimpan, $tarifTersimpan);
+$tarifNormalPeriode = (float) ($data['tarif_langganan'] ?? $diskonPeriodeIni['tarif_normal'] ?? 0);
+$statusBayarTersimpan = (string) ($data['status_bayar'] ?? 'Belum Lunas');
+$sudahAdaPembayaran = $statusBayarTersimpan !== 'Belum Lunas' || (float) ($data['nominal_dibayar'] ?? 0) > 0;
+$bolehDiskon = !$profilSaja && !$diskonAmbigu && substr($requestedPeriode, 0, 4) !== '2025'
+    && !$sudahAdaPembayaran;
+if ($isHistorical && $bolehDiskon) {
+    $stmt = $koneksi->prepare("SELECT COUNT(*) FROM tagihan_salam WHERE pelanggan_id=? AND DATE_FORMAT(periode,'%Y-%m')=?");
+    $stmt->execute([$id, $requestedPeriode]);
+    $bolehDiskon = (int) $stmt->get_result()->fetch_row()[0] === 1;
+    $stmt->close();
 }
-
+$alasanDiskonTerkunci = match (true) {
+    $bolehDiskon, $profilSaja => '',
+    substr($requestedPeriode, 0, 4) === '2025' => 'Diskon tidak dapat diubah pada Sisa Tagihan 2025.',
+    $sudahAdaPembayaran => 'Pembayaran sudah tercatat. Diskon periode ini tidak dapat diubah.',
+    default => 'Ada beberapa catatan tagihan atau diskon pada periode ini. Tinjau datanya terlebih dahulu.',
+};
+$tagihanForm = $data['nominal_tagihan_asli'] ?? $data['tagihan'] ?? 0;
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['update'])) {
     $nama = trim((string) ($_POST['nama'] ?? ''));
     $idPelanggan = trim((string) ($_POST['id_pelanggan'] ?? ''));
@@ -75,17 +103,35 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['update'])) {
         ? $alamatTerpisah['detail_alamat']
         : null;
     $paket = trim((string) ($_POST['paket'] ?? ''));
+    $paketBelumDiisi = !salamNamaPaketTersedia($paketTersimpan) && $paket === $paketTampilanAwal;
+    if ($paketBelumDiisi) {
+        $paket = $paketTersimpan;
+    }
     $alasanPaket = trim((string) ($_POST['alasan_paket'] ?? ''));
     $tanggalEfektifPaket = trim((string) ($_POST['tanggal_efektif_paket'] ?? ''));
-    // Admin hanya mengisi satu nominal: Tagihan.
-    // tarif_langganan tetap disimpan internal agar nominal dapat muncul lagi saat bulan baru.
-    $tagihanPeriode = (float) str_replace(',', '.', (string) ($_POST['tagihan'] ?? 0));
-    $nominalDiskonInput = isset($_POST['nominal_diskon']) ? (float) str_replace(',', '.', (string) $_POST['nominal_diskon']) : 0.0;
-    $keteranganDiskonInput = trim((string) ($_POST['keterangan_diskon'] ?? ''));
-    // Snapshot tarif normal menjadi dasar hitung diskon periode ini.
-    $tarifTersimpan = $tarifNormalPeriode;
-    // Nilai awal ini juga dipakai untuk menampilkan ulang form saat validasi gagal.
-    $tarif = $tarifTersimpan;
+    $tagihanPeriode = (float) $tagihanForm;
+    $tarif = $isHistorical ? $tarifTersimpan : filter_var($_POST['tarif_langganan'] ?? $tarifTersimpan, FILTER_VALIDATE_FLOAT);
+    $nominalDiskonInput = (float) str_replace(',', '.', (string) ($_POST['nominal_diskon'] ?? ($diskonPeriodeIni['nominal_diskon'] ?? 0)));
+    if (($_POST['diskon_mode'] ?? '') === 'persen') {
+        $persen = filter_var(str_replace(',', '.', (string) ($_POST['nominal_diskon'] ?? '')), FILTER_VALIDATE_FLOAT);
+        $dasarPersen = $isHistorical ? $tarifNormalPeriode : $tarif;
+        if (!$bolehDiskon || $persen === false || $persen < 0 || $persen > 100 || $dasarPersen === false || $dasarPersen < 0) {
+            $errorMessage = 'Masukkan diskon antara 0 dan 100 dengan tarif langganan yang valid.';
+        } else {
+            $nominalDiskonInput = round($dasarPersen * $persen / 100, 2);
+        }
+    }
+    $keteranganDiskonInput = trim((string) ($_POST['keterangan_diskon'] ?? ($diskonPeriodeIni['keterangan'] ?? '')));
+    $nominalDiskonBerubah = $nominalDiskonInput !== (float) ($diskonPeriodeIni['nominal_diskon'] ?? 0);
+    $diskonBerubah = $nominalDiskonBerubah
+        || $keteranganDiskonInput !== (string) ($diskonPeriodeIni['keterangan'] ?? '');
+    if ($diskonBerubah && (!$bolehDiskon || $nominalDiskonInput < 0)) {
+        $errorMessage = 'Diskon belum dapat diubah pada tagihan ini. Tinjau status pembayaran dan catatan periode.';
+    }
+    $statusForm = $_POST['status_bayar_awal'] ?? $statusBayarTersimpan;
+    if (!$profilSaja && $statusForm !== $statusBayarTersimpan) {
+        $errorMessage = 'Status pembayaran sudah berubah. Buka ulang formulir dan coba lagi.';
+    }
     $periodeTagihan = trim((string) ($_POST['waktu'] ?? ''));
     $masaAktifSampai = trim((string) ($_POST['langganan_selesai'] ?? ''));
     $statusBayar = ($_POST['status_bayar'] ?? 'Belum Lunas') === 'Lunas'
@@ -93,61 +139,71 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['update'])) {
         : 'Belum Lunas';
     $namaKtp = trim((string) ($_POST['nama_ktp'] ?? ''));
     $nik = preg_replace('/\s+/', '', trim((string) ($_POST['nik'] ?? ''))) ?? '';
-    try {
-        [$koordinatX, $koordinatY] = salamParseKoordinatBilling(
-            $_POST['koordinat_x'] ?? '',
-            $_POST['koordinat_y'] ?? ''
-        );
-    } catch (Throwable $e) {
-        $errorMessage = $e->getMessage();
-        $koordinatX = null;
-        $koordinatY = null;
+    $merekRouter = (string) ($detail['merek_router'] ?? '');
+    $keteranganPelanggan = (string) ($detail['keterangan_pelanggan'] ?? '');
+    if (($_POST['konteks_form'] ?? $konteksForm) !== $konteksForm) {
+        $errorMessage = 'Data tagihan sudah berubah. Buka ulang formulir dan coba lagi.';
     }
-    if ($nik !== '' && !preg_match('/^[0-9]{8,32}$/', $nik)) {
-        $errorMessage = 'NIK hanya boleh berisi angka.';
-    }
-
-    if (!$isHistorical && empty($errorMessage) && salamNormalisasiWhatsApp($nomor) !== '') {
+    if (!$isHistorical && empty($errorMessage)) {
         try {
-            if (salamCariPelangganWhatsAppDuplikat($koneksi, $nomor, $id) !== null) {
-                $errorMessage = 'Nomor WhatsApp ini sudah terdaftar pada pelanggan lain.';
+            $nomor = salamValidasiProfilPelanggan($nama, $paketBelumDiisi ? $paketTampilanAwal : $paket, $alamat, $nik, $nomor, trim((string) $masterData['nomor_pelanggan']));
+            if (isset($_POST['merek_router'], $_POST['keterangan_pelanggan'])) {
+                [$merekRouter, $keteranganPelanggan] = salamValidasiCatatanPelanggan($_POST);
             }
-        } catch (Throwable $e) {
-            $errorMessage = 'Gagal memeriksa nomor WhatsApp. Silakan coba lagi.';
+        } catch (InvalidArgumentException $error) {
+            $errorMessage = $error->getMessage();
         }
     }
 
     if ($isHistorical) {
         $historyId = (int) ($data['tagihan_riwayat_id'] ?? 0);
-        if ($historyId <= 0) {
+        if (!empty($errorMessage)) {
+            // Pesan validasi sudah ditentukan di atas.
+        } elseif ($historyId <= 0) {
             $errorMessage = 'Riwayat tagihan tidak ditemukan.';
-        } elseif ($tagihanPeriode < 0) {
-            $errorMessage = 'Tagihan tidak boleh negatif.';
         } elseif (!salamDateIsValid($masaAktifSampai)) {
             $errorMessage = 'Masa aktif sampai harus berupa tanggal yang valid.';
         } elseif (salamPeriodeYm($periodeTagihan, $requestedPeriode) !== $requestedPeriode) {
             $errorMessage = 'Periode riwayat tidak dapat dipindahkan. Pilih periode dari Dashboard.';
         } else {
-            $nominalRiwayat = $tagihanPeriode > 0
-                ? $tagihanPeriode
-                : (float) ($data['nominal_tagihan_asli'] ?? $data['tarif_langganan'] ?? 0);
-            if ($statusBayar === 'Lunas') {
-                $stmtHistory = $koneksi->prepare("UPDATE tagihan_salam
-                    SET nominal_tagihan=?, tanggal_jatuh_tempo=?, status_bayar='Lunas',
-                        tanggal_bayar=NOW(), nominal_dibayar=?
-                    WHERE id=?");
-                $stmtHistory->bind_param('dsdi', $nominalRiwayat, $masaAktifSampai, $nominalRiwayat, $historyId);
-            } else {
-                $stmtHistory = $koneksi->prepare("UPDATE tagihan_salam
-                    SET nominal_tagihan=?, tanggal_jatuh_tempo=?, status_bayar='Belum Lunas',
-                        tanggal_bayar=NULL, nominal_dibayar=NULL
-                    WHERE id=?");
-                $stmtHistory->bind_param('dsi', $nominalRiwayat, $masaAktifSampai, $historyId);
+            if ($diskonBerubah) {
+                $tagihanPeriode = round(max(0, $tarifNormalPeriode - $nominalDiskonInput), 2);
             }
-            $okHistory = $stmtHistory->execute();
-            $historyError = $stmtHistory->error;
-            $stmtHistory->close();
-            if ($okHistory) {
+            $koneksi->begin_transaction();
+            try {
+                $lock = $koneksi->prepare('SELECT nominal_tagihan, status_bayar FROM tagihan_salam WHERE id=? FOR UPDATE');
+                $lock->execute([$historyId]);
+                $aktual = $lock->get_result()->fetch_assoc();
+                $lock->close();
+                if (!$aktual || $aktual['status_bayar'] !== $statusBayarTersimpan
+                    || (float) $aktual['nominal_tagihan'] !== (float) $tagihanForm) {
+                    throw new RuntimeException('Tagihan sudah berubah. Buka ulang formulir.');
+                }
+                $stmtHistory = $koneksi->prepare("UPDATE tagihan_salam
+                    SET nominal_tagihan = ?, tanggal_jatuh_tempo = ?,
+                        tanggal_bayar = CASE WHEN status_bayar = ? THEN tanggal_bayar WHEN ? = 'Lunas' THEN NOW() ELSE NULL END,
+                        nominal_dibayar = CASE WHEN status_bayar = ? THEN nominal_dibayar WHEN ? = 'Lunas' THEN ? ELSE NULL END,
+                        status_bayar = ?
+                    WHERE id = ?");
+                $stmtHistory->bind_param('dsssssdsi', $tagihanPeriode, $masaAktifSampai, $statusBayar, $statusBayar,
+                    $statusBayar, $statusBayar, $tagihanPeriode, $statusBayar, $historyId);
+                $okHistory = $stmtHistory->execute();
+                $stmtHistory->close();
+                if (!$okHistory || ($diskonBerubah && !salamCatatDiskonPelanggan($koneksi, [
+                    'pelanggan_id' => $id,
+                    'id_pelanggan' => $data['id_pelanggan'],
+                    'nama_pelanggan' => $data['nama'],
+                    'periode' => $requestedPeriode,
+                    'nominal_diskon' => $nominalDiskonInput,
+                    'keterangan' => $keteranganDiskonInput,
+                    'tarif_normal' => $tarifNormalPeriode,
+                    'tarif_setelah_diskon' => $tagihanPeriode,
+                    'admin_nama' => $_SESSION['username'] ?? 'Admin',
+                    'sumber' => 'manual',
+                ]))) {
+                    throw new RuntimeException('Tagihan atau diskon gagal disimpan.');
+                }
+                $koneksi->commit();
                 if ($isModal) {
                     ?>
                     <!doctype html><html lang="id"><head><meta charset="utf-8"><style>
@@ -162,116 +218,80 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['update'])) {
                 }
                 header('Location: dashboard_salam.php');
                 exit;
+            } catch (Throwable $error) {
+                $koneksi->rollback();
+                error_log($error->getMessage());
+                $errorMessage = 'Riwayat tagihan gagal disimpan. Muat ulang formulir dan coba lagi.';
             }
-            $errorMessage = 'Riwayat tagihan gagal diperbarui' . ($historyError !== '' ? ': ' . $historyError : '.');
         }
     }
 
     if (!$isHistorical) {
     if (!empty($errorMessage)) {
         // Pesan validasi profil pelanggan sudah ditentukan di atas.
-    } elseif ($alamat === '' || $alamat === '-') {
-        $errorMessage = 'Nama wilayah wajib diisi.';
-    } elseif ($nama === '' || $paket === '') {
-        $errorMessage = 'Nama dan paket wajib diisi.';
-    } elseif ($tagihanPeriode < 0) {
-        $errorMessage = 'Tagihan tidak boleh negatif.';
-    } elseif (!salamDateIsValid($periodeTagihan) || !salamDateIsValid($masaAktifSampai)) {
+    } elseif (!$profilSaja && ($tarif === false || $tarif < 0 || $nominalDiskonInput < 0)) {
+        $errorMessage = 'Tarif dan potongan diskon harus nol atau lebih.';
+    } elseif (!$profilSaja && (!salamDateIsValid($periodeTagihan) || !salamDateIsValid($masaAktifSampai))) {
         $errorMessage = 'Periode tagihan dan masa aktif sampai harus berupa tanggal yang valid.';
-    } elseif ($masaAktifSampai < $periodeTagihan) {
+    } elseif (!$profilSaja && $masaAktifSampai < $periodeTagihan) {
         $errorMessage = 'Masa aktif sampai tidak boleh lebih awal dari periode tagihan.';
     } else {
-        // Satu input nominal untuk admin:
-        // - Belum Lunas dan nominal > 0: nominal itu juga menjadi tarif bulan berikutnya.
-        // - Lunas: tagihan saat ini menjadi Rp0, tetapi tarif yang tersimpan tetap dipertahankan.
-        // - Dari Lunas ke Belum Lunas saat nominal masih 0: sistem mengembalikan tarif tersimpan.
-        $tarif = $tarifTersimpan;
-        if ($statusBayar === 'Belum Lunas' && $nominalDiskonInput > 0) {
-            // Pastikan nominal tagihan yang disimpan sudah dipotong diskon.
-            $tagihanPeriode = max(0, $tarifTersimpan - $nominalDiskonInput);
-        } elseif ($statusBayar === 'Belum Lunas' && $tagihanPeriode > 0) {
-            // Jika tanpa diskon, nominal edit menjadi tarif normal baru.
-            $tarif = $tagihanPeriode;
-        } elseif ($statusBayar === 'Belum Lunas' && $tagihanPeriode <= 0) {
-            $tagihanPeriode = $tarifTersimpan;
+        $tarifBerubah = !$profilSaja && round($tarif - $tarifTersimpan, 2) !== 0.0;
+        $dasarDiskon = ($tarifBerubah || $nominalDiskonBerubah) ? $tarif : $tarifNormalPeriode;
+        if ($bolehDiskon && ($nominalDiskonBerubah || $tarifBerubah)) {
+            $tagihanPeriode = round(max(0, $dasarDiskon - $nominalDiskonInput), 2);
         }
 
-        if ($statusBayar === 'Lunas') {
-            $nominalDibayar = $tagihanPeriode > 0
-                ? $tagihanPeriode
-                : ((float) ($data['tagihan'] ?? 0) > 0
-                    ? (float) $data['tagihan']
-                    : $tarifTersimpan);
-
-            $sql = "UPDATE pelanggan_salam
-                    SET nama = ?,
-                        id_pelanggan = ?,
-                        kode_pelanggan = ?,
-                        nomor_pelanggan = ?,
-                        alamat = ?,
-                        paket = ?,
-                        tarif_langganan = ?,
-                        waktu = ?,
-                        langganan_selesai = ?,
-                        status_bayar = 'Lunas',
-                        tagihan = 0,
-                        tanggal_bayar = NOW(),
-                        nominal_dibayar = ?
-                    WHERE id = ?";
-            $stmt = $koneksi->prepare($sql);
-            $stmt->bind_param(
-                'ssssssdssdi',
-                $nama,
-                $idPelanggan,
-                $kode,
-                $nomor,
-                $alamat,
-                $paket,
-                $tarif,
-                $periodeTagihan,
-                $masaAktifSampai,
-                $nominalDibayar,
-                $id
-            );
-        } else {
-            $sql = "UPDATE pelanggan_salam
-                    SET nama = ?,
-                        id_pelanggan = ?,
-                        kode_pelanggan = ?,
-                        nomor_pelanggan = ?,
-                        alamat = ?,
-                        paket = ?,
-                        tarif_langganan = ?,
-                        waktu = ?,
-                        langganan_selesai = ?,
-                        status_bayar = 'Belum Lunas',
-                        tagihan = ?,
-                        tanggal_bayar = NULL,
-                        nominal_dibayar = NULL
-                    WHERE id = ?";
-            $stmt = $koneksi->prepare($sql);
-            $stmt->bind_param(
-                'ssssssdssdi',
-                $nama,
-                $idPelanggan,
-                $kode,
-                $nomor,
-                $alamat,
-                $paket,
-                $tarif,
-                $periodeTagihan,
-                $masaAktifSampai,
-                $tagihanPeriode,
-                $id
-            );
-        }
+        // Urutan SET menjaga status lama tersedia sampai metadata pembayaran selesai diproses.
+        $sql = $profilSaja
+            ? 'UPDATE pelanggan_salam SET nama = ?, id_pelanggan = ?, kode_pelanggan = ?, nomor_pelanggan = ?, alamat = ?, paket = ? WHERE id = ?'
+            : "UPDATE pelanggan_salam
+                SET nama = ?, id_pelanggan = ?, kode_pelanggan = ?, nomor_pelanggan = ?,
+                    alamat = ?, paket = ?, tarif_langganan = ?, waktu = ?, langganan_selesai = ?,
+                    tanggal_bayar = CASE WHEN status_bayar = ? THEN tanggal_bayar WHEN ? = 'Lunas' THEN NOW() ELSE NULL END,
+                    nominal_dibayar = CASE WHEN status_bayar = ? THEN nominal_dibayar WHEN ? = 'Lunas' THEN ? ELSE NULL END,
+                    tagihan = ?,
+                    status_bayar = ?
+                WHERE id = ?";
 
         $fotoLama = (string) ($detail['foto_rumah'] ?? '');
         $fotoBaru = null;
         $ok = false;
         $dbError = '';
+        $stmt = null;
+        $nomorDikunci = false;
         try {
-            $koneksi->begin_transaction();
+            salamKunciNomorPelanggan($koneksi);
+            $nomorDikunci = true;
+            if (!$koneksi->begin_transaction()) {
+                throw new RuntimeException('Gagal memulai penyimpanan pelanggan.');
+            }
+            $cek = $koneksi->prepare('SELECT id_pelanggan, paket, waktu, tagihan, status_bayar, nominal_dibayar FROM pelanggan_salam WHERE id = ? FOR UPDATE');
+            if (!$cek || !$cek->execute([$id])) {
+                throw new RuntimeException('Nomor pelanggan gagal diperiksa.');
+            }
+            $nomorAktual = $cek->get_result()->fetch_assoc();
+            $cek->close();
+            if (!$nomorAktual) {
+                throw new RuntimeException('Data pelanggan sudah tidak tersedia.');
+            }
+            if ($paketBelumDiisi && (string) $nomorAktual['paket'] !== $paketTersimpan) {
+                throw new RuntimeException('Paket pelanggan sudah berubah. Buka ulang formulir.');
+            }
+            if (!$profilSaja && ($nomorAktual['waktu'] !== $data['waktu']
+                || $nomorAktual['status_bayar'] !== $statusBayarTersimpan
+                || (float) $nomorAktual['tagihan'] !== (float) $data['tagihan'])) {
+                throw new RuntimeException('Tagihan sudah berubah. Buka ulang formulir.');
+            }
+            salamPastikanNomorPelangganUnik($koneksi, $idPelanggan, $id, trim((string) $nomorAktual['id_pelanggan']));
+            $stmt = $koneksi->prepare($sql);
+            if ($stmt && $profilSaja) {
+                $stmt->bind_param('ssssssi', $nama, $idPelanggan, $kode, $nomor, $alamat, $paket, $id);
+            } elseif ($stmt) {
+                $stmt->bind_param('ssssssdssssssddsi', $nama, $idPelanggan, $kode, $nomor,
+                    $alamat, $paket, $tarif, $periodeTagihan, $masaAktifSampai, $statusBayar, $statusBayar,
+                    $statusBayar, $statusBayar, $tagihanPeriode, $tagihanPeriode, $statusBayar, $id);
+            }
             if (!$stmt || !$stmt->execute()) {
                 throw new RuntimeException($stmt ? $stmt->error : $koneksi->error);
             }
@@ -294,58 +314,84 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['update'])) {
                 $nik,
                 $fotoFinal
             );
-            salamUpdatePelangganKoordinatBilling($koneksi, $id, $koordinatX, $koordinatY);
+
+            if (isset($_POST['merek_router'], $_POST['keterangan_pelanggan'])
+                && ($merekRouter !== (string) ($detail['merek_router'] ?? '') || $keteranganPelanggan !== (string) ($detail['keterangan_pelanggan'] ?? ''))) {
+                salamSimpanCatatanPelanggan($koneksi, $id, $merekRouter, $keteranganPelanggan);
+            }
 
             // Pencatatan Riwayat Perubahan Paket Pelanggan (Upgrade / Downgrade / Penyesuaian Tarif)
             $paketLama = trim((string) ($data['paket'] ?? ''));
-            $isPaketBeda = ($paket !== '' && strcasecmp($paketLama, $paket) !== 0);
-            $isTarifBeda = abs($tarif - $tarifTersimpan) > 0.01;
-            if (!$isHistorical && ($isPaketBeda || $isTarifBeda)) {
+            $isPaketBeda = salamPaketBenarBerubah($paketLama, $paket);
+            $tarifRiwayat = $profilSaja ? $tarifTersimpan : $tarif;
+            if ($isPaketBeda || round($tarifRiwayat - $tarifTersimpan, 2) !== 0.0) {
                 $tglEfektifFinal = ($tanggalEfektifPaket !== '' && preg_match('/^\d{4}-\d{2}-\d{2}$/', $tanggalEfektifPaket))
                     ? $tanggalEfektifPaket
                     : ($periodeTagihan ?: date('Y-m-d'));
 
-                salamCatatRiwayatPaket($koneksi, [
+                if (!salamCatatRiwayatPaket($koneksi, [
                     'pelanggan_id' => $id,
                     'id_pelanggan' => $idPelanggan ?: ($data['id_pelanggan'] ?? ''),
                     'nama_pelanggan' => $nama ?: ($data['nama'] ?? ''),
                     'paket_lama' => $paketLama ?: '-',
                     'paket_baru' => $paket,
                     'tarif_lama' => $tarifTersimpan,
-                    'tarif_baru' => $tarif,
+                    'tarif_baru' => $tarifRiwayat,
                     'tanggal_efektif' => $tglEfektifFinal,
                     'alasan' => $alasanPaket,
                     'admin_nama' => $_SESSION['username'] ?? 'Admin',
                     'sumber' => 'manual',
-                ]);
+                ])) {
+                    throw new RuntimeException('Riwayat perubahan paket gagal disimpan.');
+                }
             }
 
             // Pencatatan / Pembaruan Diskon Pelanggan
             $periodeYmFinal = salamPeriodeYm($periodeTagihan ?: ($requestedPeriode ?: date('Y-m')));
-            if ($nominalDiskonInput > 0 || $keteranganDiskonInput !== '') {
-                $tarifNormalDiskon = $tarifTersimpan > 0 ? $tarifTersimpan : $tarif;
-                salamCatatDiskonPelanggan($koneksi, [
+            $adaDiskon = $nominalDiskonInput > 0 || $keteranganDiskonInput !== '';
+            $diskonPerluDisimpan = $nominalDiskonBerubah || $tarifBerubah
+                || $keteranganDiskonInput !== (string) ($diskonPeriodeIni['keterangan'] ?? '')
+                || $periodeYmFinal !== $requestedYm;
+            if ($bolehDiskon && $adaDiskon && $diskonPerluDisimpan) {
+                if (!salamCatatDiskonPelanggan($koneksi, [
                     'pelanggan_id' => $id,
                     'id_pelanggan' => $idPelanggan ?: ($data['id_pelanggan'] ?? ''),
                     'nama_pelanggan' => $nama ?: ($data['nama'] ?? ''),
                     'periode' => $periodeYmFinal,
                     'nominal_diskon' => $nominalDiskonInput,
                     'keterangan' => $keteranganDiskonInput,
-                    'tarif_normal' => $tarifNormalDiskon,
-                    'tarif_setelah_diskon' => max(0, $tarifNormalDiskon - $nominalDiskonInput),
+                    'tarif_normal' => $dasarDiskon,
+                    'tarif_setelah_diskon' => max(0, $dasarDiskon - $nominalDiskonInput),
                     'admin_nama' => $_SESSION['username'] ?? 'Admin',
                     'sumber' => 'manual',
-                ]);
-            } elseif (isset($_POST['nominal_diskon']) && $nominalDiskonInput == 0 && $keteranganDiskonInput === '') {
+                ])) {
+                    throw new RuntimeException('Catatan diskon gagal disimpan.');
+                }
+            } elseif ($bolehDiskon && !$adaDiskon && $diskonPeriodeIni && $periodeYmFinal === $requestedYm) {
                 $delDisk = $koneksi->prepare("DELETE FROM diskon_pelanggan_salam WHERE pelanggan_id = ? AND periode = ?");
-                if ($delDisk) {
-                    $delDisk->bind_param('is', $id, $periodeYmFinal);
-                    $delDisk->execute();
-                    $delDisk->close();
+                if (!$delDisk || !$delDisk->execute([$id, $periodeYmFinal])) {
+                    throw new RuntimeException('Catatan diskon gagal dihapus.');
+                }
+                $delDisk->close();
+            }
+
+            if ($instalasiDiubah) {
+                if (!$instalasiTersedia) {
+                    throw new RuntimeException('Tabel Biaya Instalasi belum tersedia.');
+                }
+                $instalasiAktual = salamBacaBiayaInstalasi($koneksi, $id, true);
+                if (($_POST['instalasi_versi'] ?? '') !== salamVersiBiayaInstalasi($instalasiAktual)) {
+                    throw new RuntimeException('Biaya instalasi sudah berubah. Buka ulang form sebelum menyimpan.');
+                }
+                $instalasiBaru = salamValidasiBiayaInstalasi($inputInstalasi, $instalasiAktual);
+                if ($instalasiBaru !== null) {
+                    salamSimpanBiayaInstalasiPelanggan($koneksi, $id, $instalasiBaru, $instalasiAktual);
                 }
             }
 
-            $koneksi->commit();
+            if (!$koneksi->commit()) {
+                throw new RuntimeException('Data pelanggan gagal disimpan.');
+            }
             $ok = true;
             $detail = salamGetPelangganDetail($koneksi, $id);
             $riwayatPaket = salamGetSemuaRiwayatPaket($koneksi, $id);
@@ -362,6 +408,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['update'])) {
                 salamHapusFotoRumah($fotoBaru);
             }
             $dbError = $e->getMessage();
+        } finally {
+            if ($nomorDikunci) {
+                salamLepasKunciNomorPelanggan($koneksi);
+            }
         }
 
         if ($ok) {
@@ -396,15 +446,27 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['update'])) {
     $alamatUntukForm = $isHistorical ? (string) ($data['alamat'] ?? $alamatUntukForm) : $alamat;
     $data['paket'] = $isHistorical ? ($data['paket'] ?? $paket) : $paket;
     $data['tarif_langganan'] = $isHistorical ? ($data['tarif_langganan'] ?? $tagihanPeriode) : $tarif;
-    $data['tagihan'] = $statusBayar === 'Lunas' ? 0 : $tagihanPeriode;
-    $data['waktu'] = $isHistorical ? ($requestedPeriode . '-01') : $periodeTagihan;
-    $data['langganan_selesai'] = $masaAktifSampai;
-    $data['status_bayar'] = $statusBayar;
+    $tagihanForm = $tagihanPeriode;
+    if (!$profilSaja) {
+        $data['waktu'] = $isHistorical ? ($requestedPeriode . '-01') : $periodeTagihan;
+        $data['langganan_selesai'] = $masaAktifSampai;
+        $data['status_bayar'] = $statusBayar;
+    }
+    $detail['merek_router'] = $merekRouter;
+    $detail['keterangan_pelanggan'] = $keteranganPelanggan;
     if (!$isHistorical) $detail['nama_ktp'] = $namaKtp ?? ($detail['nama_ktp'] ?? '');
     if (!$isHistorical) $detail['nik'] = $nik ?? ($detail['nik'] ?? '');
     if (!$isHistorical && is_string($detailAlamatInput)) {
         $detailAlamat = $detailAlamatInput;
     }
+}
+$opsiAlamatPelanggan = [];
+if ($canAccessAllWilayah && !$isHistorical) {
+    $resultAlamat = $koneksi->query("SELECT DISTINCT TRIM(alamat) AS alamat
+        FROM pelanggan_salam
+        WHERE TRIM(alamat) NOT IN ('', '-')
+        ORDER BY alamat");
+    $opsiAlamatPelanggan = array_column($resultAlamat->fetch_all(MYSQLI_ASSOC), 'alamat');
 }
 ?>
 <!doctype html>
@@ -423,8 +485,23 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['update'])) {
         .grid{display:flex;gap:12px;flex-wrap:wrap}.col{flex:1;min-width:160px}
         label.small{display:block;color:var(--muted);font-size:13px;margin-bottom:6px}
         input,select{width:100%;padding:10px 12px;border-radius:8px;border:1px solid #e6eef6;background:#fff;font-size:14px;box-sizing:border-box}
+        input[readonly]{background:#f8fafc;color:#475569}
+        .edit-tagihan-output{display:block;min-height:38px;padding:10px 12px;border:1px solid #e6eef6;border-radius:8px;background:#f8fafc;color:#475569;font-size:14px}
         .note{font-size:12px;color:var(--muted);margin-top:6px;line-height:1.4}
-        .actions{display:flex;gap:10px;justify-content:flex-end;padding:12px 0 0;margin-top:auto}
+        .edit-fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+        .edit-fields .col{min-width:0}
+        .edit-fields-wide{grid-column:1 / -1}
+        .edit-context{margin:0 0 12px}
+        .paket-change-fields{margin:14px 0 0;padding:0;border:0;min-width:0}
+        .paket-change-fields[hidden]{display:none}
+        .paket-change-fields legend{padding:0;margin-bottom:8px;font-size:14px;font-weight:600}
+        .edit-extra{margin-top:12px;border-top:1px solid #e6eef6}
+        .edit-extra>summary,.discount-details>summary{padding:10px 0;color:#334155;font-size:14px;cursor:pointer}
+        .discount-details{align-self:start}
+        .discount-details>summary{padding:8px 0}
+        .discount-input{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px}
+        .edit-house-photo{display:block;width:100%;max-width:240px;height:130px;object-fit:cover;border-radius:8px;margin-bottom:8px}
+        .actions{position:sticky;bottom:0;z-index:1;display:flex;gap:10px;justify-content:flex-end;background:var(--card);border-top:1px solid #e6eef6;padding:10px 0;margin-top:12px}
         .btn{padding:10px 14px;border-radius:8px;border:0;cursor:pointer;font-weight:600;text-decoration:none;display:inline-block;text-align:center}
         .btn-primary{background:linear-gradient(90deg,var(--accent),#2980b9);color:#fff}.btn-muted{background:#f1f5f9;color:#213}
         .error-message{background:#ffeeee;color:var(--danger);padding:12px;border-radius:6px;margin-bottom:15px;border-left:4px solid var(--danger)}
@@ -481,8 +558,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['update'])) {
             box-shadow: 0 2px 6px rgba(37,99,235,0.25);
         }
         
-        @media(max-width:520px){.grid{flex-direction:column}.actions{flex-direction:column}.btn{width:100%}}
-    
         /* MOBILE RESPONSIVE FIX FINAL — UI ONLY */
         @media(max-width:520px){
             html,body{height:100%;min-height:100%;overflow:hidden}
@@ -490,13 +565,16 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['update'])) {
             .card{height:100%;min-height:0;overflow-y:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;touch-action:pan-y}
             .card__body{padding:16px 14px 22px;min-height:100%;display:flex;flex-direction:column}
             .grid{flex-direction:column;gap:12px}.col{width:100%;min-width:0}
+            .edit-fields{grid-template-columns:minmax(0,1fr)}
             input,select,textarea{max-width:100%;min-height:44px;font-size:16px}
             input[type="file"]{width:100%;min-width:0;max-width:100%}
-            .actions{flex-direction:column-reverse;gap:8px;padding-bottom:max(6px,env(safe-area-inset-bottom))}
-            .btn{width:100%;min-height:44px;display:flex;align-items:center;justify-content:center}
+            .actions{gap:8px;padding-bottom:max(8px,env(safe-area-inset-bottom))}
+            .btn{min-height:44px;display:flex;align-items:center;justify-content:center}
+            .actions .btn{flex:1}
             img{max-width:100%;height:auto}
         }
 </style>
+    <link rel="stylesheet" href="biaya_instalasi_form.css">
 </head>
 <body>
 <div class="wrap">
@@ -507,183 +585,220 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['update'])) {
             <?php endif; ?>
 
             <form method="post" enctype="multipart/form-data">
-                <?php if ($isHistorical): ?>
-                <div style="margin-bottom:14px;padding:10px 12px;border-radius:9px;background:#eef6ff;border:1px solid #cfe4fb;color:#315b7d;font-size:13px;line-height:1.45;">
-                    <b>Periode lama: <?= htmlspecialchars(salamBulananIndonesia($requestedPeriode . '-01', false)); ?></b><br>
-                    Data pelanggan ditampilkan sebagai referensi. Yang dapat diperbarui di halaman ini hanya nominal tagihan, masa aktif, dan status pembayaran periode tersebut.
-                </div>
-                <?php endif; ?>
-                <div style="font-weight:700;color:#2c3e50;margin-bottom:10px;">Data Pelanggan</div>
-                <div class="grid">
-                    <div class="col">
-                        <label class="small">Nama</label>
-                        <input type="text" name="nama" <?= $isHistorical ? 'readonly' : ''; ?> value="<?= htmlspecialchars((string) $data['nama']); ?>" required>
-                    </div>
-                    <div class="col">
-                        <label class="small">ID Pelanggan</label>
-                        <input type="text" name="id_pelanggan" <?= $isHistorical ? 'readonly' : ''; ?> value="<?= htmlspecialchars((string) ($data['id_pelanggan'] ?? '')); ?>">
-                    </div>
-                </div>
-
-                <div class="grid" style="margin-top:12px">
-                    <div class="col">
-                        <label class="small">Nomor WhatsApp</label>
-                        <input type="text" name="nomor_pelanggan" <?= $isHistorical ? 'readonly' : ''; ?> value="<?= htmlspecialchars((string) ($data['nomor_pelanggan'] ?? '')); ?>" placeholder="08... / 62...">
-                    </div>
-                    <div class="col">
-                        <label class="small">Kode Pelanggan</label>
-                        <input type="text" name="kode_pelanggan" <?= $isHistorical ? 'readonly' : ''; ?> value="<?= htmlspecialchars((string) ($data['kode_pelanggan'] ?? '')); ?>">
-                    </div>
-                </div>
-
-                <div class="grid" style="margin-top:12px">
-                    <div class="col">
-                        <label class="small" for="edit-alamat">Wilayah</label>
-                        <input type="text" id="edit-alamat" name="alamat" list="alamat-salam-options" autocomplete="off" value="<?= htmlspecialchars($canAccessAllWilayah ? salamNamaWilayahDariAlamat($alamatUntukForm) : salamWilayahLogin()); ?>" placeholder="Pilih atau ketik nama daerah" required <?= ($canAccessAllWilayah && !$isHistorical) ? '' : 'readonly'; ?>>
-                        <datalist id="alamat-salam-options">
-                            <?php foreach (salamDaftarWilayahAkses($koneksi) as $wilayahOption): ?>
-                                <option value="<?= htmlspecialchars($wilayahOption); ?>"></option>
-                            <?php endforeach; ?>
-                        </datalist>
-                    </div>
-                    <div class="col">
-                        <label class="small">Paket</label>
-                        <input type="text" name="paket" <?= $isHistorical ? 'readonly' : ''; ?> value="<?= htmlspecialchars((string) ($data['paket'] ?? '')); ?>" required>
-                    </div>
-                </div>
-
-                <?php if (!$isHistorical): ?>
-                <div class="col" style="margin-top:12px">
-                    <label class="small" for="edit-detail-alamat">Detail Alamat (opsional)</label>
-                    <input type="text" id="edit-detail-alamat" name="detail_alamat" maxlength="255" value="<?= htmlspecialchars($detailAlamat, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8'); ?>" placeholder="RT 003/RW 002, dekat balai desa" <?= array_key_exists('detail_alamat', $masterData) ? '' : 'disabled'; ?>>
-                </div>
-                <div id="paket-change-note-box" style="margin-top:12px;padding:12px 14px;background:#f8fafc;border:1px dashed #cbd5e1;border-radius:8px;">
-                    <div style="font-size:12px;font-weight:700;color:#334155;margin-bottom:8px;display:flex;align-items:center;gap:6px;">
-                        <span>📋</span> Catatan Perubahan Paket (Jika Paket / Tarif Diubah)
-                    </div>
-                    <div class="grid">
-                        <div class="col" style="flex:2;">
-                            <label class="small">Alasan / Keterangan Perubahan</label>
-                            <input type="text" name="alasan_paket" placeholder="Contoh: Upgrade kecepatan / permintaan pelanggan" value="">
-                        </div>
-                        <div class="col" style="flex:1;min-width:160px;">
-                            <label class="small">Tanggal Efektif</label>
-                            <input type="date" name="tanggal_efektif_paket" value="<?= htmlspecialchars((string) ($data['waktu'] ?? date('Y-m-d'))); ?>">
-                        </div>
-                    </div>
-                    <div class="note">Diisi jika Anda mengubah nama paket atau tarif agar riwayat perubahan (Upgrade / Downgrade) tercatat di sistem.</div>
-                </div>
+                <input type="hidden" name="konteks_form" value="<?= htmlspecialchars($konteksForm); ?>">
+                <?php if ($profilSaja): ?>
+                    <p class="note edit-context">Tagihan periode ini belum tersedia. Profil pelanggan masih bisa diperbarui.</p>
+                <?php elseif ($isHistorical): ?>
+                    <p class="note edit-context">Tagihan lama &middot; <?= htmlspecialchars(salamBulananIndonesia($requestedPeriode . '-01', false)); ?></p>
                 <?php endif; ?>
 
-                <div style="margin-top:18px;padding-top:14px;border-top:1px solid #e6eef6;">
-                    <div style="font-weight:700;color:#2c3e50;margin-bottom:10px;">Data Identitas</div>
-                    <div class="grid">
-                        <div class="col">
-                            <label class="small">Nama sesuai KTP</label>
-                            <input type="text" name="nama_ktp" <?= $isHistorical ? 'readonly' : ''; ?> value="<?= htmlspecialchars((string) ($detail['nama_ktp'] ?? '')); ?>">
-                        </div>
-                        <div class="col">
-                            <label class="small">NIK</label>
-                            <input type="text" name="nik" <?= $isHistorical ? 'readonly' : ''; ?> inputmode="numeric" maxlength="32" value="<?= htmlspecialchars((string) ($detail['nik'] ?? '')); ?>">
-                        </div>
-                    </div>
-                    <div class="grid" style="margin-top:12px">
-                        <div class="col">
-                            <label class="small">Foto Rumah <span style="font-weight:400;color:#7f8c8d;">(opsional)</span></label>
-                            <div style="margin-bottom:8px;">
-                                <?php if (!empty($detail['foto_rumah'])): ?>
-                                    <img src="<?= htmlspecialchars((string) $detail['foto_rumah']); ?>"
-                                         alt="Foto rumah"
-                                         style="width:100%;max-width:240px;height:130px;object-fit:cover;border-radius:10px;border:1px solid #e2e8f0;background:#f8fafc;">
-                                <?php else: ?>
-                                    <div style="width:100%;max-width:240px;height:130px;border:1px dashed #cbd5e1;border-radius:10px;background:#f8fafc;color:#94a3b8;display:flex;align-items:center;justify-content:center;text-align:center;padding:12px;">
-                                        <span>🏠<br>Foto rumah belum tersedia</span>
-                                    </div>
-                                <?php endif; ?>
-                            </div>
-                            <input type="file" name="foto_rumah" accept="image/jpeg,image/png,image/webp" <?= $isHistorical ? 'disabled' : ''; ?>>
-                            <div class="note">
-                                Jika tidak memilih foto baru, foto lama tetap digunakan. Maksimal 5 MB (JPG/PNG/WEBP).
-                            </div>
-                        </div>
-                    </div>
-
-
-                </div>
-
-                <div style="margin-top:18px;padding-top:14px;border-top:1px solid #e6eef6;">
-                    <div style="font-weight:700;color:#2c3e50;margin-bottom:10px;">Koordinat Billing <span style="font-weight:400;color:#64748b;font-size:12px;">(Opsional dan dapat diedit)</span></div>
-                    <div class="grid">
-                        <div class="col">
-                            <label class="small">Koordinat X / Longitude</label>
-                            <input type="number" name="koordinat_x" min="-180" max="180" step="any" <?= $isHistorical ? 'readonly' : ''; ?> value="<?= htmlspecialchars((string) ($detail['koordinat_x'] ?? '')); ?>" placeholder="Contoh: 110.483205">
-                        </div>
-                        <div class="col">
-                            <label class="small">Koordinat Y / Latitude</label>
-                            <input type="number" name="koordinat_y" min="-90" max="90" step="any" <?= $isHistorical ? 'readonly' : ''; ?> value="<?= htmlspecialchars((string) ($detail['koordinat_y'] ?? '')); ?>" placeholder="Contoh: -7.852331">
-                        </div>
-                    </div>
-                    <div class="note">Koordinat ini milik Billing dan hanya menjadi fallback pencocokan. Tidak mengubah koordinat, IP, username, atau status PPPoE.</div>
-                </div>
-
-                <div style="margin-top:18px;padding-top:14px;border-top:1px solid #e6eef6;">
-                    <div style="font-weight:700;color:#2c3e50;margin-bottom:10px;">Tagihan</div>
-                <div class="grid" style="margin-top:12px">
+                <div class="edit-fields">
                     <div class="col">
-                        <label class="small">Periode Tagihan</label>
-                        <input type="date" name="waktu" value="<?= htmlspecialchars((string) ($data['waktu'] ?? '')); ?>" required <?= $isHistorical ? 'readonly' : ''; ?>>
-                        
+                        <label class="small" for="edit-nama">Nama</label>
+                        <input type="text" id="edit-nama" name="nama" <?= $isHistorical ? 'readonly' : ''; ?> value="<?= htmlspecialchars((string) $data['nama']); ?>" required>
                     </div>
                     <div class="col">
-                        <label class="small">Masa Aktif Sampai</label>
-                        <input type="date" name="langganan_selesai" value="<?= htmlspecialchars((string) ($data['langganan_selesai'] ?? '')); ?>" required>
-                        
+                        <label class="small" for="edit-id-pelanggan">ID Pelanggan</label>
+                        <input type="text" id="edit-id-pelanggan" name="id_pelanggan" <?= $isHistorical ? 'readonly' : ''; ?> value="<?= htmlspecialchars((string) ($data['id_pelanggan'] ?? '')); ?>">
                     </div>
-                </div>
+                    <div class="col">
+                        <label class="small" for="edit-nomor-pelanggan">Nomor Pelanggan</label>
+                        <input type="text" inputmode="tel" id="edit-nomor-pelanggan" name="nomor_pelanggan" <?= $isHistorical ? 'readonly' : ''; ?> value="<?= htmlspecialchars((string) ($data['nomor_pelanggan'] ?? '')); ?>" placeholder="08... / 62...">
+                    </div>
+                    <div class="col">
+                        <label class="small" for="edit-kode-pelanggan">Kode Pelanggan</label>
+                        <input type="text" id="edit-kode-pelanggan" name="kode_pelanggan" <?= $isHistorical ? 'readonly' : ''; ?> value="<?= htmlspecialchars((string) ($data['kode_pelanggan'] ?? '')); ?>">
+                    </div>
+                    <div class="col">
+                        <label class="small" for="edit-paket">Paket</label>
+                        <input type="text" id="edit-paket" name="paket" <?= $isHistorical ? 'readonly' : ''; ?> value="<?= htmlspecialchars(salamNamaPaketTampilan($data['paket'] ?? null, $tarifTersimpan)); ?>" required>
+                    </div>
+                    <?php if (!$profilSaja && !$isHistorical): ?>
+                    <div class="col">
+                        <label class="small" for="tarif-langganan">Tarif Langganan</label>
+                        <input type="number" id="tarif-langganan" name="tarif_langganan" value="<?= htmlspecialchars((string) ($data['tarif_langganan'] ?? $tarifTersimpan)); ?>" min="0" step="0.01" required>
+                    </div>
+                    <?php endif; ?>
 
-                <div class="grid" style="margin-top:12px">
+                    <?php if (!$profilSaja): ?>
                     <div class="col">
-                        <label class="small">Tagihan</label>
-                        <input type="number" id="tagihan" name="tagihan" value="<?= htmlspecialchars((string) ($data['tagihan'] ?? 0)); ?>" min="0" step="1" required>
-                        <input type="hidden" id="tarif-tersimpan" value="<?= htmlspecialchars((string) $tarifNormalPeriode); ?>">
-                        
+                        <label class="small" for="edit-periode">Periode Tagihan</label>
+                        <input type="date" id="edit-periode" name="waktu" value="<?= htmlspecialchars((string) ($data['waktu'] ?? '')); ?>" required <?= $isHistorical ? 'readonly' : ''; ?>>
                     </div>
                     <div class="col">
-                        <label class="small">Status Bayar</label>
-                        <select name="status_bayar">
+                        <label class="small" for="edit-masa-aktif">Masa Aktif Sampai</label>
+                        <input type="date" id="edit-masa-aktif" name="langganan_selesai" value="<?= htmlspecialchars((string) ($data['langganan_selesai'] ?? '')); ?>" required>
+                    </div>
+                    <div class="col">
+                        <label class="small" for="tagihan">Tagihan Periode Ini (otomatis)</label>
+                        <output id="tagihan" class="edit-tagihan-output" for="tarif-langganan nominal_diskon"><?= htmlspecialchars(salamRupiah($tagihanForm)); ?></output>
+                    </div>
+                    <div class="col">
+                        <label class="small" for="edit-status-bayar">Status Bayar</label>
+                        <input type="hidden" name="status_bayar_awal" value="<?= htmlspecialchars($statusBayarTersimpan); ?>">
+                        <select id="edit-status-bayar" name="status_bayar">
                             <option value="Lunas" <?= ($data['status_bayar'] ?? '') === 'Lunas' ? 'selected' : ''; ?>>Lunas</option>
                             <option value="Belum Lunas" <?= ($data['status_bayar'] ?? '') !== 'Lunas' ? 'selected' : ''; ?>>Belum Lunas</option>
                         </select>
-                        
                     </div>
+                    <?php endif; ?>
+
+                    <div class="edit-fields edit-fields-wide">
+                        <div class="col">
+                            <label class="small" for="edit-alamat">Alamat</label>
+                            <input type="text" id="edit-alamat" name="alamat" <?= ($canAccessAllWilayah && !$isHistorical) ? 'list="alamat-salam-options"' : ''; ?> autocomplete="off" value="<?= htmlspecialchars($canAccessAllWilayah ? salamNamaWilayahDariAlamat($alamatUntukForm) : salamWilayahLogin()); ?>" placeholder="Pilih atau ketik nama daerah" required <?= ($canAccessAllWilayah && !$isHistorical) ? '' : 'readonly'; ?>>
+                            <datalist id="alamat-salam-options">
+                                <?php foreach ($opsiAlamatPelanggan as $alamatOption): ?>
+                                    <option value="<?= htmlspecialchars($alamatOption); ?>"></option>
+                                <?php endforeach; ?>
+                            </datalist>
+                        </div>
+                        <?php if (!$profilSaja): ?>
+                        <div class="col">
+                            <label class="small" for="nominal_diskon" id="edit-diskon-label">Diskon (Rp)</label>
+                            <?php if ($bolehDiskon): ?><div class="discount-input"><?php endif; ?>
+                            <input type="number" inputmode="decimal" id="nominal_diskon" name="nominal_diskon"
+                                   value="<?= htmlspecialchars((string) ($diskonPeriodeIni['nominal_diskon'] ?? '')); ?>"
+                                   min="0" step="0.01" <?= $bolehDiskon ? 'placeholder="Ketik nominal"' : 'placeholder="0" readonly aria-describedby="edit-diskon-note"'; ?>>
+                            <?php if ($bolehDiskon): ?>
+                                <select id="edit-diskon-mode" name="diskon_mode" aria-label="Satuan diskon">
+                                    <option value="rupiah">Rupiah (Rp)</option>
+                                    <option value="persen">Persen (%)</option>
+                                </select>
+                            </div>
+                            <?php endif; ?>
+                            <?php if (!$bolehDiskon): ?>
+                                <p class="note" id="edit-diskon-note"><?= htmlspecialchars($alasanDiskonTerkunci); ?></p>
+                            <?php else: ?>
+                                <p class="note" id="edit-diskon-note" aria-live="polite"><?= $isHistorical ? '' : 'Diskon berlaku sampai diubah atau dicabut.'; ?></p>
+                            <?php endif; ?>
+                        </div>
+                        <?php endif; ?>
+                    </div>
+
                 </div>
 
-                <div class="grid" style="margin-top:12px;background:#faf5ff;padding:12px;border-radius:8px;border:1px solid #f3e8ff;">
+                <?php if (!$isHistorical): ?>
+                <fieldset id="paket-change-note-box" class="edit-fields paket-change-fields" hidden disabled>
+                    <legend>Perubahan Paket atau Tarif</legend>
                     <div class="col">
-                        <label class="small" style="font-weight:700;color:#6b21a8;display:flex;align-items:center;gap:4px;">
-                            <span>🏷️ Potongan Diskon (Rp)</span>
-                            <span style="font-weight:400;color:#9333ea;font-size:11px;">(Kasus khusus potongan tagihan)</span>
-                        </label>
-                        <input type="number" id="nominal_diskon" name="nominal_diskon" 
-                               value="<?= htmlspecialchars((string) ($diskonPeriodeIni['nominal_diskon'] ?? '')); ?>" 
-                               min="0" step="1000" placeholder="0" style="border-color:#d8b4fe;">
+                        <label class="small" for="edit-alasan-paket">Alasan Perubahan</label>
+                        <input type="text" id="edit-alasan-paket" name="alasan_paket" value="<?= htmlspecialchars($alasanPaket ?? ''); ?>">
                     </div>
                     <div class="col">
-                        <label class="small" style="font-weight:700;color:#6b21a8;">Keterangan / Alasan Diskon</label>
-                        <input type="text" name="keterangan_diskon" id="keterangan_diskon" 
-                               value="<?= htmlspecialchars((string) ($diskonPeriodeIni['keterangan'] ?? '')); ?>" 
-                               placeholder="Contoh: Rp20.000 / Promo khusus / Keringanan" style="border-color:#d8b4fe;">
+                        <label class="small" for="edit-tanggal-efektif">Tanggal Efektif</label>
+                        <input type="date" id="edit-tanggal-efektif" name="tanggal_efektif_paket" value="<?= htmlspecialchars(($tanggalEfektifPaket ?? '') ?: (string) ($data['waktu'] ?? date('Y-m-d'))); ?>">
                     </div>
-                    <div class="col-12 note" style="color:#7e22ce;margin-top:6px;width:100%;">
-                        <i class="fas fa-info-circle"></i> <strong>Catatan Diskon:</strong> Diskon mengurangi tagihan pada periode ini dan dicatat terpisah dari Upgrade/Downgrade.
+                </fieldset>
+                <?php endif; ?>
+
+                <?php if ($instalasiTersedia): ?>
+                    <?php
+                    $instalasiTerhapus = !empty($instalasiLama['deleted_at']);
+                    $instalasiAda = (float) ($instalasiLama['nominal'] ?? 0) > 0;
+                    $instalasiDibayar = ($instalasiLama['status_bayar'] ?? '') === 'Lunas' || !empty($instalasiLama['tanggal_bayar']);
+                    $instalasiNominal = $inputInstalasi['nominal'] ?? ($instalasiAda ? $instalasiLama['nominal'] : '');
+                    $instalasiStatus = $inputInstalasi['status_bayar'] ?? ($instalasiLama['status_bayar'] ?? 'Belum Lunas');
+                    $instalasiTanggal = $inputInstalasi['tanggal_bayar'] ?? ($instalasiLama['tanggal_bayar'] ?? '');
+                    $instalasiKeterangan = $inputInstalasi['keterangan'] ?? ($instalasiLama['keterangan'] ?? '');
+                    ?>
+                    <details id="edit-biaya-instalasi" class="instalasi-section" <?= ($_GET['instalasi'] ?? '') === '1' || $instalasiDiubah ? 'open' : ''; ?>>
+                        <summary>
+                            <span class="instalasi-summary-title">Biaya Instalasi</span>
+                            <span class="instalasi-summary-value">
+                                <?php if ($instalasiTerhapus): ?>
+                                    Riwayat Terhapus
+                                <?php elseif ($instalasiAda): ?>
+                                    <?= htmlspecialchars(salamRupiah($instalasiLama['nominal'])); ?> · <?= htmlspecialchars($instalasiLama['status_bayar']); ?>
+                                <?php else: ?>
+                                    Belum diisi
+                                <?php endif; ?>
+                            </span>
+                        </summary>
+                        <?php if ($instalasiTerhapus): ?>
+                            <p class="note">Pulihkan data dari Riwayat Terhapus pada halaman Biaya Instalasi untuk mengeditnya.</p>
+                        <?php else: ?>
+                            <div data-instalasi-form>
+                                <input type="hidden" name="instalasi_diubah" value="<?= $instalasiDiubah ? '1' : '0'; ?>">
+                                <input type="hidden" name="instalasi_versi" value="<?= htmlspecialchars(salamVersiBiayaInstalasi($instalasiLama)); ?>">
+                                <div class="instalasi-fields">
+                                    <div class="col">
+                                        <label class="small" for="edit-inst-nominal">Biaya Instalasi (Rp)</label>
+                                        <input type="number" inputmode="decimal" id="edit-inst-nominal" name="instalasi[nominal]" min="0.01" step="0.01" placeholder="Opsional" value="<?= htmlspecialchars((string) $instalasiNominal); ?>">
+                                    </div>
+                                    <div class="col" data-instalasi-tambahan>
+                                        <label class="small" for="edit-inst-status">Status Bayar</label>
+                                        <select id="edit-inst-status" name="instalasi[status_bayar]">
+                                            <option value="Belum Lunas" <?= $instalasiStatus === 'Belum Lunas' ? 'selected' : ''; ?>>Belum Lunas</option>
+                                            <option value="Lunas" <?= $instalasiStatus === 'Lunas' ? 'selected' : ''; ?>>Lunas</option>
+                                        </select>
+                                    </div>
+                                    <div class="col" data-instalasi-tanggal>
+                                        <label class="small" for="edit-inst-tanggal">Tanggal Bayar</label>
+                                        <input type="date" id="edit-inst-tanggal" name="instalasi[tanggal_bayar]" value="<?= htmlspecialchars((string) $instalasiTanggal); ?>">
+                                    </div>
+                                    <div class="col" data-instalasi-tambahan>
+                                        <label class="small" for="edit-inst-keterangan">Keterangan (opsional)</label>
+                                        <input type="text" id="edit-inst-keterangan" name="instalasi[keterangan]" value="<?= htmlspecialchars((string) $instalasiKeterangan); ?>">
+                                    </div>
+                                </div>
+                                <?php if ($instalasiDibayar): ?>
+                                    <label class="note" style="display:flex;align-items:center;gap:8px;">
+                                        <input type="checkbox" name="instalasi[konfirmasi_koreksi]" value="1" style="width:auto;min-height:0;">
+                                        Konfirmasi koreksi pembayaran yang sudah tercatat
+                                    </label>
+                                <?php endif; ?>
+                            </div>
+                        <?php endif; ?>
+                    </details>
+                <?php endif; ?>
+
+                <details class="edit-extra">
+                    <summary>Detail Pelanggan</summary>
+                    <div class="edit-fields">
+                        <?php if (!$isHistorical): ?>
+                        <div class="col">
+                            <label class="small" for="edit-detail-alamat">Detail Alamat (opsional)</label>
+                            <input type="text" id="edit-detail-alamat" name="detail_alamat" maxlength="255" value="<?= htmlspecialchars($detailAlamat, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8'); ?>" placeholder="RT 003/RW 002, dekat balai desa" <?= array_key_exists('detail_alamat', $masterData) ? '' : 'disabled'; ?>>
+                        </div>
+                        <div class="col">
+                            <label class="small" for="edit-merek-router">Merek Router (opsional)</label>
+                            <select id="edit-merek-router" name="merek_router">
+                                <option value="">Pilih merek router</option>
+                                <?php foreach (salamPilihanMerekRouter() as $merek): ?>
+                                    <option value="<?= htmlspecialchars($merek); ?>" <?= ($detail['merek_router'] ?? '') === $merek ? 'selected' : ''; ?>><?= htmlspecialchars($merek); ?></option>
+                                <?php endforeach; ?>
+                            </select>
+                        </div>
+                        <div class="col">
+                            <label class="small" for="edit-keterangan-pelanggan">Keterangan Pelanggan (opsional)</label>
+                            <input type="text" id="edit-keterangan-pelanggan" name="keterangan_pelanggan" maxlength="500" value="<?= htmlspecialchars((string) ($detail['keterangan_pelanggan'] ?? '')); ?>">
+                        </div>
+                        <?php endif; ?>
+                        <div class="col">
+                            <label class="small" for="edit-nama-ktp">Nama sesuai KTP</label>
+                            <input type="text" id="edit-nama-ktp" name="nama_ktp" <?= $isHistorical ? 'readonly' : ''; ?> value="<?= htmlspecialchars((string) ($detail['nama_ktp'] ?? '')); ?>">
+                        </div>
+                        <div class="col">
+                            <label class="small" for="edit-nik">NIK</label>
+                            <input type="text" id="edit-nik" name="nik" <?= $isHistorical ? 'readonly' : ''; ?> inputmode="numeric" maxlength="32" value="<?= htmlspecialchars((string) ($detail['nik'] ?? '')); ?>">
+                        </div>
+                        <div class="col">
+                            <label class="small" for="edit-foto-rumah">Foto Rumah</label>
+                            <?php if (!empty($detail['foto_rumah'])): ?>
+                                <img class="edit-house-photo" src="<?= htmlspecialchars((string) $detail['foto_rumah']); ?>" alt="Foto rumah">
+                            <?php endif; ?>
+                            <input type="file" id="edit-foto-rumah" name="foto_rumah" accept="image/jpeg,image/png,image/webp" <?= $isHistorical ? 'disabled' : ''; ?>>
+                        </div>
                     </div>
-                </div>
+                </details>
 
-                </div>
-
-                <div style="margin-top:18px;padding-top:14px;border-top:1px solid #e6eef6;">
-                    <div style="margin-top:0;padding:12px;background:#f8fafc;border:1px solid #e2e8f0;border-radius:10px;">
-                        <div style="font-weight:700;color:#2c3e50;margin-bottom:8px;">Informasi Jaringan <span style="font-weight:400;color:#64748b;font-size:12px;">(Hanya lihat)</span></div>
+                <details class="edit-extra">
+                    <summary>Informasi Jaringan</summary>
+                    <div>
+                        <?php if (!empty($detail['username_pppoe_referensi'])): ?>
+                            <p class="note">Username PPPoE dari Excel <?= htmlspecialchars((string) $detail['username_pppoe_referensi']); ?></p>
+                        <?php endif; ?>
                         <div class="grid">
                             <div class="col">
                                 <label class="small">Koordinat X / Longitude</label>
@@ -711,13 +826,15 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['update'])) {
                         <div id="pppoe-manual-list" style="display:none;margin-top:10px;padding:10px;border:1px solid #dbe5ee;border-radius:8px;background:#fff;"></div>
                         <?php endif; ?>
                     </div>
-                </div>
+                </details>
 
-                <div style="margin-top:20px;padding-top:16px;border-top:1px solid #e6eef6;">
+                <details class="edit-extra">
+                    <summary>Riwayat Paket dan Diskon</summary>
+                <div style="margin-top:8px;">
                     <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;flex-wrap:wrap;gap:8px;">
                         <div style="font-weight:700;color:#2c3e50;font-size:14px;display:flex;align-items:center;gap:6px;">
                             <span style="display:inline-flex;width:24px;height:24px;border-radius:6px;background:#e0f2fe;color:#0284c7;align-items:center;justify-content:center;font-size:12px;">📊</span>
-                            Riwayat Perubahan Paket (Upgrade / Downgrade)
+                            Riwayat Perubahan Paket dan Tarif
                         </div>
                         <div style="display:flex;align-items:center;gap:8px;">
                             <button type="button" class="btn-add-riwayat" onclick="openTambahRiwayatModal()" title="Tambah catatan riwayat perubahan paket manual">
@@ -731,12 +848,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['update'])) {
 
                     <?php if (empty($riwayatPaket)): ?>
                         <div style="padding:20px 16px;text-align:center;background:#f8fafc;border:1px dashed #cbd5e1;border-radius:8px;color:#64748b;font-size:13px;">
-                            <p style="margin:0 0 10px 0;">Belum ada riwayat perubahan paket untuk pelanggan ini.</p>
-                            <button type="button" class="btn-add-riwayat" onclick="openTambahRiwayatModal()">
-                                <i class="fas fa-plus"></i> Tambah Catatan Riwayat Baru
-                            </button>
+                            Belum ada riwayat perubahan paket atau tarif untuk pelanggan ini.
                         </div>
                     <?php else: ?>
+                        <?php $adaKeteranganRiwayat = array_filter(array_column($riwayatPaket, 'keterangan_tampilan'), 'strlen') !== []; ?>
                         <div style="border:1px solid #e2e8f0;border-radius:8px;overflow:hidden;background:#fff;">
                             <div style="overflow-x:auto;">
                                 <table style="width:100%;border-collapse:collapse;font-size:12px;text-align:left;">
@@ -748,16 +863,14 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['update'])) {
                                             <th style="padding:8px 10px;font-weight:600;">Perubahan Paket</th>
                                             <th style="padding:8px 10px;font-weight:600;">Perubahan Tarif</th>
                                             <th style="padding:8px 10px;font-weight:600;">Selisih</th>
-                                            <th style="padding:8px 10px;font-weight:600;">Alasan</th>
-                                            <th style="padding:8px 10px;font-weight:600;">Dicatat Oleh</th>
+                                            <?php if ($adaKeteranganRiwayat): ?><th style="padding:8px 10px;font-weight:600;">Keterangan</th><?php endif; ?>
                                             <th style="padding:8px 10px;font-weight:600;text-align:center;">Aksi</th>
                                         </tr>
                                     </thead>
                                     <tbody>
                                         <?php $noR = 1; foreach ($riwayatPaket as $item):
-                                            $jenis = (string) ($item['jenis_perubahan'] ?? 'Penyesuaian Tarif');
-                                            $jenisLabel = $jenis;
-                                            $selisih = (float) ($item['selisih_tarif'] ?? 0);
+                                            $jenis = $item['jenis_tampilan'];
+                                            $selisih = $item['selisih_tarif'];
                                             $badgeStyle = 'background:#f1f5f9;color:#475569;';
                                             $icon = '↔';
                                             if ($jenis === 'Upgrade') {
@@ -768,32 +881,26 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['update'])) {
                                                 $icon = '↓';
                                             }
                                             $isHistoricalRow = (($item['sumber'] ?? 'manual') === 'deteksi_historis');
-                                            $tglPerubahan = !empty($item['tanggal_perubahan']) ? salamTanggalWaktuIndonesia($item['tanggal_perubahan']) : '-';
-                                            $tglEfektif = !empty($item['tanggal_efektif']) ? salamBulananIndonesia($item['tanggal_efektif'], true) : '-';
+                                            $tglEfektif = salamBulananIndonesia($item['tanggal_efektif'], !$isHistoricalRow);
                                             $rowPayload = [
                                                 'id' => (int) ($item['id'] ?? 0),
                                                 'pelanggan_id' => (int) $id,
                                                 'tanggal_efektif' => (string) ($item['tanggal_efektif'] ?? date('Y-m-d')),
-                                                'jenis_perubahan' => $jenis,
                                                 'paket_lama' => (string) ($item['paket_lama'] ?? ''),
                                                 'paket_baru' => (string) ($item['paket_baru'] ?? ''),
                                                 'tarif_lama' => (float) ($item['tarif_lama'] ?? 0),
                                                 'tarif_baru' => (float) ($item['tarif_baru'] ?? 0),
-                                                'alasan' => (string) ($item['alasan'] ?? ''),
-                                                'sumber' => (string) ($item['sumber'] ?? 'manual'),
+                                                'alasan' => $item['keterangan_tampilan'],
                                             ];
                                         ?>
                                         <tr style="border-bottom:1px solid #f1f5f9;">
                                             <td style="padding:8px 10px;color:#94a3b8;"><?= $noR++; ?></td>
                                             <td style="padding:8px 10px;white-space:nowrap;">
                                                 <div style="font-weight:600;color:#1e293b;"><?= htmlspecialchars($tglEfektif); ?></div>
-                                                <?php if (!$isHistoricalRow && $tglPerubahan !== '-'): ?>
-                                                    <div style="font-size:10px;color:#94a3b8;">Dibuat: <?= htmlspecialchars($tglPerubahan); ?></div>
-                                                <?php endif; ?>
                                             </td>
                                             <td style="padding:8px 10px;white-space:nowrap;">
                                                 <span style="display:inline-block;padding:2px 8px;border-radius:12px;font-size:11px;font-weight:700;<?= $badgeStyle; ?>">
-                                                    <?= $icon . ' ' . htmlspecialchars($jenisLabel); ?>
+                                                    <?= htmlspecialchars($jenis); ?>
                                                 </span>
                                             </td>
                                             <td style="padding:8px 10px;">
@@ -801,8 +908,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['update'])) {
                                                 <div style="font-weight:600;color:#0f172a;">➔ <?= htmlspecialchars((string)$item['paket_baru']); ?></div>
                                             </td>
                                             <td style="padding:8px 10px;white-space:nowrap;">
-                                                <div style="color:#64748b;font-size:11px;"><?= htmlspecialchars(salamRupiah($item['tarif_lama'] ?? 0)); ?></div>
-                                                <div style="font-weight:600;color:#0f172a;">➔ <?= htmlspecialchars(salamRupiah($item['tarif_baru'] ?? 0)); ?></div>
+                                                <div style="color:#64748b;font-size:11px;"><?= htmlspecialchars(salamTarifRiwayatLabel($item['tarif_lama'])); ?></div>
+                                                <div style="font-weight:600;color:#0f172a;">➔ <?= htmlspecialchars(salamTarifRiwayatLabel($item['tarif_baru'])); ?></div>
                                             </td>
                                             <td style="padding:8px 10px;white-space:nowrap;">
                                                 <?php if ($selisih > 0): ?>
@@ -810,29 +917,27 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['update'])) {
                                                 <?php elseif ($selisih < 0): ?>
                                                     <span style="font-weight:700;color:#dc2626;"><?= htmlspecialchars(salamRupiah($selisih)); ?></span>
                                                 <?php else: ?>
-                                                    <span style="color:#64748b;">Rp0</span>
+                                                    <span style="color:#64748b;"><?= htmlspecialchars(salamTarifRiwayatLabel($selisih)); ?></span>
                                                 <?php endif; ?>
                                             </td>
-                                            <td style="padding:8px 10px;max-width:220px;color:#334155;">
-                                                <?= htmlspecialchars((string)($item['alasan'] ?: '-')); ?>
-                                                <?php if ($isHistoricalRow): ?>
-                                                    <div style="font-size:10px;color:#64748b;font-style:italic;">(Deteksi Arsip Tagihan)</div>
-                                                <?php endif; ?>
-                                            </td>
-                                            <td style="padding:8px 10px;white-space:nowrap;color:#64748b;font-size:11px;">
-                                                <?= htmlspecialchars((string)($item['admin_nama'] ?: 'Admin')); ?>
-                                            </td>
+                                            <?php if ($adaKeteranganRiwayat): ?>
+                                                <td style="padding:8px 10px;max-width:180px;overflow-wrap:anywhere;"><?= htmlspecialchars($item['keterangan_tampilan']); ?></td>
+                                            <?php endif; ?>
                                             <td style="padding:8px 10px;white-space:nowrap;text-align:center;">
+                                                <?php if ($item['tarif_lama'] !== null && $item['tarif_baru'] !== null): ?>
                                                 <button type="button" class="btn-action-icon btn-edit-item" 
                                                         onclick='openEditRiwayatModal(<?= json_encode($rowPayload, JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP); ?>)' 
                                                         title="Edit Riwayat Perubahan Paket">
                                                     <i class="fas fa-edit"></i>
                                                 </button>
+                                                <?php endif; ?>
+                                                <?php if ((int) $item['id'] > 0): ?>
                                                 <button type="button" class="btn-action-icon btn-delete-item" 
                                                         onclick="hapusRiwayatPaket(<?= (int)($item['id'] ?? 0); ?>, '<?= htmlspecialchars(addslashes((string)$item['paket_baru'])); ?>', '<?= (string)($item['tanggal_efektif'] ?? ''); ?>')" 
                                                         title="Hapus Riwayat Perubahan Paket">
                                                     <i class="fas fa-trash-alt"></i>
                                                 </button>
+                                                <?php endif; ?>
                                             </td>
                                         </tr>
                                         <?php endforeach; ?>
@@ -861,10 +966,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['update'])) {
                         </div>
                     <?php else: ?>
                         <div style="border:1px solid #e2e8f0;border-radius:8px;overflow:hidden;background:#fff;">
-                            <div style="padding:9px 12px;background:#faf5ff;border-bottom:1px solid #f3e8ff;font-size:12px;color:#6b21a8;display:flex;align-items:center;gap:6px;">
-                                <i class="fas fa-info-circle"></i>
-                                <span><strong>Catatan Diskon:</strong> Diskon memotong tagihan pada periode tertentu dan dicatat terpisah dari Upgrade/Downgrade.</span>
-                            </div>
                             <div style="overflow-x:auto;">
                                 <table style="width:100%;border-collapse:collapse;font-size:12px;text-align:left;">
                                     <thead>
@@ -874,8 +975,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['update'])) {
                                             <th style="padding:8px 10px;font-weight:600;">Tarif Normal</th>
                                             <th style="padding:8px 10px;font-weight:600;">Potongan Diskon</th>
                                             <th style="padding:8px 10px;font-weight:600;">Tagihan Bersih</th>
-                                            <th style="padding:8px 10px;font-weight:600;">Keterangan Billing</th>
-                                            <th style="padding:8px 10px;font-weight:600;">Sumber Data</th>
+                                            <th style="padding:8px 10px;font-weight:600;">Tanggal Pencatatan</th>
                                             <th style="padding:8px 10px;font-weight:600;text-align:center;">Aksi</th>
                                         </tr>
                                     </thead>
@@ -890,19 +990,17 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['update'])) {
                                             <td style="padding:8px 10px;color:#64748b;white-space:nowrap;"><?= htmlspecialchars(salamRupiah($dItem['tarif_normal'] ?? 0)); ?></td>
                                             <td style="padding:8px 10px;white-space:nowrap;">
                                                 <span style="font-weight:700;color:#7e22ce;">-<?= htmlspecialchars(salamRupiah($nomDisk)); ?></span>
-                                                <span style="display:inline-block;padding:1px 6px;background:#f3e8ff;color:#6b21a8;border-radius:10px;font-size:10px;font-weight:700;margin-left:4px;">
-                                                    <?= htmlspecialchars($dItem['label_singkat']); ?>
-                                                </span>
                                             </td>
                                             <td style="padding:8px 10px;font-weight:700;color:#16a34a;white-space:nowrap;"><?= htmlspecialchars(salamRupiah($dItem['tarif_setelah_diskon'] ?? 0)); ?></td>
-                                            <td style="padding:8px 10px;color:#334155;font-style:italic;"><?= htmlspecialchars((string)($dItem['keterangan'] ?: '-')); ?></td>
-                                            <td style="padding:8px 10px;color:#64748b;font-size:11px;white-space:nowrap;"><?= htmlspecialchars((string)($dItem['admin_nama'] ?: 'Sistem (Data Billing)')); ?></td>
+                                            <td style="padding:8px 10px;white-space:nowrap;"><?= htmlspecialchars(salamBulananIndonesia($dItem['created_at'] ?? null, true)); ?></td>
                                             <td style="padding:8px 10px;white-space:nowrap;text-align:center;">
+                                                <?php if ($bolehDiskon && !$isHistorical && $dItem['periode'] === $requestedYm): ?>
                                                 <button type="button" class="btn-action-icon btn-delete-item" 
                                                         onclick="hapusDiskonPelanggan(<?= (int)($dItem['id'] ?? 0); ?>, '<?= htmlspecialchars(addslashes((string)$tglPeriode)); ?>')" 
-                                                        title="Hapus Catatan Diskon">
+                                                        title="Cabut Diskon">
                                                     <i class="fas fa-trash-alt"></i>
                                                 </button>
+                                                <?php endif; ?>
                                             </td>
                                         </tr>
                                         <?php endforeach; ?>
@@ -913,13 +1011,15 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['update'])) {
                     <?php endif; ?>
                 </div>
 
+                </details>
+
                 <div class="actions">
                     <?php if ($isModal): ?>
                         <button type="button" class="btn btn-muted" onclick="window.parent.postMessage(JSON.stringify({action:'close'}),'*')">Batal</button>
                     <?php else: ?>
                         <a class="btn btn-muted" href="dashboard_salam.php">Batal</a>
                     <?php endif; ?>
-                    <button type="submit" name="update" class="btn btn-primary">Update</button>
+                    <button type="submit" name="update" class="btn btn-primary">Simpan</button>
                 </div>
             </form>
         </div>
@@ -927,70 +1027,93 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['update'])) {
 </div>
 <script>
 (function () {
-    const defaults = <?= json_encode(salamDaftarWilayahAkses($koneksi), JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP); ?>;
-    const datalist = document.getElementById('alamat-salam-options');
-    if (!datalist) return;
-
-    function escapeOptionValue(value) {
-        return String(value || '')
-            .replace(/&/g, '&amp;')
-            .replace(/"/g, '&quot;')
-            .replace(/</g, '&lt;')
-            .replace(/>/g, '&gt;');
+    const form = document.querySelector('.card__body form');
+    const packageFields = document.getElementById('paket-change-note-box');
+    const packageInput = document.getElementById('edit-paket');
+    const tariffInput = document.getElementById('tarif-langganan');
+    if (packageFields && packageInput) {
+        const originalPackage = <?= json_encode(trim((string) ($masterData['paket'] ?? '')), JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP); ?>.toLowerCase();
+        const originalTariff = <?= json_encode($tarifTersimpan); ?>;
+        function showPackageFields() {
+            const currentPackage = packageInput.value.trim().toLowerCase();
+            const unknownPackages = ['', '-', 'belum diisi'];
+            const packageChanged = !unknownPackages.includes(originalPackage)
+                && !unknownPackages.includes(currentPackage) && currentPackage !== originalPackage;
+            const tariffChanged = tariffInput && tariffInput.value !== '' && tariffInput.validity.valid
+                && Math.round(Number(tariffInput.value) * 100) !== Math.round(originalTariff * 100);
+            packageFields.hidden = packageFields.disabled = !(packageChanged || tariffChanged);
+        }
+        packageInput.addEventListener('input', showPackageFields);
+        tariffInput?.addEventListener('input', showPackageFields);
+        showPackageFields();
     }
 
-    function render(items) {
-        const seen = new Set();
-        const merged = [];
-        [...defaults, ...(Array.isArray(items) ? items : [])].forEach(item => {
-            const value = String(item || '').trim();
-            if (!value || value.toLowerCase() === 'semua' || value.toLowerCase() === 'semua alamat') return;
-            const key = value.toLowerCase().replace(/\s+/g, ' ');
-            if (seen.has(key)) return;
-            seen.add(key);
-            merged.push(value);
-        });
-        datalist.innerHTML = merged.map(item => `<option value="${escapeOptionValue(item)}"></option>`).join('');
-    }
-
-    render(defaults);
-    fetch('get_alamat_salam.php')
-        .then(response => response.json())
-        .then(data => render(Array.isArray(data.alamat) ? data.alamat : []))
-        .catch(() => render(defaults));
+    form.addEventListener('invalid', event => {
+        const section = event.target.closest('details');
+        if (section) section.open = true;
+    }, true);
 })();
 </script>
 <script>
 (function () {
     const status = document.querySelector('select[name="status_bayar"]');
     const tagihan = document.getElementById('tagihan');
-    const tarifTersimpan = document.getElementById('tarif-tersimpan');
-    if (!status || !tagihan || !tarifTersimpan) return;
-
-    status.addEventListener('change', function () {
-        if (this.value === 'Lunas') {
-            tagihan.value = '0';
+    const tarif = document.getElementById('tarif-langganan');
+    const diskon = document.getElementById('nominal_diskon');
+    if (!status || !tagihan || !diskon || diskon.readOnly) return;
+    const tarifHistoris = <?= json_encode($tarifNormalPeriode); ?>;
+    const mode = document.getElementById('edit-diskon-mode');
+    const label = document.getElementById('edit-diskon-label');
+    const note = document.getElementById('edit-diskon-note');
+    const dasarDiskon = () => tarif ? Number(tarif.value || 0) : tarifHistoris;
+    const pembulatanRupiah = value => Math.round((value + Number.EPSILON) * 100) / 100;
+    const formatTagihan = new Intl.NumberFormat('id-ID', {style: 'currency', currency: 'IDR', maximumFractionDigits: 0});
+    const tagihanAwal = tagihan.value;
+    const tarifAwal = dasarDiskon();
+    const diskonAwal = Number(diskon.value || 0);
+    const noteAwal = note?.textContent ?? '';
+    let nominalSebelumPersen = 0;
+    function hitungTagihan(perbaruiTagihan = true) {
+        if (!diskon.validity.valid || (tarif && !tarif.validity.valid)) {
+            if (note) note.textContent = noteAwal;
             return;
         }
-        if (Number(tagihan.value || 0) <= 0) {
-            tagihan.value = tarifTersimpan.value || '0';
+        const dasar = dasarDiskon();
+        const nilai = Number(diskon.value || 0);
+        const persen = mode?.value === 'persen';
+        const nominal = persen ? pembulatanRupiah(dasar * nilai / 100) : nilai;
+        if (note) note.textContent = persen
+            ? `${diskon.value}% × ${formatTagihan.format(dasar)} = ${formatTagihan.format(nominal)}`
+            : noteAwal;
+        if (!perbaruiTagihan) return;
+        if (dasar === tarifAwal && nominal === diskonAwal) {
+            tagihan.value = tagihanAwal;
+            return;
         }
-    });
-
-    const nominalDiskonInput = document.getElementById('nominal_diskon');
-    if (nominalDiskonInput) {
-        nominalDiskonInput.addEventListener('input', function () {
-            const disk = Number(this.value || 0);
-            const base = Number(tarifTersimpan.value || 0);
-            if (status.value !== 'Lunas') {
-                if (disk > 0 && base > 0) {
-                    tagihan.value = Math.max(0, base - disk);
-                } else if (disk === 0 && base > 0) {
-                    tagihan.value = base;
-                }
-            }
-        });
+        tagihan.value = formatTagihan.format(pembulatanRupiah(Math.max(0, dasar - nominal)));
     }
+
+    mode?.addEventListener('change', () => {
+        const persen = mode.value === 'persen';
+        const dasar = dasarDiskon();
+        const nilai = Number(diskon.value || 0);
+        const persenValid = diskon.value !== '' && nilai >= 0 && nilai <= 100;
+        diskon.required = persen;
+        diskon.step = persen ? 'any' : '0.01';
+        diskon.placeholder = persen ? '0-100' : 'Ketik nominal';
+        if (persen) {
+            nominalSebelumPersen = nilai;
+            diskon.max = '100';
+            diskon.value = nilai === 0 ? '0' : (dasar >= nilai && dasar > 0 ? String(Number((100 * nilai / dasar).toFixed(12))) : '');
+        } else {
+            diskon.removeAttribute('max');
+            diskon.value = String(persenValid ? pembulatanRupiah(dasar * nilai / 100) : nominalSebelumPersen);
+        }
+        label.textContent = persen ? 'Diskon (%)' : 'Diskon (Rp)';
+        hitungTagihan(false);
+    });
+    diskon.addEventListener('input', () => hitungTagihan());
+    tarif?.addEventListener('input', () => hitungTagihan());
 })();
 </script>
 <script>
@@ -1104,13 +1227,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['update'])) {
         return String(str ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#039;'}[c]));
     }
 
-    function getRiwayatModalHtml(isEdit, data = {}) {
+    function getRiwayatModalHtml(data = {}) {
         const tgl = data.tanggal_efektif || <?= json_encode(date('Y-m-d')); ?>;
         const pLama = data.paket_lama !== undefined ? data.paket_lama : currentPaketNama;
         const pBaru = data.paket_baru !== undefined ? data.paket_baru : '';
         const tLama = data.tarif_lama !== undefined ? data.tarif_lama : currentTarif;
         const tBaru = data.tarif_baru !== undefined ? data.tarif_baru : '';
-        const jenis = data.jenis_perubahan || 'Penyesuaian Tarif';
         const alasan = data.alasan || '';
 
         return `
@@ -1124,15 +1246,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['update'])) {
                            style="width:100%;margin:0;font-size:13px;height:38px;padding:6px 10px;" 
                            value="${safeEscape(tgl)}">
                 </div>
-                <div>
-                    <label style="display:block;font-weight:600;margin-bottom:5px;color:#1e293b;">Jenis Perubahan</label>
-                    <select id="swal-jenis-perubahan" class="swal2-select" 
-                            style="width:100%;margin:0;font-size:13px;height:38px;padding:6px 10px;display:block;">
-                        <option value="Upgrade" ${jenis === 'Upgrade' ? 'selected' : ''}>↑ Upgrade</option>
-                        <option value="Downgrade" ${jenis === 'Downgrade' ? 'selected' : ''}>↓ Downgrade</option>
-                        <option value="Penyesuaian Tarif" ${jenis === 'Penyesuaian Tarif' ? 'selected' : ''}>↔ Penyesuaian Tarif</option>
-                    </select>
-                </div>
             </div>
 
             <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px;margin-bottom:8px;">
@@ -1144,7 +1257,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['update'])) {
                 </div>
                 <div>
                     <label style="display:block;font-weight:600;margin-bottom:5px;color:#1e293b;">
-                        Paket Baru <span style="color:#ef4444;">*</span>
+                        Paket Baru
                     </label>
                     <input type="text" id="swal-paket-baru" class="swal2-input" 
                            style="width:100%;margin:0;font-size:13px;height:38px;padding:6px 10px;" 
@@ -1157,7 +1270,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['update'])) {
                     <label style="display:block;font-weight:600;margin-bottom:5px;color:#1e293b;">Tarif Lama (Rp)</label>
                     <input type="number" id="swal-tarif-lama" class="swal2-input" 
                            style="width:100%;margin:0;font-size:13px;height:38px;padding:6px 10px;" 
-                           placeholder="150000" step="1000" min="0" value="${tLama}">
+                           placeholder="150000" step="0.01" min="0" value="${tLama}">
                 </div>
                 <div>
                     <label style="display:block;font-weight:600;margin-bottom:5px;color:#1e293b;">
@@ -1165,7 +1278,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['update'])) {
                     </label>
                     <input type="number" id="swal-tarif-baru" class="swal2-input" 
                            style="width:100%;margin:0;font-size:13px;height:38px;padding:6px 10px;" 
-                           placeholder="100000" step="1000" min="0" value="${tBaru}">
+                           placeholder="100000" step="0.01" min="0" value="${tBaru}">
                 </div>
             </div>
 
@@ -1177,25 +1290,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['update'])) {
             </div>
         </div>
         `;
-    }
-
-    function attachRiwayatSwalEvents() {
-        const tLamaEl = document.getElementById('swal-tarif-lama');
-        const tBaruEl = document.getElementById('swal-tarif-baru');
-        const jenisEl = document.getElementById('swal-jenis-perubahan');
-        if (!tLamaEl || !tBaruEl || !jenisEl) return;
-
-        function autoJenis() {
-            const tLama = parseFloat(tLamaEl.value || 0);
-            const tBaru = parseFloat(tBaruEl.value || 0);
-            if (tLama > 0 && tBaru > 0) {
-                if (tBaru > tLama) jenisEl.value = 'Upgrade';
-                else if (tBaru < tLama) jenisEl.value = 'Downgrade';
-                else jenisEl.value = 'Penyesuaian Tarif';
-            }
-        }
-        tLamaEl.addEventListener('input', autoJenis);
-        tBaruEl.addEventListener('input', autoJenis);
     }
 
     function submitRiwayatApi(payload) {
@@ -1234,19 +1328,18 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['update'])) {
     window.openTambahRiwayatModal = function() {
         Swal.fire({
             title: 'Tambah Riwayat Perubahan Paket',
-            html: getRiwayatModalHtml(false),
+            html: getRiwayatModalHtml(),
             showCancelButton: true,
             confirmButtonText: 'Simpan Riwayat',
             cancelButtonText: 'Batal',
             confirmButtonColor: '#2563eb',
             cancelButtonColor: '#64748b',
-            didOpen: attachRiwayatSwalEvents,
             preConfirm: () => {
                 const tgl = document.getElementById('swal-tgl-efektif').value.trim();
                 const pBaru = document.getElementById('swal-paket-baru').value.trim();
                 const tBaruVal = document.getElementById('swal-tarif-baru').value;
-                if (!tgl || !pBaru || tBaruVal === '') {
-                    Swal.showValidationMessage('Tanggal Efektif, Paket Baru, dan Tarif Baru wajib diisi.');
+                if (!tgl || tBaruVal === '' || document.getElementById('swal-tarif-lama').value === '') {
+                    Swal.showValidationMessage('Tanggal efektif, tarif sebelumnya, dan tarif baru wajib diisi.');
                     return false;
                 }
                 return {
@@ -1257,7 +1350,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['update'])) {
                     paket_baru: pBaru,
                     tarif_lama: parseFloat(document.getElementById('swal-tarif-lama').value || 0),
                     tarif_baru: parseFloat(tBaruVal || 0),
-                    jenis_perubahan: document.getElementById('swal-jenis-perubahan').value,
                     alasan: document.getElementById('swal-alasan').value.trim()
                 };
             }
@@ -1271,19 +1363,18 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['update'])) {
     window.openEditRiwayatModal = function(data) {
         Swal.fire({
             title: 'Edit Riwayat Perubahan Paket',
-            html: getRiwayatModalHtml(true, data),
+            html: getRiwayatModalHtml(data),
             showCancelButton: true,
             confirmButtonText: 'Perbarui Riwayat',
             cancelButtonText: 'Batal',
             confirmButtonColor: '#0284c7',
             cancelButtonColor: '#64748b',
-            didOpen: attachRiwayatSwalEvents,
             preConfirm: () => {
                 const tgl = document.getElementById('swal-tgl-efektif').value.trim();
                 const pBaru = document.getElementById('swal-paket-baru').value.trim();
                 const tBaruVal = document.getElementById('swal-tarif-baru').value;
-                if (!tgl || !pBaru || tBaruVal === '') {
-                    Swal.showValidationMessage('Tanggal Efektif, Paket Baru, dan Tarif Baru wajib diisi.');
+                if (!tgl || tBaruVal === '' || document.getElementById('swal-tarif-lama').value === '') {
+                    Swal.showValidationMessage('Tanggal efektif, tarif sebelumnya, dan tarif baru wajib diisi.');
                     return false;
                 }
                 return {
@@ -1295,7 +1386,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['update'])) {
                     paket_baru: pBaru,
                     tarif_lama: parseFloat(document.getElementById('swal-tarif-lama').value || 0),
                     tarif_baru: parseFloat(tBaruVal || 0),
-                    jenis_perubahan: document.getElementById('swal-jenis-perubahan').value,
                     alasan: document.getElementById('swal-alasan').value.trim()
                 };
             }
@@ -1336,13 +1426,13 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['update'])) {
         if (!id || id <= 0) return;
 
         Swal.fire({
-            title: 'Hapus Catatan Diskon?',
-            text: `Potongan diskon untuk periode ${periodeLabel} akan dihapus secara permanen.`,
+            title: 'Cabut Diskon?',
+            text: `Tagihan periode ${periodeLabel} dan periode berikutnya akan kembali ke tarif normal.`,
             icon: 'warning',
             showCancelButton: true,
             confirmButtonColor: '#dc2626',
             cancelButtonColor: '#64748b',
-            confirmButtonText: 'Ya, Hapus Diskon',
+            confirmButtonText: 'Ya, Cabut Diskon',
             cancelButtonText: 'Batal'
         }).then(result => {
             if (result.isConfirmed) {
@@ -1372,5 +1462,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['update'])) {
     };
 })();
 </script>
+<script src="biaya_instalasi_form.js"></script>
 </body>
 </html>

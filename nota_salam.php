@@ -21,16 +21,17 @@ $ukuranHalaman = $modeCetak === 'a4' ? 'A4 portrait' : $lebarKertas . ' auto';
 $id = (int) ($_GET['id'] ?? 0);
 if ($id <= 0) exit('ID nota tidak valid.');
 $periode = salamPeriodeYm($_GET['periode'] ?? date('Y-m'));
-$data = salamFindTagihanPeriode($koneksi, $id, $periode);
+$data = salamFindTagihanPeriode($koneksi, $id, $periode, max(0, (int) ($_GET['history_id'] ?? 0)));
 if (!$data) exit('Tagihan pada periode yang dipilih tidak ditemukan atau bukan wilayah akun ini.');
 
 $isLunas = ($data['status_bayar'] ?? '') === 'Lunas';
 $judulNota = $isLunas ? 'BUKTI PEMBAYARAN' : 'NOTA TAGIHAN';
 $subjudul = $isLunas ? 'Bukti pembayaran pelanggan' : 'Informasi tagihan pelanggan';
-$nominal = $isLunas ? (float) ($data['nominal_dibayar'] ?? $data['tarif_langganan'] ?? 0) : (float) ($data['tagihan'] ?? 0);
-$nomorNota = !empty($data['nomor_invoice']) ? (string) $data['nomor_invoice'] : salamKodeWilayah($data['alamat'] ?? '') . '-' . str_replace('-', '', $periode) . '-' . str_pad((string)$id,5,'0',STR_PAD_LEFT);
+$nominal = (float) $data['nominal_tagihan_asli'];
+$nomorNota = !empty($data['nomor_invoice']) ? (string) $data['nomor_invoice'] : salamKodeWilayah($data['alamat'] ?? '') . '-' . str_replace('-', '', $periode) . '-' . str_pad((string)$id,5,'0',STR_PAD_LEFT)
+    . (substr($periode, 0, 4) === '2025' ? '-R' . $data['tagihan_riwayat_id'] : '');
 $tanggalCetak = salamTanggalWaktuIndonesia();
-$periodeTagihan = substr($periode, 0, 4) === '2025' || substr((string)($data['waktu'] ?? ''), 0, 4) === '2025' ? 'Sisa Tagihan 2025' : salamBulananIndonesia($data['waktu'] ?? null, false);
+$periodeTagihan = substr($periode, 0, 4) === '2025' || substr((string)($data['waktu'] ?? ''), 0, 4) === '2025' ? 'Sisa Tagihan 2025 ? ' . $data['waktu'] . ' ? #' . $data['tagihan_riwayat_id'] : salamBulananIndonesia($data['waktu'] ?? null, false);
 $masaAktif = salamBulananIndonesia($data['langganan_selesai'] ?? null, true);
 $tanggalBayar = $isLunas ? salamBulananIndonesia($data['tanggal_bayar'] ?? null, true) : '-';
 ?>
@@ -284,7 +285,11 @@ $tanggalBayar = $isLunas ? salamBulananIndonesia($data['tanggal_bayar'] ?? null,
 
         <div class="line"></div>
         <table>
-            <tr><td class="total"><?= $isLunas ? 'Nominal Dibayar' : 'Total Tagihan'; ?></td><td class="total">Rp<?= number_format($nominal, 0, ',', '.'); ?></td></tr>
+            <tr><td class="total">Total Tagihan</td><td class="total"><?= htmlspecialchars(salamRupiah($nominal)); ?></td></tr>
+            <?php if ($isLunas || (float) ($data['nominal_dibayar'] ?? 0) > 0): ?>
+            <tr><td>Nominal Dibayar</td><td><?= htmlspecialchars(salamRupiah($data['nominal_dibayar'] ?? 0)); ?></td></tr>
+            <?php endif; ?>
+            <tr><td>Sisa Tagihan</td><td><?= htmlspecialchars(salamRupiah(max(0, $nominal - (float) ($data['nominal_dibayar'] ?? 0)))); ?></td></tr>
         </table>
         <div class="line"></div>
         <div class="foot">

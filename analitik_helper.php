@@ -6,6 +6,7 @@
  */
 
 require_once __DIR__ . '/helpers_salam.php';
+require_once __DIR__ . '/tagihan_nominal_helper.php';
 
 date_default_timezone_set('Asia/Jakarta');
 
@@ -402,6 +403,11 @@ function analitikEarliestBillingPeriod(mysqli $koneksi, array $scope, string $fa
     return preg_match('/^\\d{4}-\\d{2}$/', $periode) ? $periode : $fallback;
 }
 
+function analitikSisaTagihan(array $row): float
+{
+    return max(0, (float) ($row['nominal_tagihan'] ?? 0) - (float) ($row['nominal_dibayar'] ?? 0));
+}
+
 /**
  * Bentuk kondisi tagihan "per tanggal acuan".
  *
@@ -578,10 +584,7 @@ function analitikLoadRecords(mysqli $koneksi, string $awal, string $akhir, array
             DATE_FORMAT(p.waktu, '%Y-%m') AS periode,
             p.waktu AS periode_tanggal,
             p.status_bayar,
-            CASE
-                WHEN p.status_bayar = 'Lunas' THEN COALESCE(NULLIF(p.nominal_dibayar, 0), NULLIF(p.tarif_langganan, 0), 0)
-                ELSE COALESCE(NULLIF(p.tagihan, 0), NULLIF(p.tarif_langganan, 0), 0)
-            END AS nominal_tagihan,
+            " . salamSqlNominalTagihanBerjalan() . " AS nominal_tagihan,
             COALESCE(p.nominal_dibayar, 0) AS nominal_dibayar,
             p.tanggal_bayar,
             COALESCE(p.langganan_selesai, LAST_DAY(p.waktu)) AS tanggal_jatuh_tempo,
@@ -611,12 +614,7 @@ function analitikLoadRecords(mysqli $koneksi, string $awal, string $akhir, array
         FROM tagihan_salam t
         LEFT JOIN pelanggan_salam p ON p.id = t.pelanggan_id
         WHERE DATE_FORMAT(t.periode, '%Y-%m') BETWEEN ? AND ?
-          AND NOT EXISTS (
-              SELECT 1
-              FROM pelanggan_salam p_berjalan
-              WHERE p_berjalan.id = t.pelanggan_id
-                AND DATE_FORMAT(p_berjalan.waktu, '%Y-%m') = DATE_FORMAT(t.periode, '%Y-%m')
-          )
+          AND " . salamSqlRiwayatTanpaDuplikat() . "
     ";
 
     $types = 'ssss';
@@ -692,7 +690,7 @@ function analitikBuildCustomerUnpaid(array $records, string $periodeAkhir): arra
             ];
         }
         $customers[$id]['jumlah_periode']++;
-        $customers[$id]['total_tunggakan'] += (float) ($row['nominal_tagihan'] ?? 0);
+        $customers[$id]['total_tunggakan'] += analitikSisaTagihan($row);
         $p = (string) ($row['periode'] ?? '');
         if ($p !== '' && ($customers[$id]['periode_tertua'] === '' || strcmp($p, $customers[$id]['periode_tertua']) < 0)) {
             $customers[$id]['periode_tertua'] = $p;
@@ -855,7 +853,7 @@ function analitikBuildRegionFinancialComparison(array $records): array
             $regions[$key]['pendapatan'] += (float) ($row['nominal_dibayar'] ?? 0);
         } else {
             $regions[$key]['tagihan_belum']++;
-            $regions[$key]['tunggakan'] += (float) ($row['nominal_tagihan'] ?? 0);
+            $regions[$key]['tunggakan'] += analitikSisaTagihan($row);
         }
     }
 
@@ -905,6 +903,7 @@ function analitikBuild(mysqli $koneksi, string $awal, string $akhir, array $scop
             'lunas' => 0,
             'belum' => 0,
             'persen' => 0.0,
+            'kewajiban' => 0.0,
             'dibayar' => 0.0,
             'tunggakan' => 0.0,
         ];
@@ -927,6 +926,10 @@ function analitikBuild(mysqli $koneksi, string $awal, string $akhir, array $scop
 
         if (isset($trend[$periode])) {
             $trend[$periode]['total']++;
+            $nominalTagihan = max(0, (float) ($row['nominal_tagihan'] ?? 0));
+            $nominalDibayar = max(0, (float) ($row['nominal_dibayar'] ?? 0));
+            $trend[$periode]['kewajiban'] += $nominalTagihan;
+            $trend[$periode]['dibayar'] += $nominalDibayar;
         }
 
         if (($row['status_bayar'] ?? '') === 'Lunas') {
@@ -935,12 +938,10 @@ function analitikBuild(mysqli $koneksi, string $awal, string $akhir, array $scop
             $totalPaid += $amount;
             if (isset($trend[$periode])) {
                 $trend[$periode]['lunas']++;
-                $trend[$periode]['dibayar'] += $amount;
             }
         } else {
             // Belum Bayar tetap menghitung semua tagihan yang belum lunas.
             $unpaidCount++;
-            $amount = (float) ($row['nominal_tagihan'] ?? 0);
             if ($id > 0) $regionUnpaidCustomers[$region][$id] = true;
             if (isset($trend[$periode])) {
                 $trend[$periode]['belum']++;
@@ -985,7 +986,7 @@ function analitikBuild(mysqli $koneksi, string $awal, string $akhir, array $scop
     if (!preg_match('/^\d{4}-\d{2}$/', $cutoffPeriod)) $cutoffPeriod = $akhir;
 
     foreach ($overdueRecords as $row) {
-        $amount = (float) ($row['nominal_tagihan'] ?? 0);
+        $amount = analitikSisaTagihan($row);
         $region = (string) ($row['wilayah'] ?? '-');
         $periode = (string) ($row['periode'] ?? '');
 

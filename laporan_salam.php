@@ -192,7 +192,7 @@ $baseLaporanSql = "
         p.alamat,
         p.paket,
         p.tarif_langganan,
-        p.tagihan,
+        " . salamSqlNominalTagihanBerjalan() . " AS tagihan,
         p.status_bayar,
         p.status_pelanggan,
         p.waktu,
@@ -230,12 +230,7 @@ $baseLaporanSql = "
     FROM tagihan_salam t
     LEFT JOIN pelanggan_salam p ON p.id = t.pelanggan_id
     WHERE {$historyRangeSql}
-      AND NOT EXISTS (
-          SELECT 1
-          FROM pelanggan_salam p_berjalan
-          WHERE p_berjalan.id = t.pelanggan_id
-            AND DATE_FORMAT(p_berjalan.waktu, '%Y-%m') = DATE_FORMAT(t.periode, '%Y-%m')
-      )
+      AND " . salamSqlRiwayatTanpaDuplikat() . "
 ";
 
 $conditions = ['1 = 1'];
@@ -2316,7 +2311,7 @@ $exportQuery = http_build_query([
                             <input type="hidden" name="konfigurasi[<?= $idx; ?>][id]" value="<?= (int)$cfg['id']; ?>">
                             <div class="form-row" style="margin-bottom:8px;">
                                 <label style="font-size:12px;">Nama Penerima</label>
-                                <input type="text" name="konfigurasi[<?= $idx; ?>][nama_penerima]" value="<?= htmlspecialchars((string) ($cfg['nama_pihak'] ?? ''), ENT_QUOTES, 'UTF-8'); ?>" required>
+                                <input type="text" name="konfigurasi[<?= $idx; ?>][nama_penerima]" value="<?= htmlspecialchars($cfg['nama_pihak']); ?>" required>
                             </div>
                             <div class="form-row-grid" style="margin-bottom:0;">
                                 <div class="form-row" style="margin-bottom:0;">

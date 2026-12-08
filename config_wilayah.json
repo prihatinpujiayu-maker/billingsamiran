@@ -12,5 +12,31 @@
         ],
         "nomor_whatsapp": "6282338635691",
         "catatan_pembayaran": "Konfirmasikan pembayaran kepada admin wilayah BANYUWANGI."
+    },
+    "samiran": {
+        "wilayah": "SAMIRAN",
+        "nama_layanan": "Reguler CLEON",
+        "metode_pembayaran": [
+            {
+                "jenis": "bank",
+                "nama": "BRI",
+                "nomor": "321301024308535",
+                "atas_nama": "Andik DarmawanN"
+            },
+            {
+                "jenis": "ewallet",
+                "nama": "Dana, Gopay",
+                "nomor": "085713461976",
+                "atas_nama": "Laga Andika"
+            },
+            {
+                "jenis": "ewallet",
+                "nama": "Shopeepay",
+                "nomor": "085741571679",
+                "atas_nama": "Laga Andika"
+            }
+        ],
+        "nomor_whatsapp": "6285162750755",
+        "catatan_pembayaran": "Pembayaran juga dapat dilakukan secara tunai"
     }
 }

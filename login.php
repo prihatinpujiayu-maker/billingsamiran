@@ -8,7 +8,7 @@ if ($_SERVER["REQUEST_METHOD"] == "POST") {
     $form_username = trim($_POST['username'] ?? '');
     $password = $_POST['password'] ?? '';
 
-    $sql = "SELECT * FROM users WHERE username=? AND role IN ('admin', 'superadmin') LIMIT 1";
+    $sql = "SELECT * FROM users WHERE username=? AND role = 'superadmin' LIMIT 1";
     $stmt = $koneksi->prepare($sql);
     $stmt->bind_param("s", $form_username);
     $stmt->execute();

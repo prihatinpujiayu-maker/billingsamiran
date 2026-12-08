@@ -23,23 +23,23 @@ if (isset($_POST['simpan_pelanggan'])) {
     $id_ap          = (int)$_POST['id_ap'];
     $kategori_link  = $_POST['kategori_link'];
     $paket          = mysqli_real_escape_string($conn, $_POST['paket']);
-    $tagihan_awal   = (int)$_POST['tagihan_awal'];
+    $tarif_bulanan  = max(0, (int) $_POST['tarif_bulanan']);
     $biaya_instal   = (int)$_POST['biaya_instalasi'];
     $sewa_router    = (int)$_POST['sewa_router'];
 
     $status_pel = ($kategori_link === 'PTP-Backhaul') ? 'Tidak Aktif' : 'Aktif';
-    $total      = ($kategori_link === 'PTP-Backhaul') ? 0 : ($tagihan_awal + $biaya_instal + $sewa_router);
+    $total      = ($kategori_link === 'PTP-Backhaul') ? 0 : ($tarif_bulanan + $biaya_instal + $sewa_router);
     $status_byr = ($total > 0) ? 'Belum Lunas' : 'Lunas';
     $no_inv     = "INV-SMR-" . date("Ym") . "-" . rand(1000, 9999);
 
     mysqli_query($conn, "INSERT INTO pelanggan_samiran 
         (id_pelanggan, nama_lengkap, id_wilayah, no_wa, tgl_pasang, ip_perangkat, mac_perangkat, id_ap, kategori_link, paket, tarif_bulanan, status_pelanggan)
-        VALUES ('$id_pelanggan', '$nama_lengkap', $id_wilayah, '$no_wa', '$tgl_pasang', '$ip_perangkat', '$mac_perangkat', $id_ap, '$kategori_link', '$paket', $tagihan_awal, '$status_pel')");
+        VALUES ('$id_pelanggan', '$nama_lengkap', $id_wilayah, '$no_wa', '$tgl_pasang', '$ip_perangkat', '$mac_perangkat', $id_ap, '$kategori_link', '$paket', $tarif_bulanan, '$status_pel')");
 
     if ($kategori_link === 'End-User') {
         mysqli_query($conn, "INSERT INTO tagihan_samiran 
             (id_pelanggan, nomor_invoice, periode_bulan, tagihan_bulanan, biaya_instalasi, sewa_router, total_bayar, status_bayar)
-            VALUES ('$id_pelanggan', '$no_inv', '$periode_aktif', $tagihan_awal, $biaya_instal, $sewa_router, $total, '$status_byr')");
+            VALUES ('$id_pelanggan', '$no_inv', '$periode_aktif', $tarif_bulanan, $biaya_instal, $sewa_router, $total, '$status_byr')");
     }
 
     header("Location: dashboard_samiran.php?periode=$periode_aktif&pesan=tambah");
@@ -60,12 +60,32 @@ if (isset($_POST['update_pelanggan'])) {
     $riwayat_paket  = mysqli_real_escape_string($conn, $_POST['riwayat_paket']);
     $status_pel     = $_POST['status_pelanggan'];
 
-    // Jika status OFF Bulanan, tagihan bulan berjalan otomatis 0
-    $tagihan_bln    = ($status_pel === 'OFF Bulanan') ? 0 : (int)$_POST['tagihan_bulanan'];
+    $cekTagihan = $conn->prepare("SELECT p.tarif_bulanan, p.status_pelanggan, t.id_tagihan,
+            t.tagihan_bulanan, t.diskon, t.status_bayar
+        FROM pelanggan_samiran p
+        LEFT JOIN tagihan_samiran t ON t.id_pelanggan=p.id_pelanggan
+            AND t.periode_bulan=? AND t.id_tagihan=?
+        WHERE p.id_pelanggan=?");
+    $cekTagihan->execute([$periode_aktif, $id_tagihan, (string) $_POST['id_pelanggan']]);
+    $tagihanLama = $cekTagihan->get_result()->fetch_assoc();
+    $cekTagihan->close();
+    if (!$tagihanLama || ($id_tagihan > 0 && !$tagihanLama['id_tagihan'])) {
+        exit('Tagihan pelanggan tidak ditemukan.');
+    }
+    $tarifLama = (int) $tagihanLama['tarif_bulanan'];
+    $tarif_bulanan = max(0, (int) ($_POST['tarif_bulanan'] ?? $tarifLama));
+    $tagihan_bln = $tarif_bulanan;
+    if ($tagihanLama['status_bayar'] === 'Lunas') {
+        $tagihan_bln = (int) $tagihanLama['tagihan_bulanan'];
+    } elseif ($status_pel === 'OFF Bulanan') {
+        $tagihan_bln = 0;
+    } elseif ($tarif_bulanan === $tarifLama && $tagihanLama['status_pelanggan'] !== 'OFF Bulanan') {
+        $tagihan_bln = (int) ($tagihanLama['tagihan_bulanan'] ?? $tarif_bulanan);
+    }
     $tunggakan_2025 = (int)$_POST['tunggakan_2025'];
     $biaya_instal   = (int)$_POST['biaya_instalasi'];
     $sewa_router    = (int)$_POST['sewa_router'];
-    $diskon         = (int)$_POST['diskon'];
+    $diskon         = $tagihanLama['status_bayar'] === 'Lunas' ? (int) $tagihanLama['diskon'] : (int) $_POST['diskon'];
     $status_bayar   = $_POST['status_bayar'];
     $tgl_bayar      = !empty($_POST['tgl_bayar']) ? "'" . $_POST['tgl_bayar'] . "'" : "NULL";
     $ket_rapel      = mysqli_real_escape_string($conn, $_POST['keterangan_rapel']);
@@ -75,7 +95,7 @@ if (isset($_POST['update_pelanggan'])) {
     mysqli_query($conn, "UPDATE pelanggan_samiran SET 
         nama_lengkap='$nama_lengkap', id_wilayah=$id_wilayah, no_wa='$no_wa', ip_perangkat='$ip_perangkat', 
         mac_perangkat='$mac_perangkat', id_ap=$id_ap, paket='$paket', 
-        tarif_bulanan=$tagihan_bln, status_pelanggan='$status_pel', riwayat_paket='$riwayat_paket'
+        tarif_bulanan=$tarif_bulanan, status_pelanggan='$status_pel', riwayat_paket='$riwayat_paket'
         WHERE id_pelanggan='$id_pelanggan'");
 
     if ($id_tagihan > 0) {
@@ -378,8 +398,16 @@ $query_data = mysqli_query($conn, "
                                     </div>
                                     <hr class="my-2">
                                     <div class="col-md-3">
-                                        <label>Tagihan Bulanan</label>
-                                        <input type="number" name="tagihan_bulanan" value="<?= $r['tagihan_bulanan'] ?? $r['tarif_bulanan'] ?>" class="form-control form-control-sm">
+                                        <label>Tarif Langganan (Rp)</label>
+                                        <input type="number" name="tarif_bulanan" min="0" value="<?= (int) $r['tarif_bulanan']; ?>" class="form-control form-control-sm" required>
+                                    </div>
+                                    <div class="col-md-3">
+                                        <label>Tagihan Bulanan (otomatis)</label>
+                                        <output class="form-control form-control-sm bg-light" data-tagihan-bulanan
+                                                data-tarif-awal="<?= (int) $r['tarif_bulanan']; ?>"
+                                                data-tagihan-awal="<?= (int) ($r['tagihan_bulanan'] ?? $r['tarif_bulanan']); ?>"
+                                                data-status-awal="<?= htmlspecialchars($r['status_pelanggan']); ?>"
+                                                data-lunas="<?= $r['status_bayar'] === 'Lunas' ? '1' : '0'; ?>"><?= rupiah(max(0, (int) ($r['tagihan_bulanan'] ?? $r['tarif_bulanan']) - (int) ($r['diskon'] ?? 0))); ?></output>
                                     </div>
                                     <div class="col-md-3">
                                         <label>Tunggakan 2025</label>
@@ -395,7 +423,7 @@ $query_data = mysqli_query($conn, "
                                     </div>
                                     <div class="col-md-2">
                                         <label>Diskon</label>
-                                        <input type="number" name="diskon" value="<?= $r['diskon'] ?? 0 ?>" class="form-control form-control-sm">
+                                        <input type="number" name="diskon" value="<?= (int) ($r['diskon'] ?? 0); ?>" class="form-control form-control-sm" <?= $r['status_bayar'] === 'Lunas' ? 'readonly' : ''; ?>>
                                     </div>
                                     <div class="col-md-4">
                                         <label>Status Bayar</label>
@@ -493,8 +521,8 @@ $query_data = mysqli_query($conn, "
                     <input type="text" name="paket" class="form-control form-control-sm" placeholder="10 Mbps">
                 </div>
                 <div class="col-md-4">
-                    <label>Tagihan Bulanan (Rp)</label>
-                    <input type="number" name="tagihan_awal" value="100000" class="form-control form-control-sm">
+                    <label>Tarif Langganan (Rp)</label>
+                    <input type="number" name="tarif_bulanan" min="0" value="100000" class="form-control form-control-sm" required>
                 </div>
                 <div class="col-md-6">
                     <label>Biaya Instalasi (Rp)</label>
@@ -512,6 +540,28 @@ $query_data = mysqli_query($conn, "
     </div>
 </div>
 <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+<script>
+    const nilaiRupiahTagihan = new Intl.NumberFormat('id-ID', {maximumFractionDigits: 0});
+    document.querySelectorAll('[data-tagihan-bulanan]').forEach(output => {
+        const form = output.closest('form');
+        const tarif = form.elements.tarif_bulanan;
+        const status = form.elements.status_pelanggan;
+        const diskon = form.elements.diskon;
+        const tagihanAwal = Number(output.dataset.tagihanAwal);
+        function perbaruiTagihanBulanan() {
+            const tarifBaru = Math.max(0, Number(tarif.value || 0));
+            const lunas = output.dataset.lunas === '1';
+            const tarifTetap = tarifBaru === Number(output.dataset.tarifAwal);
+            const tagihan = lunas ? tagihanAwal : status.value === 'OFF Bulanan' ? 0
+                : tarifTetap && output.dataset.statusAwal !== 'OFF Bulanan' ? tagihanAwal : tarifBaru;
+            output.value = 'Rp ' + nilaiRupiahTagihan.format(Math.max(0, tagihan - Number(diskon.value || 0)));
+        }
+        tarif.addEventListener('input', perbaruiTagihanBulanan);
+        status.addEventListener('change', perbaruiTagihanBulanan);
+        diskon.addEventListener('input', perbaruiTagihanBulanan);
+        perbaruiTagihanBulanan();
+    });
+</script>
 <!-- SweetAlert2 Toast Notification -->
 <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
 <?php if (isset($_GET['pesan'])): ?>

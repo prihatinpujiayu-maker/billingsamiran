@@ -240,15 +240,7 @@ function salamPisahkanAlamatDetail(?string $alamat, ?string $detailAlamat = null
 
 function salamRequireLogin(): void
 {
-    $role = strtolower((string) ($_SESSION['role'] ?? ''));
-    if (empty($_SESSION['login']) || !in_array($role, ['admin', 'superadmin'], true)) {
-        header('Location: login.php');
-        exit;
-    }
-
-    if ($role === 'admin' && salamNormalisasiKunci($_SESSION['wilayah'] ?? '') === '') {
-        session_unset();
-        session_destroy();
+    if (!salamIsSuperAdmin()) {
         header('Location: login.php');
         exit;
     }
@@ -358,6 +350,24 @@ function salamFindPelangganById(mysqli $koneksi, int $id): ?array
     $row = $stmt->get_result()->fetch_assoc() ?: null;
     $stmt->close();
     return $row;
+}
+
+function salamNamaPaketTersedia(?string $paket): bool
+{
+    return !in_array(strtolower(trim((string) $paket)), ['', '-', 'belum diisi'], true);
+}
+
+function salamNamaPaketTampilan(?string $paket, float $tarif): string
+{
+    if (salamNamaPaketTersedia($paket)) {
+        return trim($paket);
+    }
+    foreach ([150, 100, 85, 70, 50] as $tingkat) {
+        if ($tarif >= $tingkat * 1000) {
+            return "Paket {$tingkat}K";
+        }
+    }
+    return $tarif > 0 ? 'Paket Rp ' . number_format($tarif, 0, ',', '.') : '-';
 }
 
 function salamBulananIndonesia(?string $date, bool $withDay = true): string

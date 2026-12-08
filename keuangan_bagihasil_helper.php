@@ -33,52 +33,27 @@ function salamNormalisasiRentangTanggal(string $periodeAwal, string $periodeAkhi
  */
 function salamGetPemasukanBillingPeriode(mysqli $koneksi, string $periodeAwal, string $periodeAkhir, string $filterMode = 'periode'): float
 {
-    $total = 0.0;
-
+    $arsipUnik = salamSqlRiwayatTanpaDuplikat();
     if ($filterMode === 'tanggal_bayar') {
-        [$tglAwal, $tglAkhir] = salamNormalisasiRentangTanggal($periodeAwal, $periodeAkhir);
-        
-        // Dari pelanggan_salam
-        $stmt1 = $koneksi->prepare("SELECT COALESCE(SUM(nominal_dibayar), 0) total FROM pelanggan_salam WHERE status_bayar = 'Lunas' AND tanggal_bayar BETWEEN ? AND ?");
-        if ($stmt1) {
-            $stmt1->bind_param('ss', $tglAwal, $tglAkhir);
-            $stmt1->execute();
-            $total += (float) ($stmt1->get_result()->fetch_assoc()['total'] ?? 0);
-            $stmt1->close();
-        }
-
-        // Dari tagihan_salam
-        $stmt2 = $koneksi->prepare("SELECT COALESCE(SUM(t.nominal_dibayar), 0) total FROM tagihan_salam t WHERE t.status_bayar = 'Lunas' AND t.tanggal_bayar BETWEEN ? AND ?");
-        if ($stmt2) {
-            $stmt2->bind_param('ss', $tglAwal, $tglAkhir);
-            $stmt2->execute();
-            $total += (float) ($stmt2->get_result()->fetch_assoc()['total'] ?? 0);
-            $stmt2->close();
-        }
+        [$awal, $akhir] = salamNormalisasiRentangTanggal($periodeAwal, $periodeAkhir);
+        $kriteria = "tanggal_bayar >= ? AND tanggal_bayar < DATE_ADD(?, INTERVAL 1 DAY)";
     } else {
-        // Berdasarkan Periode Tagihan (YYYY-MM)
-        $ymAwal = substr($periodeAwal, 0, 7);
-        $ymAkhir = substr($periodeAkhir, 0, 7);
-
-        // Dari pelanggan_salam (bulan berjalan)
-        $stmt1 = $koneksi->prepare("SELECT COALESCE(SUM(nominal_dibayar), 0) total FROM pelanggan_salam WHERE status_bayar = 'Lunas' AND DATE_FORMAT(waktu, '%Y-%m') BETWEEN ? AND ?");
-        if ($stmt1) {
-            $stmt1->bind_param('ss', $ymAwal, $ymAkhir);
-            $stmt1->execute();
-            $total += (float) ($stmt1->get_result()->fetch_assoc()['total'] ?? 0);
-            $stmt1->close();
-        }
-
-        // Dari tagihan_salam (arsip / riwayat)
-        $stmt2 = $koneksi->prepare("SELECT COALESCE(SUM(t.nominal_dibayar), 0) total FROM tagihan_salam t WHERE t.status_bayar = 'Lunas' AND DATE_FORMAT(t.periode, '%Y-%m') BETWEEN ? AND ?");
-        if ($stmt2) {
-            $stmt2->bind_param('ss', $ymAwal, $ymAkhir);
-            $stmt2->execute();
-            $total += (float) ($stmt2->get_result()->fetch_assoc()['total'] ?? 0);
-            $stmt2->close();
-        }
+        $awal = substr($periodeAwal, 0, 7);
+        $akhir = substr($periodeAkhir, 0, 7);
+        $kriteria = "periode BETWEEN ? AND ?";
     }
 
+    $stmt = $koneksi->prepare("SELECT COALESCE(SUM(q.nominal_dibayar), 0) AS total
+        FROM (
+            SELECT p.nominal_dibayar, p.tanggal_bayar, DATE_FORMAT(p.waktu, '%Y-%m') AS periode
+            FROM pelanggan_salam p WHERE p.status_bayar='Lunas'
+            UNION ALL
+            SELECT t.nominal_dibayar, t.tanggal_bayar, DATE_FORMAT(t.periode, '%Y-%m') AS periode
+            FROM tagihan_salam t WHERE t.status_bayar='Lunas' AND {$arsipUnik}
+        ) q WHERE {$kriteria}");
+    $stmt->execute([$awal, $akhir]);
+    $total = (float) $stmt->get_result()->fetch_assoc()['total'];
+    $stmt->close();
     return $total;
 }
 
@@ -498,7 +473,7 @@ function salamCatatPembayaranBagiHasil(
     try {
         // 1. Simpan ke tabel pembayaran_bagi_hasil_salam
         $stmtPay = $koneksi->prepare("INSERT INTO pembayaran_bagi_hasil_salam 
-            (bagi_hasil_id, tanggal_bayar, nominal_bayar, metode_bayar, referensi_bukti, bukti_pembayaran, catatan, admin_nama) 
+            (bagi_hasil_id, tanggal_bayar, nominal_bayar, metode_bayar, referensi_bukti, bukti_pembayaran, catatan, admin_nama)
             VALUES (?, ?, ?, ?, ?, ?, ?, ?)");
         $stmtPay->bind_param('isdsssss', $bagiHasilId, $tanggalBayar, $nominal, $metodeBayar, $referensiBukti, $buktiPembayaran, $catatan, $adminNama);
         $stmtPay->execute();

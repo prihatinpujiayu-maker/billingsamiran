@@ -1010,7 +1010,7 @@ $maxOutstanding = max(1, ...array_map(fn($r)=>(float)$r['value'], $outstanding ?
         L.marker([lat, lng], {
             interactive: false,
             keyboard: false,
-            icon: chipIcon(p.map_label || p.label || p.key || 'Wilayah', p.status_key || 'nodata')
+            icon: chipIcon(p.map_label || displayRegionName(p.label || p.key || 'Wilayah'), p.status_key || 'nodata')
         }).addTo(labelLayer);
     }
 

@@ -22,65 +22,77 @@ function kirimJsonDiskon(bool $success, string $message = '', array $data = []):
     exit;
 }
 
-$method = $_SERVER['REQUEST_METHOD'];
-
-if ($method === 'POST') {
-    $input = json_decode((string) file_get_contents('php://input'), true);
-    if (!is_array($input)) {
-        $input = $_POST;
-    }
-
-    $action = trim((string) ($input['action'] ?? ''));
-    $id = (int) ($input['id'] ?? 0);
-
-    // Hapus Diskon berdasarkan ID
-    if ($action === 'delete') {
-        if ($id <= 0) {
-            kirimJsonDiskon(false, 'ID diskon tidak valid.');
-        }
-
-        $ok = salamHapusDiskonPelangganById($koneksi, $id);
-        if ($ok) {
-            kirimJsonDiskon(true, 'Catatan diskon berhasil dihapus.');
-        } else {
-            kirimJsonDiskon(false, 'Gagal menghapus catatan diskon.');
-        }
-    }
-
-    // Simpan / Perbarui Diskon
-    $pelangganId = (int) ($input['pelanggan_id'] ?? 0);
-    if ($pelangganId <= 0) {
-        kirimJsonDiskon(false, 'Parameter pelanggan_id wajib diisi.');
-    }
-
-    $pelanggan = salamFindPelangganById($koneksi, $pelangganId);
-    if (!$pelanggan) {
-        kirimJsonDiskon(false, 'Pelanggan tidak ditemukan.');
-    }
-
-    $periode = trim((string) ($input['periode'] ?? date('Y-m')));
-    $nominal = (float) ($input['nominal_diskon'] ?? 0);
-    $keterangan = trim((string) ($input['keterangan'] ?? ''));
-    $tarifNormal = (float) ($input['tarif_normal'] ?? ($pelanggan['tarif_langganan'] ?? 0));
-
-    $ok = salamCatatDiskonPelanggan($koneksi, [
-        'pelanggan_id' => $pelangganId,
-        'id_pelanggan' => (string) ($pelanggan['id_pelanggan'] ?? ''),
-        'nama_pelanggan' => (string) ($pelanggan['nama'] ?? ''),
-        'periode' => $periode,
-        'nominal_diskon' => $nominal,
-        'keterangan' => $keterangan,
-        'tarif_normal' => $tarifNormal,
-        'tarif_setelah_diskon' => max(0, $tarifNormal - $nominal),
-        'admin_nama' => (string) ($_SESSION['username'] ?? 'Admin'),
-        'sumber' => 'manual',
-    ]);
-
-    if ($ok) {
-        kirimJsonDiskon(true, 'Catatan diskon berhasil disimpan.');
-    } else {
-        kirimJsonDiskon(false, 'Gagal menyimpan catatan diskon.');
-    }
+if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
+    kirimJsonDiskon(false, 'Metode HTTP tidak didukung.');
 }
 
-kirimJsonDiskon(false, 'Metode HTTP tidak didukung.');
+$input = json_decode((string) file_get_contents('php://input'), true);
+if (!is_array($input)) {
+    $input = $_POST;
+}
+$pelangganId = (int) ($input['pelanggan_id'] ?? 0);
+$pelanggan = salamFindPelangganById($koneksi, $pelangganId);
+if (!$pelanggan || !salamDiskonTableReady($koneksi)) {
+    kirimJsonDiskon(false, 'Pelanggan atau penyimpanan diskon tidak ditemukan.');
+}
+
+$hapus = ($input['action'] ?? '') === 'delete';
+try {
+    $koneksi->begin_transaction();
+    $stmt = $koneksi->prepare('SELECT * FROM pelanggan_salam WHERE id=? FOR UPDATE');
+    $stmt->execute([$pelangganId]);
+    $current = $stmt->get_result()->fetch_assoc();
+    $stmt->close();
+    $periode = substr($current['waktu'] ?? '', 0, 7);
+    if (!$current || $current['status_bayar'] !== 'Belum Lunas'
+        || (float) ($current['nominal_dibayar'] ?? 0) > 0
+        || (!$hapus && ($input['periode'] ?? $periode) !== $periode)) {
+        throw new DomainException('Diskon dapat diubah pada tagihan berjalan yang belum menerima pembayaran.');
+    }
+
+    $stmt = $koneksi->prepare('SELECT * FROM diskon_pelanggan_salam WHERE pelanggan_id=? AND periode=? FOR UPDATE');
+    $stmt->execute([$pelangganId, $periode]);
+    $result = $stmt->get_result();
+    $existing = $result->fetch_assoc();
+    $stmt->close();
+    if ($result->num_rows > 1 || ($hapus && (!$existing || (int) $existing['id'] !== (int) ($input['id'] ?? 0)))) {
+        throw new DomainException('Catatan diskon periode berjalan perlu ditinjau terlebih dahulu.');
+    }
+
+    $tarif = (float) $current['tarif_langganan'];
+    $diskon = $hapus ? 0.0 : filter_var($input['nominal_diskon'] ?? 0, FILTER_VALIDATE_FLOAT);
+    if ($diskon === false || $diskon < 0) {
+        throw new DomainException('Nominal diskon harus nol atau lebih.');
+    }
+    if ($hapus && (float) $existing['tarif_setelah_diskon'] !== (float) $current['tagihan']) {
+        throw new DomainException('Nominal pada catatan diskon berbeda dengan tagihan. Tinjau data terlebih dahulu.');
+    }
+    $tagihan = max(0, $tarif - $diskon);
+    $ok = $hapus
+        ? salamHapusDiskonPelangganById($koneksi, (int) $existing['id'])
+        : salamCatatDiskonPelanggan($koneksi, [
+            'pelanggan_id' => $pelangganId,
+            'id_pelanggan' => $current['id_pelanggan'],
+            'nama_pelanggan' => $current['nama'],
+            'periode' => $periode,
+            'nominal_diskon' => $diskon,
+            'keterangan' => (string) ($input['keterangan'] ?? $existing['keterangan'] ?? ''),
+            'tarif_normal' => $tarif,
+            'tarif_setelah_diskon' => $tagihan,
+            'admin_nama' => (string) ($_SESSION['username'] ?? 'Admin'),
+            'sumber' => 'manual',
+        ]);
+    $stmt = $koneksi->prepare('UPDATE pelanggan_salam SET tagihan=? WHERE id=?');
+    if (!$ok || !$stmt->execute([$tagihan, $pelangganId])) {
+        throw new RuntimeException('Penyimpanan diskon gagal.');
+    }
+    $stmt->close();
+    $koneksi->commit();
+    kirimJsonDiskon(true, $hapus ? 'Diskon dicabut. Tagihan kembali ke tarif normal.' : 'Diskon periode berjalan disimpan.');
+} catch (Throwable $error) {
+    $koneksi->rollback();
+    if (!$error instanceof DomainException) {
+        error_log($error->getMessage());
+    }
+    kirimJsonDiskon(false, $error instanceof DomainException ? $error->getMessage() : 'Penyimpanan diskon gagal.');
+}

@@ -5,9 +5,12 @@
  */
 require_once __DIR__ . '/masa_aktif_helper.php';
 require_once __DIR__ . '/helpers_salam.php';
+require_once __DIR__ . '/tagihan_nominal_helper.php';
+require_once __DIR__ . '/diskon_helper.php';
 
 function salamArsipkanTagihanSaatIni(mysqli $koneksi, int $pelangganId): void
 {
+    $nominalTagihan = salamSqlNominalTagihanBerjalan();
     $stmt = $koneksi->prepare("INSERT IGNORE INTO tagihan_salam
         (pelanggan_id, periode, id_pelanggan_snapshot, nama_snapshot,
          alamat_snapshot, paket_snapshot, tarif_snapshot, nominal_tagihan,
@@ -15,7 +18,7 @@ function salamArsipkanTagihanSaatIni(mysqli $koneksi, int $pelangganId): void
          nominal_dibayar, nomor_invoice)
         SELECT p.id, DATE_FORMAT(p.waktu, '%Y-%m-01'), COALESCE(p.id_pelanggan, ''),
                p.nama, p.alamat, p.paket, COALESCE(p.tarif_langganan, 0),
-               COALESCE(NULLIF(p.tarif_langganan, 0), p.tagihan, 0),
+               {$nominalTagihan},
                p.status_bayar, p.langganan_selesai, p.tanggal_bayar,
                p.nominal_dibayar, p.nomor_invoice
         FROM pelanggan_salam p
@@ -30,14 +33,15 @@ function salamArsipkanTagihanSaatIni(mysqli $koneksi, int $pelangganId): void
     $stmt->close();
 }
 
-function salamPastikanTagihanBulanBerjalan(mysqli $koneksi): void
+function salamPastikanTagihanBulanBerjalan(mysqli $koneksi, ?string $today = null): void
 {
-    $today = date('Y-m-d');
+    $today ??= date('Y-m-d');
     $lockResult = $koneksi->query("SELECT GET_LOCK('salam_tagihan_bulanan_v3', 10) AS locked");
     $lockRow = $lockResult instanceof mysqli_result ? $lockResult->fetch_assoc() : null;
     if ((int) ($lockRow['locked'] ?? 0) !== 1) return;
 
     try {
+        $diskonReady = salamDiskonTableReady($koneksi);
         $koneksi->begin_transaction();
         $stmt = $koneksi->prepare("SELECT p.*
             FROM pelanggan_salam p
@@ -81,7 +85,14 @@ function salamPastikanTagihanBulanBerjalan(mysqli $koneksi): void
                     ->format('Y-m-d');
                 $nextEnd = salamBillingEndDate($pelanggan, $nextPeriod);
                 $tarif = (float) ($pelanggan['tarif_langganan'] ?? 0);
-                if ($tarif <= 0) $tarif = (float) ($pelanggan['tagihan'] ?? 0);
+                try {
+                    $tagihanBaru = $diskonReady
+                        ? salamTeruskanDiskonTagihan($koneksi, $pelanggan, $periode, $nextPeriod, $tarif)
+                        : $tarif;
+                } catch (DomainException $error) {
+                    error_log($error->getMessage());
+                    break;
+                }
                 $invoice = salamBillingInvoiceCode($pelanggan, $nextPeriod);
 
                 $advance = $koneksi->prepare("UPDATE pelanggan_salam
@@ -90,7 +101,7 @@ function salamPastikanTagihanBulanBerjalan(mysqli $koneksi): void
                         nomor_invoice=?
                     WHERE id=? AND status_pelanggan='Aktif'");
                 if (!$advance) throw new RuntimeException($koneksi->error);
-                $advance->bind_param('ssdsi', $nextPeriod, $nextEnd, $tarif, $invoice, $id);
+                $advance->bind_param('ssdsi', $nextPeriod, $nextEnd, $tagihanBaru, $invoice, $id);
                 if (!$advance->execute()) {
                     $error = $advance->error;
                     $advance->close();
@@ -102,7 +113,7 @@ function salamPastikanTagihanBulanBerjalan(mysqli $koneksi): void
                 $jatuhTempo = $nextEnd;
                 $pelanggan['waktu'] = $nextPeriod;
                 $pelanggan['langganan_selesai'] = $nextEnd;
-                $pelanggan['tagihan'] = $tarif;
+                $pelanggan['tagihan'] = $tagihanBaru;
                 $pelanggan['nomor_invoice'] = $invoice;
 
                 if ($cycle === $maximumCycles - 1 && $jatuhTempo < $today) {

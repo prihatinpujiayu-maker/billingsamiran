@@ -496,7 +496,7 @@ if ($ids) {
         : "DATE_FORMAT(t.periode,'%Y-%m') BETWEEN ? AND ?";
     $sql = "SELECT * FROM (
         SELECT p.id pelanggan_id, p.id_pelanggan, p.nama, p.alamat, p.waktu periode,
-            p.tagihan nominal_tagihan, p.status_bayar, p.langganan_selesai tanggal_jatuh_tempo,
+            " . salamSqlNominalTagihanBerjalan() . " AS nominal_tagihan, p.status_bayar, p.langganan_selesai tanggal_jatuh_tempo,
             p.tanggal_bayar, p.nominal_dibayar, p.nomor_invoice
         FROM pelanggan_salam p
         WHERE {$currentRangeSql}
@@ -506,7 +506,7 @@ if ($ids) {
             t.tanggal_bayar, t.nominal_dibayar, t.nomor_invoice
         FROM tagihan_salam t
         WHERE {$historyRangeSql}
-          AND NOT EXISTS (SELECT 1 FROM pelanggan_salam p2 WHERE p2.id=t.pelanggan_id AND DATE_FORMAT(p2.waktu,'%Y-%m')=DATE_FORMAT(t.periode,'%Y-%m'))
+          AND " . salamSqlRiwayatTanpaDuplikat() . "
     ) x WHERE x.pelanggan_id IN ($placeholders)$statusBayarSql ORDER BY x.periode, x.alamat, x.nama, x.pelanggan_id";
     $historyParams = $filterMode === 'tanggal_bayar'
         ? [$tanggalAwal, $tanggalAkhir, $tanggalAwal, $tanggalAkhir, ...$ids]

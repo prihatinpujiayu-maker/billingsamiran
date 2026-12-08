@@ -1,278 +1,172 @@
 <?php
 session_start();
-
-require_once __DIR__ . '/db_salam.php';
 require_once __DIR__ . '/helpers_salam.php';
-require_once __DIR__ . '/pelanggan_detail_helper.php';
 
 header('Content-Type: application/json; charset=utf-8');
-header('Cache-Control: no-store, no-cache, must-revalidate, max-age=0');
-salamRequireLogin();
+header('Cache-Control: no-store');
 
-$requestMethod = strtoupper((string) ($_SERVER['REQUEST_METHOD'] ?? ''));
-$refererPath = (string) parse_url((string) ($_SERVER['HTTP_REFERER'] ?? ''), PHP_URL_PATH);
-$fetchSite = strtolower((string) ($_SERVER['HTTP_SEC_FETCH_SITE'] ?? ''));
-$legacyDashboardRequest = $requestMethod === 'GET'
-    && isset($_GET['id'])
-    && basename($refererPath) === 'dashboard_salam.php'
-    && in_array($fetchSite, ['same-origin', 'same-site'], true);
-
-// POST adalah alur final. GET lama hanya diterima dari fetch dashboard yang
-// masih tersimpan di cache browser agar data telanjur salah tetap dapat dihapus.
-if ($requestMethod !== 'POST' && !$legacyDashboardRequest) {
-    http_response_code(405);
-    echo json_encode([
-        'success' => false,
-        'message' => 'Penghapusan hanya dapat dilakukan melalui konfirmasi aplikasi.',
-        'request_method' => $requestMethod,
-    ]);
+function salamDeleteReply(int $status, string $message): never
+{
+    http_response_code($status);
+    echo json_encode(['success' => $status === 200, 'message' => $message]);
     exit;
 }
 
-if ($requestMethod === 'POST' && (string) ($_POST['confirmed'] ?? '') !== '1') {
-    http_response_code(400);
-    echo json_encode([
-        'success' => false,
-        'message' => 'Konfirmasi penghapusan tidak valid.'
-    ]);
-    exit;
+if (!salamIsSuperAdmin()) {
+    salamDeleteReply(403, 'Hanya Super Admin yang dapat menghapus data pelanggan.');
 }
 
-$id = (int) ($requestMethod === 'POST' ? ($_POST['id'] ?? 0) : ($_GET['id'] ?? 0));
-$periodeParam = trim((string) ($requestMethod === 'POST' ? ($_POST['periode'] ?? '') : ($_GET['periode'] ?? '')));
-
-if ($id <= 0) {
-    echo json_encode([
-        'success' => false,
-        'message' => 'ID pelanggan tidak valid.'
-    ]);
-    exit;
+if (($_SERVER['REQUEST_METHOD'] ?? '') !== 'POST') {
+    salamDeleteReply(405, 'Gunakan tombol Hapus di Dashboard.');
 }
 
-$scope = salamScopeCondition($koneksi, 'p.alamat');
+$token = $_POST['csrf_token'] ?? '';
+if (($_POST['confirmed'] ?? '') !== '1' || !is_string($token) || empty($_SESSION['csrf_hapus_pelanggan'])
+    || !hash_equals($_SESSION['csrf_hapus_pelanggan'], $token)) {
+    salamDeleteReply(400, 'Konfirmasi penghapusan tidak valid. Muat ulang Dashboard dan coba lagi.');
+}
+
+$id = filter_var($_POST['id'] ?? '', FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]);
+$periode = $_POST['periode'] ?? '';
+$target = $_POST['target'] ?? '';
+if (!$id || !is_string($periode) || !preg_match('/^\d{4}-(0[1-9]|1[0-2])$/D', $periode)
+    || !in_array($target, ['pelanggan', 'riwayat'], true)) {
+    salamDeleteReply(400, 'Data yang akan dihapus tidak valid.');
+}
+
+require_once __DIR__ . '/db_salam.php';
+require_once __DIR__ . '/pelanggan_detail_helper.php';
+
+function salamDeleteQuery(mysqli $db, string $sql, array $params): mysqli_stmt
+{
+    $stmt = $db->prepare($sql);
+    if (!$stmt || !$stmt->execute($params)) {
+        throw new RuntimeException('Query penghapusan gagal.');
+    }
+    return $stmt;
+}
+
+function salamDeleteHasPayment(array $row): bool
+{
+    return ($row['status_bayar'] ?? '') === 'Lunas'
+        || !in_array($row['tanggal_bayar'] ?? '', ['', '0000-00-00', '0000-00-00 00:00:00'], true)
+        || (float) ($row['nominal_dibayar'] ?? 0) > 0;
+}
+
 $fotoRumah = '';
-
-// Ambil path foto hanya untuk pelanggan yang memang boleh diakses akun ini.
-if (salamDetailPelangganTableReady($koneksi)) {
-    $photoStmt = $koneksi->prepare(
-        "SELECT d.foto_rumah
-         FROM pelanggan_salam p
-         LEFT JOIN pelanggan_detail_salam d ON d.pelanggan_id = p.id
-         WHERE p.id = ?
-           AND {$scope}
-         LIMIT 1"
-    );
-
-    if ($photoStmt) {
-        $photoStmt->bind_param('i', $id);
-        $photoStmt->execute();
-        $photoRow = $photoStmt->get_result()->fetch_assoc();
-        $fotoRumah = (string) ($photoRow['foto_rumah'] ?? '');
-        $photoStmt->close();
-    }
-}
-
-$deleteScope = salamScopeCondition($koneksi, 'alamat');
-$ok = false;
-$affected = 0;
-$deletedBills = 0;
-$deletedDetail = 0;
-$deletedMapping = 0;
-
-$customMessage = null;
-
 try {
-    $koneksi->begin_transaction();
-
-    $is2025 = substr($periodeParam, 0, 4) === '2025';
-    $tagihanScope = salamScopeCondition($koneksi, 't.alamat_snapshot');
-
-    // Jika penghapusan spesifik periode 2025 (Sisa Tagihan 2025)
-    if ($is2025) {
-        $tagihanStmt = $koneksi->prepare(
-            "SELECT t.id, t.status_bayar
-             FROM tagihan_salam t
-             WHERE t.pelanggan_id = ? AND YEAR(t.periode) = 2025 AND {$tagihanScope}
-             LIMIT 1
-             FOR UPDATE"
-        );
-        if (!$tagihanStmt) {
-            throw new RuntimeException($koneksi->error);
-        }
-        $tagihanStmt->bind_param('i', $id);
-        $tagihanStmt->execute();
-        $rowTagihan = $tagihanStmt->get_result()->fetch_assoc();
-        $tagihanStmt->close();
-
-        if (!$rowTagihan) {
-            throw new RuntimeException('Data sisa tagihan 2025 tidak ditemukan atau bukan wilayah akun ini.');
-        }
-
-        if (($rowTagihan['status_bayar'] ?? '') === 'Lunas') {
-            throw new RuntimeException('Data berstatus Lunas tidak dapat dihapus untuk mencegah penghapusan data yang tidak bertanggung jawab.');
-        }
-
-        $delTagihan = $koneksi->prepare("DELETE FROM tagihan_salam WHERE id = ?");
-        $tId = (int) $rowTagihan['id'];
-        $delTagihan->bind_param('i', $tId);
-        if (!$delTagihan->execute()) {
-            throw new RuntimeException($delTagihan->error);
-        }
-        $deletedBills = $delTagihan->affected_rows;
-        $delTagihan->close();
-
-        $koneksi->commit();
-        $ok = true;
-        $customMessage = 'Data sisa tagihan 2025 berhasil dihapus.';
-    } elseif ($periodeParam !== '' && $periodeParam !== date('Y-m')) {
-        // Cek apakah ada riwayat tagihan di tagihan_salam untuk periode spesifik ini
-        $tagihanStmt = $koneksi->prepare(
-            "SELECT t.id, t.status_bayar
-             FROM tagihan_salam t
-             WHERE t.pelanggan_id = ? AND DATE_FORMAT(t.periode, '%Y-%m') = ? AND {$tagihanScope}
-             LIMIT 1
-             FOR UPDATE"
-        );
-        $rowTagihan = null;
-        if ($tagihanStmt) {
-            $tagihanStmt->bind_param('is', $id, $periodeParam);
-            $tagihanStmt->execute();
-            $rowTagihan = $tagihanStmt->get_result()->fetch_assoc();
-            $tagihanStmt->close();
-        }
-
-        if ($rowTagihan) {
-            if (($rowTagihan['status_bayar'] ?? '') === 'Lunas') {
-                throw new RuntimeException('Data berstatus Lunas tidak dapat dihapus untuk mencegah penghapusan data yang tidak bertanggung jawab.');
-            }
-
-            $delTagihan = $koneksi->prepare("DELETE FROM tagihan_salam WHERE id = ?");
-            $tId = (int) $rowTagihan['id'];
-            $delTagihan->bind_param('i', $tId);
-            if (!$delTagihan->execute()) {
-                throw new RuntimeException($delTagihan->error);
-            }
-            $deletedBills = $delTagihan->affected_rows;
-            $delTagihan->close();
-
-            $koneksi->commit();
-            $ok = true;
-            $customMessage = 'Data tagihan periode ' . $periodeParam . ' berhasil dihapus.';
-        }
+    if (!$koneksi->begin_transaction()) {
+        throw new RuntimeException('Gagal memulai transaksi penghapusan.');
     }
+    $stmt = salamDeleteQuery($koneksi, 'SELECT id_pelanggan, waktu, status_bayar, tanggal_bayar, nominal_dibayar, nomor_invoice
+        FROM pelanggan_salam WHERE id = ? FOR UPDATE', [$id]);
+    $pelanggan = $stmt->get_result()->fetch_assoc();
+    $stmt->close();
 
-    // Jika bukan penghapusan baris riwayat, jalankan penghapusan master pelanggan_salam
-    if (!$ok) {
-        // Pastikan pelanggan memang ada dan berada dalam wilayah yang boleh diakses.
-        $checkStmt = $koneksi->prepare(
-            "SELECT id, status_bayar FROM pelanggan_salam
-             WHERE id = ? AND {$deleteScope}
-             LIMIT 1
-             FOR UPDATE"
-        );
-        if (!$checkStmt) {
-            throw new RuntimeException($koneksi->error);
-        }
-        $checkStmt->bind_param('i', $id);
-        $checkStmt->execute();
-        $customerRow = $checkStmt->get_result()->fetch_assoc();
-        $allowed = (bool) $customerRow;
-        $checkStmt->close();
-
-        if (!$allowed) {
-            throw new RuntimeException('Data pelanggan tidak ditemukan atau bukan wilayah akun ini.');
-        }
-
-        if (($customerRow['status_bayar'] ?? '') === 'Lunas') {
-            throw new RuntimeException('Data berstatus Lunas tidak dapat dihapus untuk mencegah penghapusan data yang tidak bertanggung jawab.');
-        }
-
-        // Riwayat tagihan memakai relasi logis, sehingga harus dibersihkan eksplisit.
-        $billStmt = $koneksi->prepare('DELETE FROM tagihan_salam WHERE pelanggan_id = ?');
-        if (!$billStmt) {
-            throw new RuntimeException($koneksi->error);
-        }
-        $billStmt->bind_param('i', $id);
-        if (!$billStmt->execute()) {
-            throw new RuntimeException($billStmt->error);
-        }
-        $deletedBills = $billStmt->affected_rows;
-        $billStmt->close();
-
-        // Bersihkan mapping secara eksplisit agar tetap aman pada database lama
-        // yang belum memiliki ON DELETE CASCADE.
-        $mappingTable = $koneksi->query("SHOW TABLES LIKE 'pelanggan_pppoe_mapping'");
-        if ($mappingTable instanceof mysqli_result && $mappingTable->num_rows > 0) {
-            $mappingStmt = $koneksi->prepare('DELETE FROM pelanggan_pppoe_mapping WHERE pelanggan_id = ?');
-            if (!$mappingStmt) {
-                throw new RuntimeException($koneksi->error);
-            }
-            $mappingStmt->bind_param('i', $id);
-            if (!$mappingStmt->execute()) {
-                throw new RuntimeException($mappingStmt->error);
-            }
-            $deletedMapping = $mappingStmt->affected_rows;
-            $mappingStmt->close();
-        }
-
-        if (salamDetailPelangganTableReady($koneksi)) {
-            $detailStmt = $koneksi->prepare('DELETE FROM pelanggan_detail_salam WHERE pelanggan_id = ?');
-            if (!$detailStmt) {
-                throw new RuntimeException($koneksi->error);
-            }
-            $detailStmt->bind_param('i', $id);
-            if (!$detailStmt->execute()) {
-                throw new RuntimeException($detailStmt->error);
-            }
-            $deletedDetail = $detailStmt->affected_rows;
-            $detailStmt->close();
-        }
-
-        // Hapus master. Detail dan mapping mengikuti ON DELETE CASCADE jika terpasang.
-        $stmt = $koneksi->prepare(
-            "DELETE FROM pelanggan_salam
-             WHERE id = ? AND {$deleteScope}
-             LIMIT 1"
-        );
-        if (!$stmt) {
-            throw new RuntimeException($koneksi->error);
-        }
-        $stmt->bind_param('i', $id);
-        if (!$stmt->execute()) {
-            throw new RuntimeException($stmt->error);
-        }
-        $affected = $stmt->affected_rows;
+    if ($target === 'riwayat') {
+        $stmt = salamDeleteQuery($koneksi, "SELECT id, status_bayar, tanggal_bayar, nominal_dibayar
+            FROM tagihan_salam WHERE pelanggan_id = ? AND DATE_FORMAT(periode, '%Y-%m') = ? FOR UPDATE", [$id, $periode]);
+        $riwayat = $stmt->get_result()->fetch_all(MYSQLI_ASSOC);
         $stmt->close();
 
-        if ($affected !== 1) {
-            throw new RuntimeException('Pelanggan gagal dihapus.');
+        if (count($riwayat) !== 1) {
+            throw new DomainException('Tagihan periode tersebut tidak ditemukan atau datanya tidak unik.');
+        }
+        if (salamDeleteHasPayment($riwayat[0])) {
+            throw new DomainException('Tagihan ini sudah memiliki catatan pembayaran dan tidak bisa dihapus.');
+        }
+        salamDeleteQuery($koneksi, 'DELETE FROM tagihan_salam WHERE id = ?', [$riwayat[0]['id']])->close();
+        $message = 'Tagihan periode tersebut berhasil dihapus.';
+    } else {
+        if (!$pelanggan || substr((string) $pelanggan['waktu'], 0, 7) !== $periode) {
+            throw new DomainException('Data pelanggan atau periode sudah berubah. Muat ulang Dashboard dan coba lagi.');
         }
 
-        $koneksi->commit();
-        $ok = true;
+        $stmt = salamDeleteQuery($koneksi, 'SELECT status_bayar, tanggal_bayar, nominal_dibayar, nomor_invoice, id_pelanggan_snapshot
+            FROM tagihan_salam WHERE pelanggan_id = ? FOR UPDATE', [$id]);
+        $riwayat = $stmt->get_result()->fetch_all(MYSQLI_ASSOC);
+        $stmt->close();
+        foreach ([$pelanggan, ...$riwayat] as $tagihan) {
+            if (salamDeleteHasPayment($tagihan)) {
+                throw new DomainException('Pelanggan ini sudah memiliki riwayat pembayaran. Gunakan Nonaktifkan agar riwayat tetap tersimpan.');
+            }
+        }
+
+        $tables = $koneksi->query('SHOW TABLES');
+        if (!$tables) {
+            throw new RuntimeException('Gagal memeriksa tabel terkait.');
+        }
+        $installed = array_column($tables->fetch_all(MYSQLI_NUM), 0);
+
+        if (in_array('biaya_instalasi_samiran', $installed, true)) {
+            $stmt = salamDeleteQuery($koneksi, 'SELECT status_bayar, tanggal_bayar
+                FROM biaya_instalasi_samiran WHERE pelanggan_id = ? FOR UPDATE', [$id]);
+            $instalasi = $stmt->get_result()->fetch_all(MYSQLI_ASSOC);
+            $stmt->close();
+            foreach ($instalasi as $biaya) {
+                if (salamDeleteHasPayment($biaya)) {
+                    throw new DomainException('Pelanggan ini sudah memiliki pembayaran instalasi. Gunakan Nonaktifkan agar riwayat tetap tersimpan.');
+                }
+            }
+        }
+
+        // Jurnal kas hanya dapat ditautkan lewat referensi nomor pelanggan atau invoice.
+        if (in_array('transaksi_keuangan_salam', $installed, true)) {
+            $referensi = array_values(array_unique(array_filter([
+                trim((string) $pelanggan['id_pelanggan']),
+                trim((string) $pelanggan['nomor_invoice']),
+                ...array_map(static fn(array $row): string => trim((string) $row['nomor_invoice']), $riwayat),
+                ...array_map(static fn(array $row): string => trim((string) $row['id_pelanggan_snapshot']), $riwayat),
+            ], static fn(string $nilai): bool => $nilai !== '')));
+            if ($referensi !== []) {
+                $placeholders = implode(', ', array_fill(0, count($referensi), '?'));
+                $stmt = salamDeleteQuery($koneksi,
+                    "SELECT id FROM transaksi_keuangan_salam WHERE TRIM(referensi_id) IN ($placeholders) LIMIT 1 FOR UPDATE",
+                    $referensi);
+                $adaTransaksi = $stmt->get_result()->num_rows > 0;
+                $stmt->close();
+                if ($adaTransaksi) {
+                    throw new DomainException('Pelanggan ini memiliki transaksi kas terkait. Gunakan Nonaktifkan agar riwayat tetap tersimpan.');
+                }
+            }
+        }
+
+        if (in_array('pelanggan_detail_salam', $installed, true)) {
+            $stmt = salamDeleteQuery($koneksi, 'SELECT foto_rumah FROM pelanggan_detail_salam WHERE pelanggan_id = ? FOR UPDATE', [$id]);
+            $detail = $stmt->get_result()->fetch_assoc();
+            $stmt->close();
+            $fotoRumah = (string) ($detail['foto_rumah'] ?? '');
+        }
+
+        foreach (['tagihan_salam', 'biaya_instalasi_samiran', 'diskon_pelanggan_salam',
+            'riwayat_paket_salam', 'pelanggan_pppoe_mapping', 'pelanggan_detail_salam'] as $table) {
+            if (in_array($table, $installed, true)) {
+                salamDeleteQuery($koneksi, "DELETE FROM `$table` WHERE pelanggan_id = ?", [$id])->close();
+            }
+        }
+        $stmt = salamDeleteQuery($koneksi, 'DELETE FROM pelanggan_salam WHERE id = ?', [$id]);
+        $deleted = $stmt->affected_rows;
+        $stmt->close();
+        if ($deleted !== 1) {
+            throw new RuntimeException('Master pelanggan gagal dihapus.');
+        }
+        $message = 'Pelanggan berhasil dihapus dari Billing.';
     }
-} catch (Throwable $e) {
+
+    if (!$koneksi->commit()) {
+        throw new RuntimeException('Gagal menyimpan hasil penghapusan.');
+    }
+} catch (DomainException $error) {
     $koneksi->rollback();
-    $errorMessage = $e->getMessage();
+    salamDeleteReply(409, $error->getMessage());
+} catch (Throwable $error) {
+    $koneksi->rollback();
+    error_log('Hapus pelanggan Billing gagal: ' . $error->getMessage());
+    salamDeleteReply(500, 'Data gagal dihapus. Silakan coba lagi.');
 }
 
-if ($ok && $fotoRumah !== '') {
-    // File fisik baru dibersihkan setelah transaksi database berhasil.
+if ($fotoRumah !== '') {
     salamHapusFotoRumah($fotoRumah);
 }
 
-$koneksi->close();
-
-echo json_encode([
-    'success' => $ok,
-    'message' => $ok
-        ? ($customMessage ?? 'Pelanggan, tagihan, detail, dan koneksi PPPoE Billing berhasil dihapus permanen.')
-        : ($errorMessage ?? 'Data pelanggan gagal dihapus.'),
-    'message' => $ok
-        ? 'Pelanggan, tagihan, detail, dan koneksi PPPoE Billing berhasil dihapus permanen.'
-        : ($errorMessage ?? 'Data pelanggan gagal dihapus.'),
-    'deleted_bills' => $ok ? $deletedBills : 0,
-    'deleted_detail' => $ok ? $deletedDetail : 0,
-    'deleted_mapping' => $ok ? $deletedMapping : 0,
-]);
-?>
+salamDeleteReply(200, $message);
