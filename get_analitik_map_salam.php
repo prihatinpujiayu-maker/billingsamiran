@@ -24,7 +24,8 @@ try {
     }
 
     $range = analitikResolvePeriodRange($_GET);
-    $scope = analitikResolveWilayah($_GET['wilayah'] ?? 'all');
+    $wilayahOptions = salamDaftarWilayahAkses($koneksi);
+    $scope = analitikResolveWilayah($_GET['wilayah'] ?? 'all', $wilayahOptions);
     $map = analitikBuildPppoeMap($koneksi, $range['awal'], $range['akhir'], $scope, $range);
 
     echo json_encode([

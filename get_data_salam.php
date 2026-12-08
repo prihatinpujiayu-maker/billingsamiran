@@ -227,6 +227,10 @@ ob_start();
 <?php if (!empty($pageRows)): ?>
 <?php $no = $offset + 1; foreach ($pageRows as $row):
     $pelangganId = (int) ($row['pelanggan_id'] ?? $row['id']);
+    $alamatPelanggan = salamPisahkanAlamatDetail(
+        (string) ($row['alamat'] ?? ''),
+        (string) ($row['detail_alamat'] ?? '')
+    );
     $rowPeriode = salamPeriodeYm((string) ($row['waktu'] ?? $periode), $periode);
     $historyId = (int) $row['history_id'];
     $rowIs2025 = substr($rowPeriode, 0, 4) === '2025' || substr($periode, 0, 4) === '2025';
@@ -279,8 +283,8 @@ ob_start();
 <td><?= $no++; ?></td>
 <td><span class="id-pill"><?= esc($row['id_pelanggan'] ?: '-'); ?></span></td>
 <td><div class="name-cell"><?= esc($row['nama']); ?></div><small class="muted"><?= esc($row['nomor_pelanggan'] ?: '-'); ?></small></td>
-<td><?= esc(salamNamaWilayahTampilan($row['alamat'] ?: '-')); ?></td>
-<td class="address-detail"><?= esc(trim((string) ($row['detail_alamat'] ?? '')) ?: '?'); ?></td>
+<td><?= esc(salamNamaWilayahTampilan($alamatPelanggan['alamat'] ?: '-')); ?></td>
+<td class="address-detail"><?= esc($alamatPelanggan['detail_alamat'] ?: '-'); ?></td>
 <td><?= esc($row['tanggal_pasang'] ?: '-'); ?></td>
 <td><button type="button" class="badge <?= $statusPelanggan === 'Aktif' ? 'badge-success' : 'badge-danger'; ?>" onclick="updateStatusPelanggan(<?= $pelangganId; ?>, '<?= $statusPelanggan; ?>')" title="Klik untuk mengubah status pelanggan" style="border:0;cursor:pointer;"><?= esc($statusPelanggan); ?></button></td>
 <td>

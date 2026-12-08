@@ -323,13 +323,21 @@ function salamSemuaConfigWilayah(): array
         }
 
         $wilayah = trim((string) ($value['wilayah'] ?? $rawKey));
-        if (function_exists('salamNormalisasiAlamatInput')) {
+        if (function_exists('salamNamaWilayahDariAlamat')) {
+            $wilayah = salamNamaWilayahDariAlamat($wilayah);
+        } elseif (function_exists('salamNormalisasiAlamatInput')) {
             $wilayah = salamNormalisasiAlamatInput($wilayah);
         } else {
             $wilayah = strtoupper($wilayah);
         }
 
         if ($wilayah === '') {
+            continue;
+        }
+        $key = function_exists('salamNormalisasiKunci')
+            ? salamNormalisasiKunci($wilayah)
+            : strtolower(preg_replace('/[^a-z0-9]+/i', '', $wilayah) ?? '');
+        if ($key === '') {
             continue;
         }
 
@@ -368,7 +376,10 @@ function salamSemuaConfigWilayah(): array
 
 function salamSimpanConfigWilayah(string $wilayah, array $values): bool
 {
-    if (function_exists('salamNormalisasiAlamatInput')) {
+    if (function_exists('salamNamaWilayahDariAlamat')) {
+        $wilayah = salamNamaWilayahDariAlamat($wilayah);
+        $key = salamNormalisasiKunci($wilayah);
+    } elseif (function_exists('salamNormalisasiAlamatInput')) {
         $wilayah = salamNormalisasiAlamatInput($wilayah);
         $key = salamNormalisasiKunci($wilayah);
     } else {

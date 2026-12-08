@@ -37,12 +37,12 @@ function analitikRequireAccess(): void
     }
 }
 
-function analitikResolveWilayah(?string $requested): array
+function analitikResolveWilayah(?string $requested, array $wilayahTersedia = []): array
 {
     analitikRequireAccess();
 
     if (!salamCanAccessAllWilayah()) {
-        $wilayah = salamNormalisasiAlamatInput($_SESSION['wilayah'] ?? '');
+        $wilayah = salamNamaWilayahDariAlamat($_SESSION['wilayah'] ?? '');
         return [
             'value' => $wilayah,
             'label' => salamNamaWilayahTampilan($wilayah),
@@ -61,8 +61,18 @@ function analitikResolveWilayah(?string $requested): array
         ];
     }
 
-    $wilayah = salamWilayahResmiDariInput($requested, false);
-    if ($wilayah === null) {
+    $wilayah = salamNamaWilayahDariAlamat($requested);
+    $wilayahKey = salamNormalisasiKunci($wilayah);
+    $wilayahTersediaPerKunci = [];
+    foreach ($wilayahTersedia as $namaWilayah) {
+        $namaWilayah = salamNamaWilayahDariAlamat((string) $namaWilayah);
+        $keyWilayah = salamNormalisasiKunci($namaWilayah);
+        if ($keyWilayah !== '') {
+            $wilayahTersediaPerKunci[$keyWilayah] = $namaWilayah;
+        }
+    }
+
+    if ($wilayah === '-' || !isset($wilayahTersediaPerKunci[$wilayahKey])) {
         return [
             'value' => 'all',
             'label' => 'SEMUA WILAYAH',
@@ -71,28 +81,13 @@ function analitikResolveWilayah(?string $requested): array
         ];
     }
 
+    $wilayah = $wilayahTersediaPerKunci[$wilayahKey];
     return [
         'value' => $wilayah,
         'label' => $wilayah,
         'is_all' => false,
         'locked' => false,
     ];
-}
-
-function analitikMarkSamiranAlias(array $scope): array
-{
-    if (salamNormalisasiKunci((string) ($scope['value'] ?? '')) === 'salam') {
-        $scope['label'] = 'SAMIRAN';
-    }
-
-    return $scope;
-}
-
-function analitikScopeIsSamiranAlias(array $scope): bool
-{
-    return empty($scope['is_all'])
-        && salamNormalisasiKunci((string) ($scope['value'] ?? '')) === 'salam'
-        && salamNormalisasiKunci((string) ($scope['label'] ?? '')) === 'samiran';
 }
 
 function analitikResolvePeriodRange(array $source): array
@@ -131,8 +126,9 @@ function analitikResolvePeriodRange(array $source): array
     $validYear = static fn(string $y): bool => (bool) preg_match('/^\d{4}$/', $y);
 
     if ($filterTipe === 'tanggal') {
-        // Periode tagihan menentukan bulan yang dimuat dan menjadi bucket rekap.
-        // Tanggal pembayaran menyaring status bayar setelah data dimuat.
+        // Tagihan tetap dibaca dari bulan yang tersentuh oleh rentang tanggal.
+        // Penyaringan tanggal pembayaran yang sebenarnya dilakukan setelah data
+        // tagihan dimuat, sehingga seluruh panel memakai dasar data yang sama.
         $awal = substr($tanggalAwal, 0, 7);
         $akhir = substr($tanggalAkhir, 0, 7);
     } else {
@@ -210,18 +206,11 @@ function analitikPeriodLabel(string $ym, bool $short = false): string
 
 function analitikWilayahDariAlamat(?string $alamat, ?string $kodeWilayah = null): string
 {
-    $alamat = trim((string) $alamat);
-    $parts = preg_split('/[,;\r\n]+/u', $alamat, 2);
-    $wilayah = preg_replace('/\s+(?:RT|RW)\b.*$/iu', '', trim((string) ($parts[0] ?? ''))) ?? '';
-
-    if ($wilayah === '') {
-        $wilayah = trim((string) $kodeWilayah);
+    $wilayah = salamNamaWilayahDariAlamat($alamat);
+    if ($wilayah === '-' && trim((string) $kodeWilayah) !== '') {
+        $wilayah = salamNamaWilayahDariAlamat($kodeWilayah);
     }
-    if ($wilayah === '' || $wilayah === '-') {
-        return '-';
-    }
-
-    return salamNamaWilayahTampilan($wilayah);
+    return $wilayah;
 }
 
 function analitikMonthsInclusive(string $from, string $to): int
@@ -355,7 +344,7 @@ function analitikEarliestBillingPeriod(mysqli $koneksi, array $scope, string $fa
     $types = '';
     $params = [];
 
-    if (empty($scope['is_all']) && !analitikScopeIsSamiranAlias($scope)) {
+    if (empty($scope['is_all'])) {
         $whereP = ' WHERE ' . salamSqlNormalisasiAlamat('p.alamat') . ' = ?';
         $whereT = ' WHERE ('
             . salamSqlNormalisasiAlamat('t.alamat_snapshot') . ' = ?'
@@ -497,10 +486,7 @@ function analitikLoadOverdueRecordsAsOf(
  * - perilaku lama dipertahankan; seluruh tagihan pada bulan terpilih dihitung.
  *
  * Mode tanggal:
- * - periode tagihan dibaca dari bulan yang tersentuh rentang tanggal dan tetap
- *   menjadi dasar pengelompokan bulanan;
- * - tanggal_bayar menentukan apakah pembayaran masuk ke dalam rentang;
- * - tanggal_jatuh_tempo hanya digunakan untuk perhitungan tunggakan;
+ * - tagihan dibaca dari bulan yang tersentuh rentang tanggal;
  * - pembayaran sebelum tanggal awal tidak dimasukkan karena sudah selesai
  *   sebelum rentang analisis dimulai;
  * - pembayaran di dalam rentang dihitung sebagai Lunas;
@@ -622,9 +608,7 @@ function analitikLoadRecords(mysqli $koneksi, string $awal, string $akhir, array
     $params = [$awal, $akhir, $awal, $akhir];
     $conditions = ['1=1'];
 
-    if (empty($scope['is_all']) && !analitikScopeIsSamiranAlias($scope)) {
-        // Nilai SALAM adalah alias cakupan halaman SAMIRAN. Alamat pelanggan
-        // Samiran menyimpan dusun/alamat rinci, bukan label wilayah SALAM.
+    if (empty($scope['is_all'])) {
         $conditions[] = salamSqlNormalisasiAlamat('wilayah') . ' = ?';
         $types .= 's';
         $params[] = salamNormalisasiKunci($scope['value']);
@@ -885,11 +869,6 @@ function analitikBuildRegionFinancialComparison(array $records): array
     return $result;
 }
 
-function analitikRasioNominalTerbayar(float $dibayar, float $kewajiban): float
-{
-    return $kewajiban > 0 ? round(($dibayar / $kewajiban) * 100, 1) : 0.0;
-}
-
 function analitikBuild(mysqli $koneksi, string $awal, string $akhir, array $scope, ?array $range = null): array
 {
     $records = analitikLoadRecords($koneksi, $awal, $akhir, $scope);
@@ -911,7 +890,6 @@ function analitikBuild(mysqli $koneksi, string $awal, string $akhir, array $scop
             'lunas' => 0,
             'belum' => 0,
             'persen' => 0.0,
-            'kewajiban' => 0.0,
             'dibayar' => 0.0,
             'tunggakan' => 0.0,
         ];
@@ -946,6 +924,7 @@ function analitikBuild(mysqli $koneksi, string $awal, string $akhir, array $scop
             $totalPaid += $amount;
             if (isset($trend[$periode])) {
                 $trend[$periode]['lunas']++;
+                $trend[$periode]['dibayar'] += $amount;
             }
         } else {
             // Belum Bayar tetap menghitung semua tagihan yang belum lunas.
@@ -966,10 +945,7 @@ function analitikBuild(mysqli $koneksi, string $awal, string $akhir, array $scop
     }
 
     foreach ($trend as &$item) {
-        $item['persen'] = analitikRasioNominalTerbayar(
-            (float) $item['dibayar'],
-            (float) $item['kewajiban']
-        );
+        $item['persen'] = $item['total'] > 0 ? round(($item['lunas'] / $item['total']) * 100, 1) : 0.0;
     }
     unset($item);
 

@@ -88,8 +88,8 @@ $alamatDefaultOptions = array_values(salamDaftarWilayahResmi());
 $alamatOptions = [];
 $alamatSeen = [];
 $addAlamatOption = function ($value) use (&$alamatOptions, &$alamatSeen) {
-    $value = salamNormalisasiAlamatInput($value);
-    if ($value === '') {
+    $value = salamNamaWilayahDariAlamat($value);
+    if ($value === '' || $value === '-') {
         return;
     }
     $key = salamNormalisasiKunci($value);
@@ -278,7 +278,7 @@ if (in_array($statusPelanggan, ['Aktif', 'Tidak Aktif'], true)) {
 }
 
 if ($alamatFilter !== 'all' && $alamatFilter !== '') {
-    $alamatFilter = salamNormalisasiAlamatInput($alamatFilter);
+    $alamatFilter = salamNamaWilayahDariAlamat($alamatFilter);
     $conditions[] = salamSqlNormalisasiAlamat('alamat') . ' = ?';
     $types .= 's';
     $params[] = salamNormalisasiKunci($alamatFilter);
@@ -408,6 +408,7 @@ $tglAwalFilter = $filterMode === 'tanggal_bayar' ? $tanggalAwal : null;
 $tglAkhirFilter = $filterMode === 'tanggal_bayar' ? $tanggalAkhir : null;
 
 $daftarBagiHasilConfig = salamGetKonfigurasiBagiHasil($koneksi);
+$riwayatPembayaranBagiHasil = salamGetRiwayatPembayaranBagiHasil($koneksi);
 
 if ($isRentangTidakValid) {
     $ringkasanKeuangan = [
@@ -444,12 +445,10 @@ if ($isRentangTidakValid) {
         'dasar_bersih' => 0.0,
         'items' => [],
     ];
-    $riwayatPembayaranBagiHasil = [];
     $transaksiKasList = [];
 } else {
     $ringkasanKeuangan = salamGetRingkasanKeuanganLengkap($koneksi, $periodeAwal, $periodeAkhir, $filterMode, $tglAwalFilter, $tglAkhirFilter);
     $hitungBagiHasil = salamHitungBagiHasilPeriode($koneksi, $periodeAwal, $periodeAkhir, $filterMode, $tglAwalFilter, $tglAkhirFilter);
-    $riwayatPembayaranBagiHasil = salamGetRiwayatPembayaranBagiHasil($koneksi, $periodeAwal, $periodeAkhir);
     $transaksiKasList = salamGetDaftarTransaksiKas($koneksi, [
         'periode_awal' => $periodeAwal,
         'periode_akhir' => $periodeAkhir,
@@ -1364,6 +1363,28 @@ $exportQuery = http_build_query([
             box-shadow: 0 20px 40px rgba(0,0,0,.25);
             animation: modalFadeIn .2s ease-out;
         }
+        .proof-modal-card {
+            width: min(100%, 1000px);
+            height: min(88vh, 820px);
+            max-width: 1000px;
+            max-height: 88vh;
+            overflow: hidden;
+            display: flex;
+            flex-direction: column;
+        }
+        .proof-modal-body {
+            padding: 0;
+            flex: 1;
+            min-height: 0;
+            background: #f1f5f9;
+        }
+        .proof-modal-body iframe {
+            display: block;
+            width: 100%;
+            height: 100%;
+            border: 0;
+            background: #fff;
+        }
         @keyframes modalFadeIn {
             from { opacity: 0; transform: scale(.95); }
             to { opacity: 1; transform: scale(1); }
@@ -1637,7 +1658,7 @@ $exportQuery = http_build_query([
                                 <th>ID<br>Pelanggan</th>
                                 <th>Kode</th>
                                 <th>Nama</th>
-                                <th>Alamat</th>
+                                <th>Wilayah</th>
                                 <th>No.<br>WhatsApp</th>
                                 <th>Paket</th>
                                 <th>Periode</th>
@@ -1667,7 +1688,7 @@ $exportQuery = http_build_query([
                                         <td><span class="id-pill"><?= htmlspecialchars($row['id_pelanggan'] ?: '-'); ?></span></td>
                                         <td><?= htmlspecialchars($row['kode_pelanggan'] ?: '-'); ?></td>
                                         <td><span class="name-cell"><?= htmlspecialchars($row['nama']); ?></span></td>
-                                        <td><?= htmlspecialchars($row['alamat'] ?: '-'); ?></td>
+                                        <td><?= htmlspecialchars(salamNamaWilayahDariAlamat($row['alamat'] ?? '')); ?></td>
                                         <td><?= htmlspecialchars($row['nomor_pelanggan'] ?: '-'); ?></td>
                                         <td><?= htmlspecialchars($row['paket']); ?></td>
                                         <td><?= htmlspecialchars(salamBulananIndonesia($row['waktu'] ?? null, false)); ?></td>
@@ -1707,7 +1728,7 @@ $exportQuery = http_build_query([
                                     </div>
                                 </div>
                                 <div class="report-card-body">
-                                    <div class="report-row"><span class="report-info-label">Alamat</span><span class="report-info-value"><?= htmlspecialchars($row['alamat'] ?: '-'); ?></span></div>
+                                    <div class="report-row"><span class="report-info-label">Wilayah</span><span class="report-info-value"><?= htmlspecialchars(salamNamaWilayahDariAlamat($row['alamat'] ?? '')); ?></span></div>
                                     <div class="report-row"><span class="report-info-label">No. WhatsApp</span><span class="report-info-value"><?= htmlspecialchars($row['nomor_pelanggan'] ?: '-'); ?></span></div>
                                     <div class="report-row"><span class="report-info-label">Paket</span><span class="report-info-value"><?= htmlspecialchars($row['paket']); ?></span></div>
                                     <div class="report-row"><span class="report-info-label">Periode</span><span class="report-info-value"><?= htmlspecialchars(salamBulananIndonesia($row['waktu'] ?? null, false)); ?></span></div>
@@ -1951,7 +1972,7 @@ $exportQuery = http_build_query([
                 </div>
                 <div class="section-bar-actions">
                     <button type="button" class="btn btn-muted" onclick="bukaModalKonfigurasiBagiHasil()">
-                        <i class="fas fa-sliders-h"></i> Pengaturan Persentase
+                        <i class="fas fa-cog"></i> Pengaturan Persentase
                     </button>
                     <button type="button" class="btn btn-primary" onclick="simpanSnapshotBagiHasil()">
                         <i class="fas fa-lock"></i> Kunci / Simpan Snapshot Periode
@@ -2092,7 +2113,7 @@ $exportQuery = http_build_query([
                 <div class="table-header">
                     <div>
                         <h2><i class="fas fa-history"></i> Riwayat Pembayaran / Pencairan Bagi Hasil (Audit Trail)</h2>
-                        <p class="muted">Setiap pembayaran bagi hasil otomatis tercatat sebagai pengeluaran pada Tab Rekapitulasi Keuangan.</p>
+                        <p class="muted">Arsip semua periode. Catatan pembayaran tetap tersimpan saat filter periode di atas berubah, termasuk tautan bukti transfer.</p>
                     </div>
                 </div>
 
@@ -2103,9 +2124,10 @@ $exportQuery = http_build_query([
                                 <th style="width:40px; text-align:center;">No</th>
                                 <th style="width:110px;">Tanggal Bayar</th>
                                 <th>Penerima</th>
+                                <th style="width:150px;">Periode Bagi Hasil</th>
                                 <th style="width:130px; text-align:right;">Nominal (Rp)</th>
                                 <th style="width:120px;">Metode</th>
-                                <th style="width:140px;">No. Referensi / Bukti</th>
+                                <th style="width:160px;">Kode Transaksi / Bukti Bayar</th>
                                 <th style="width:130px;">Dicatat Oleh</th>
                                 <th>Catatan</th>
                             </tr>
@@ -2113,11 +2135,11 @@ $exportQuery = http_build_query([
                         <tbody>
                             <?php if (empty($riwayatPembayaranBagiHasil)): ?>
                                 <tr>
-                                    <td colspan="8" class="empty-state">
+                                    <td colspan="9" class="empty-state">
                                         <i class="fas fa-receipt" style="font-size:28px; margin-bottom:8px; display:block; color:#cbd5e1;"></i>
                                         <div style="font-size:15px; font-weight:700; color:var(--dark);">Data Tidak Ditemukan</div>
                                         <div style="font-size:13px; color:var(--gray); margin-top:4px;">
-                                            <?= $isRentangTidakValid ? 'Rentang periode tidak valid.' : 'Belum ada riwayat pembayaran bagi hasil untuk periode ' . htmlspecialchars($periodeLabel) . '.'; ?>
+                                            Belum ada pembayaran bagi hasil yang tercatat.
                                         </div>
                                     </td>
                                 </tr>
@@ -2126,10 +2148,24 @@ $exportQuery = http_build_query([
                                     <tr>
                                         <td style="text-align:center;"><?= $rNo++; ?></td>
                                         <td><?= htmlspecialchars(salamBulananIndonesia($rw['tanggal_bayar'], true)); ?></td>
-                                        <td><strong><?= htmlspecialchars($rw['nama_penerima']); ?></strong></td>
+                                        <td><strong><?= htmlspecialchars($rw['nama_penerima'] ?? '-'); ?></strong></td>
+                                        <td>
+                                            <?php if (!empty($rw['periode_awal']) && !empty($rw['periode_akhir'])): ?>
+                                                <?= htmlspecialchars(salamBulananIndonesia($rw['periode_awal'] . '-01', false)); ?> – <?= htmlspecialchars(salamBulananIndonesia($rw['periode_akhir'] . '-01', false)); ?>
+                                            <?php else: ?>
+                                                -
+                                            <?php endif; ?>
+                                        </td>
                                         <td style="text-align:right; font-weight:800; color:var(--success);"><?= salamRupiah($rw['nominal_bayar']); ?></td>
                                         <td><span class="id-pill"><?= htmlspecialchars($rw['metode_pembayaran']); ?></span></td>
-                                        <td><code><?= htmlspecialchars($rw['referensi_bukti'] ?: '-'); ?></code></td>
+                                        <td>
+                                            <div><code><?= htmlspecialchars($rw['referensi_bukti'] ?: '-'); ?></code></div>
+                                            <?php if (!empty($rw['bukti_pembayaran'])): ?>
+                                                <a href="lihat_bukti_bagi_hasil.php?id=<?= (int) $rw['id']; ?>" onclick="bukaBuktiPembayaran(this.href); return false;" style="display:inline-block; margin-top:4px; font-size:12px; font-weight:700;">Lihat bukti</a>
+                                            <?php elseif (($rw['metode_pembayaran'] ?? '') === 'Transfer Bank'): ?>
+                                                <span style="display:inline-block; margin-top:4px; font-size:11px; color:var(--gray);">Bukti tidak tersedia</span>
+                                            <?php endif; ?>
+                                        </td>
                                         <td><?= htmlspecialchars($rw['dicatat_oleh'] ?: '-'); ?></td>
                                         <td><?= htmlspecialchars($rw['catatan'] ?: '-'); ?></td>
                                     </tr>
@@ -2181,7 +2217,7 @@ $exportQuery = http_build_query([
 
                     <div class="form-row-grid">
                         <div class="form-row">
-                            <label for="kas_sumber">Sumber / Bukti Referensi</label>
+                            <label for="kas_sumber">Sumber / Bukti Transaksi</label>
                             <input type="text" id="kas_sumber" name="sumber_transaksi" placeholder="Contoh: Kotak Koin Dusun Ngaglik / Nota Toko">
                         </div>
                         <div class="form-row">
@@ -2210,7 +2246,7 @@ $exportQuery = http_build_query([
                 <h3><i class="fas fa-money-check-alt" style="color:var(--success);"></i> Pencatatan Pembayaran Bagi Hasil</h3>
                 <button type="button" class="modal-card-close" onclick="tutupModal('modalBayarBagiHasil')">&times;</button>
             </div>
-            <form id="formBayarBagiHasil" onsubmit="submitBayarBagiHasil(event)">
+            <form id="formBayarBagiHasil" enctype="multipart/form-data" onsubmit="submitBayarBagiHasil(event)">
                 <input type="hidden" id="bayar_konfig_id" name="konfigurasi_id" value="">
                 <input type="hidden" name="periode_awal" value="<?= htmlspecialchars($periodeAwal); ?>">
                 <input type="hidden" name="periode_akhir" value="<?= htmlspecialchars($periodeAkhir); ?>">
@@ -2245,15 +2281,22 @@ $exportQuery = http_build_query([
                     <div class="form-row-grid">
                         <div class="form-row">
                             <label for="bayar_metode">Metode Pembayaran</label>
-                            <select id="bayar_metode" name="metode_pembayaran" required>
+                            <select id="bayar_metode" name="metode_pembayaran" onchange="sesuaikanBuktiPembayaran()" required>
                                 <option value="Transfer Bank">Transfer Bank</option>
                                 <option value="Tunai / Kas">Tunai / Kas</option>
                             </select>
                         </div>
                         <div class="form-row">
-                            <label for="bayar_referensi">No. Referensi / Bukti Transfer</label>
-                            <input type="text" id="bayar_referensi" name="referensi_bukti" placeholder="Contoh: TRF-BCA-8921">
+                            <label for="bayar_referensi">Kode Transaksi Bank <span style="color:var(--gray); font-weight:400;">(khusus transfer)</span></label>
+                            <input type="text" id="bayar_referensi" name="referensi_bukti" maxlength="120" placeholder="Contoh: TRF-BCA-8921">
+                            <small style="display:block; margin-top:5px; color:var(--gray);">Salin kode yang tertulis di bukti transfer atau mutasi bank.</small>
                         </div>
+                    </div>
+
+                    <div class="form-row" id="bayar_bukti_wrap">
+                        <label for="bayar_bukti_file">Bukti Transfer <span style="color:var(--danger);">(wajib untuk Transfer Bank)</span></label>
+                        <input type="file" id="bayar_bukti_file" name="bukti_pembayaran" accept=".jpg,.jpeg,.png,.webp,.pdf,image/jpeg,image/png,image/webp,application/pdf" required>
+                        <small style="display:block; margin-top:5px; color:var(--gray);">Format JPG, PNG, WEBP, atau PDF; maksimal 5 MB.</small>
                     </div>
 
                     <div class="form-row">
@@ -2277,7 +2320,7 @@ $exportQuery = http_build_query([
     <div id="modalKonfigurasiBagiHasil" class="modal-overlay">
         <div class="modal-card">
             <div class="modal-card-head">
-                <h3><i class="fas fa-sliders-h" style="color:var(--primary);"></i> Pengaturan Persentase Bagi Hasil</h3>
+                <h3><i class="fas fa-cog" style="color:var(--primary);"></i> Pengaturan Persentase Bagi Hasil</h3>
                 <button type="button" class="modal-card-close" onclick="tutupModal('modalKonfigurasiBagiHasil')">&times;</button>
             </div>
             <form id="formKonfigurasiBagiHasil" onsubmit="submitKonfigurasiBagiHasil(event)">
@@ -2321,6 +2364,18 @@ $exportQuery = http_build_query([
         </div>
     </div>
 
+    <div id="modalBuktiPembayaran" class="modal-overlay" role="dialog" aria-modal="true" aria-labelledby="judulModalBuktiPembayaran">
+        <div class="modal-card proof-modal-card">
+            <div class="modal-card-head">
+                <h3 id="judulModalBuktiPembayaran"><i class="fas fa-receipt" style="color:var(--primary);"></i> Bukti Pembayaran Bagi Hasil</h3>
+                <button type="button" class="modal-card-close" onclick="tutupModal('modalBuktiPembayaran')" aria-label="Tutup">&times;</button>
+            </div>
+            <div class="modal-card-body proof-modal-body">
+                <iframe id="frameBuktiPembayaran" title="Pratinjau bukti pembayaran"></iframe>
+            </div>
+        </div>
+    </div>
+
     <script>
         function formatRupiahJS(val) {
             val = Number(val) || 0;
@@ -2330,6 +2385,18 @@ $exportQuery = http_build_query([
         function tutupModal(id) {
             const el = document.getElementById(id);
             if (el) el.classList.remove('open');
+            if (id === 'modalBuktiPembayaran') {
+                const frame = document.getElementById('frameBuktiPembayaran');
+                if (frame) frame.src = 'about:blank';
+            }
+        }
+
+        function bukaBuktiPembayaran(url) {
+            const modal = document.getElementById('modalBuktiPembayaran');
+            const frame = document.getElementById('frameBuktiPembayaran');
+            if (!modal || !frame) return;
+            frame.src = url;
+            modal.classList.add('open');
         }
 
         const kategoriPemasukan = [
@@ -2452,8 +2519,43 @@ $exportQuery = http_build_query([
             inputNominal.value = sisa;
             inputNominal.max = sisa;
 
+            document.getElementById('bayar_metode').value = 'Transfer Bank';
+            document.getElementById('bayar_referensi').value = '';
+            document.getElementById('bayar_bukti_file').value = '';
+            document.getElementById('bayar_catatan').value = '';
+            sesuaikanBuktiPembayaran();
+
             const modal = document.getElementById('modalBayarBagiHasil');
             if (modal) modal.classList.add('open');
+        }
+
+        function sesuaikanBuktiPembayaran() {
+            const metode = document.getElementById('bayar_metode');
+            const inputReferensi = document.getElementById('bayar_referensi');
+            const pembungkusBukti = document.getElementById('bayar_bukti_wrap');
+            const inputBukti = document.getElementById('bayar_bukti_file');
+            if (!metode || !inputReferensi || !pembungkusBukti || !inputBukti) return;
+
+            const transferBank = metode.value === 'Transfer Bank';
+            pembungkusBukti.style.display = transferBank ? '' : 'none';
+            inputBukti.disabled = !transferBank;
+            inputBukti.required = transferBank;
+            inputReferensi.required = transferBank;
+            inputReferensi.placeholder = transferBank ? 'Contoh: TRF-BCA-8921' : 'Opsional';
+            if (!transferBank) inputBukti.value = '';
+        }
+
+        sesuaikanBuktiPembayaran();
+
+        const inputBuktiPembayaran = document.getElementById('bayar_bukti_file');
+        if (inputBuktiPembayaran) {
+            inputBuktiPembayaran.addEventListener('change', function () {
+                const file = this.files && this.files[0];
+                if (file && file.size > 5 * 1024 * 1024) {
+                    this.value = '';
+                    Swal.fire('Ukuran terlalu besar', 'Bukti pembayaran maksimal 5 MB.', 'warning');
+                }
+            });
         }
 
         async function submitBayarBagiHasil(e) {
@@ -2616,7 +2718,7 @@ $exportQuery = http_build_query([
             // Close modal when clicking on backdrop
             window.addEventListener('click', function(e) {
                 if (e.target.classList.contains('modal-overlay')) {
-                    e.target.classList.remove('open');
+                    tutupModal(e.target.id);
                 }
             });
         })();

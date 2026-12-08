@@ -23,8 +23,8 @@ $paket = trim((string) ($_POST['paket'] ?? ''));
 $tanggalPasangInput = trim((string) ($_POST['tanggal_pasang'] ?? ''));
 $tanggalPasang = $tanggalPasangInput !== '' ? $tanggalPasangInput : '-';
 $nomor = trim($_POST['nomor_pelanggan'] ?? '');
-$alamat = salamCanAccessAllWilayah()
-    ? salamNormalisasiAlamatInput($_POST['alamat'] ?? '')
+$alamatInput = salamCanAccessAllWilayah()
+    ? (string) ($_POST['alamat'] ?? '')
     : salamWilayahLogin();
 $tarif = filter_var(str_replace(',', '.', (string) ($_POST['tagihan'] ?? '')), FILTER_VALIDATE_FLOAT);
 $diskonRaw = trim((string) ($_POST['nominal_diskon'] ?? ''));
@@ -88,7 +88,7 @@ try {
 
     $id = (int) $stmt->insert_id;
     $stmt->close();
-    salamSimpanDetailAlamat($koneksi, $id, $_POST['detail_alamat'] ?? null);
+    salamSimpanDetailAlamat($koneksi, $id, $detailAlamatInput);
     $kodeWilayah = salamKodeWilayah($alamat);
     $generatedId = $idPelanggan !== '' ? $idPelanggan : $kodeWilayah . '-' . str_pad((string) $id, 5, '0', STR_PAD_LEFT);
     if ($idPelanggan === '') {

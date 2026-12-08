@@ -33,6 +33,8 @@ CREATE TABLE `pembayaran_bagi_hasil_salam` (
   `tanggal_bayar` date NOT NULL,
   `nominal_bayar` decimal(14,2) NOT NULL DEFAULT '0.00',
   `metode_bayar` varchar(60) COLLATE utf8mb4_unicode_ci NOT NULL DEFAULT 'Kas Tunai',
+  `referensi_bukti` varchar(120) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `bukti_pembayaran` varchar(255) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
   `catatan` text COLLATE utf8mb4_unicode_ci,
   `admin_nama` varchar(60) COLLATE utf8mb4_unicode_ci DEFAULT 'admin',
   `created_at` timestamp NOT NULL DEFAULT CURRENT_TIMESTAMP

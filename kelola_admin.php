@@ -49,7 +49,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $id = (int) ($_POST['id'] ?? 0);
         $username = strtolower(trim((string) ($_POST['username'] ?? '')));
         $password = (string) ($_POST['password'] ?? '');
-        $wilayah = salamNormalisasiAlamatInput($_POST['wilayah'] ?? '');
+        $wilayah = salamNamaWilayahDariAlamat($_POST['wilayah'] ?? '');
 
         $targetStmt = $koneksi->prepare("SELECT id, username, wilayah, role FROM users WHERE id = ? AND role IN ('admin', 'superadmin') LIMIT 1");
         $targetStmt->bind_param('i', $id);

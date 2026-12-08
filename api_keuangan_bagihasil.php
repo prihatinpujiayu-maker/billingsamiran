@@ -3,6 +3,7 @@ session_start();
 require_once __DIR__ . '/db_salam.php';
 require_once __DIR__ . '/helpers_salam.php';
 require_once __DIR__ . '/keuangan_bagihasil_helper.php';
+require_once __DIR__ . '/bukti_bagi_hasil_helper.php';
 header('Content-Type: application/json; charset=utf-8');
 salamRequireSuperAdmin();
 
@@ -115,28 +116,67 @@ if ($action === 'bayar_bagihasil') {
     $metode = trim((string) ($_POST['metode_pembayaran'] ?? $_POST['metode_bayar'] ?? 'Transfer Bank'));
     $catatan = trim((string) ($_POST['catatan'] ?? ''));
     $refBukti = trim((string) ($_POST['referensi_bukti'] ?? ''));
-    if ($refBukti) {
-        $catatan = ($catatan ? $catatan . ' ' : '') . "[Ref: $refBukti]";
+    if (!in_array($metode, ['Transfer Bank', 'Tunai / Kas'], true)) {
+        echo json_encode(['success' => false, 'message' => 'Metode pembayaran tidak valid.']);
+        exit;
     }
 
-    // Jika bagiHasilId belum ada tapi konfigId dan periode ada, pastikan snapshot tersimpan terlebih dahulu
-    if ($bagiHasilId <= 0 && $konfigId > 0 && $periodeAwal && $periodeAkhir) {
-        salamSimpanPerhitunganBagiHasil($koneksi, $periodeAwal, $periodeAkhir, $adminNama);
-        $chk = $koneksi->prepare("SELECT id FROM bagi_hasil_periode_salam WHERE periode_awal = ? AND periode_akhir = ? AND konfigurasi_id = ? LIMIT 1");
-        if ($chk) {
-            $ymAwal = substr($periodeAwal, 0, 7);
-            $ymAkhir = substr($periodeAkhir, 0, 7);
-            $chk->bind_param('ssi', $ymAwal, $ymAkhir, $konfigId);
-            $chk->execute();
-            $resChk = $chk->get_result()->fetch_assoc();
-            if ($resChk) {
-                $bagiHasilId = (int) $resChk['id'];
-            }
-            $chk->close();
+    if (strlen($refBukti) > 120) {
+        echo json_encode(['success' => false, 'message' => 'Kode transaksi maksimal 120 karakter.']);
+        exit;
+    }
+    if ($metode === 'Transfer Bank' && $refBukti === '') {
+        echo json_encode(['success' => false, 'message' => 'Kode transaksi pada bukti transfer wajib diisi.']);
+        exit;
+    }
+
+    $buktiPembayaran = null;
+    $fileBukti = $_FILES['bukti_pembayaran'] ?? null;
+    if ($metode === 'Transfer Bank' || (is_array($fileBukti) && ($fileBukti['error'] ?? UPLOAD_ERR_NO_FILE) !== UPLOAD_ERR_NO_FILE)) {
+        try {
+            $buktiPembayaran = salamSimpanBuktiPembayaranBagiHasil(is_array($fileBukti) ? $fileBukti : []);
+        } catch (Throwable $e) {
+            echo json_encode(['success' => false, 'message' => $e->getMessage()]);
+            exit;
         }
     }
 
-    $res = salamCatatPembayaranBagiHasil($koneksi, $bagiHasilId, $nominal, $tanggalBayar, $metode, $catatan, $adminNama);
+    try {
+        // Jika snapshot belum ada, buat dahulu agar pembayaran punya catatan hak periode.
+        if ($bagiHasilId <= 0 && $konfigId > 0 && $periodeAwal && $periodeAkhir) {
+            salamSimpanPerhitunganBagiHasil($koneksi, $periodeAwal, $periodeAkhir, $adminNama);
+            $chk = $koneksi->prepare("SELECT id FROM bagi_hasil_periode_salam WHERE periode_awal = ? AND periode_akhir = ? AND konfigurasi_id = ? LIMIT 1");
+            if ($chk) {
+                $ymAwal = substr($periodeAwal, 0, 7);
+                $ymAkhir = substr($periodeAkhir, 0, 7);
+                $chk->bind_param('ssi', $ymAwal, $ymAkhir, $konfigId);
+                $chk->execute();
+                $resChk = $chk->get_result()->fetch_assoc();
+                if ($resChk) {
+                    $bagiHasilId = (int) $resChk['id'];
+                }
+                $chk->close();
+            }
+        }
+
+        $res = salamCatatPembayaranBagiHasil(
+            $koneksi,
+            $bagiHasilId,
+            $nominal,
+            $tanggalBayar,
+            $metode,
+            $catatan,
+            $adminNama,
+            $refBukti,
+            $buktiPembayaran
+        );
+    } catch (Throwable $e) {
+        $res = ['success' => false, 'message' => 'Gagal mencatat pembayaran: ' . $e->getMessage()];
+    }
+
+    if (empty($res['success']) && $buktiPembayaran !== null) {
+        salamHapusBuktiPembayaranBagiHasil($buktiPembayaran);
+    }
     echo json_encode($res);
     exit;
 }

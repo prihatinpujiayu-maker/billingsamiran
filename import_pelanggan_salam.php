@@ -296,6 +296,7 @@ if ($customerRows) {
         'nomor_pelanggan' => ['Nomor WhatsApp', 'No WhatsApp', 'WhatsApp', 'Nomor HP', 'No HP', 'Telepon'],
         'kode_pelanggan' => ['Kode Pelanggan', 'Kode', 'Customer Code'],
         'alamat' => ['Alamat', 'Wilayah', 'Address'],
+        'detail_alamat' => ['Detail Alamat', 'Detail Alamat (Opsional)', 'Rincian Alamat'],
         'paket' => ['Paket', 'Paket Layanan', 'Package'],
         'tagihan' => ['Tarif Langganan', 'Tarif', 'Tagihan', 'Harga', 'Nominal'],
         'status_pelanggan' => ['Status Pelanggan', 'Status Customer', 'Status Aktif'],

@@ -11,7 +11,8 @@ try {
     analitikRequireAccess();
 
     $range = analitikResolvePeriodRange($_GET);
-    $scope = analitikMarkSamiranAlias(analitikResolveWilayah($_GET['wilayah'] ?? 'all'));
+    $wilayahOptions = salamDaftarWilayahAkses($koneksi);
+    $scope = analitikResolveWilayah($_GET['wilayah'] ?? 'all', $wilayahOptions);
     $data = analitikBuild($koneksi, $range['awal'], $range['akhir'], $scope, $range);
     $records = $data['records'] ?? [];
     $mode = strtolower(trim((string) ($_GET['mode'] ?? 'all')));
@@ -71,38 +72,27 @@ try {
                 (int)($item['lunas'] ?? 0),
                 (int)($item['belum'] ?? 0),
                 (float)($item['persen'] ?? 0),
-                (float)($item['kewajiban'] ?? 0),
                 (float)($item['dibayar'] ?? 0),
                 (float)($item['tunggakan'] ?? 0),
             ];
         }
         $totalBills = array_sum(array_map(static fn($r) => (int)($r['total'] ?? 0), $trend));
         $paidBills = array_sum(array_map(static fn($r) => (int)($r['lunas'] ?? 0), $trend));
-        $totalObligation = array_sum(array_map(static fn($r) => (float)($r['kewajiban'] ?? 0), $trend));
-        $totalPaid = array_sum(array_map(static fn($r) => (float)($r['dibayar'] ?? 0), $trend));
         return [
             'name' => 'Perkembangan Pembayaran',
             'title' => 'Perkembangan Pembayaran',
-            'subtitle' => 'Persentase nominal pembayaran masuk dibanding total nominal tagihan per bulan',
+            'subtitle' => 'Perubahan pembayaran dari bulan ke bulan',
             'meta' => $meta,
             'summary' => [
                 ['label' => 'Jumlah Tagihan', 'value' => $totalBills, 'type' => 'integer'],
                 ['label' => 'Tagihan Lunas', 'value' => $paidBills, 'type' => 'integer'],
-                ['label' => 'Total Nominal Tagihan', 'value' => $totalObligation, 'type' => 'money'],
-                ['label' => 'Pembayaran Masuk', 'value' => $totalPaid, 'type' => 'money'],
-                [
-                    'label' => 'Persentase Nominal Terbayar',
-                    'value' => analitikRasioNominalTerbayar($totalPaid, $totalObligation),
-                    'type' => 'percent',
-                ],
             ],
             'columns' => [
                 ['label' => 'Periode', 'type' => 'text', 'width' => 18],
                 ['label' => 'Jumlah Tagihan', 'type' => 'integer', 'width' => 16],
                 ['label' => 'Lunas', 'type' => 'integer', 'width' => 12],
                 ['label' => 'Belum Lunas', 'type' => 'integer', 'width' => 14],
-                ['label' => 'Persentase Nominal Terbayar', 'type' => 'percent', 'width' => 22],
-                ['label' => 'Total Nominal Tagihan', 'type' => 'money', 'width' => 22],
+                ['label' => 'Persentase Lunas', 'type' => 'percent', 'width' => 18],
                 ['label' => 'Pembayaran Masuk', 'type' => 'money', 'width' => 20],
                 ['label' => 'Tunggakan', 'type' => 'money', 'width' => 18],
             ],

@@ -446,7 +446,9 @@ function salamCatatPembayaranBagiHasil(
     string $tanggalBayar, 
     string $metodeBayar = 'Kas Tunai', 
     string $catatan = '', 
-    string $adminNama = 'admin'
+    string $adminNama = 'admin',
+    string $referensiBukti = '',
+    ?string $buktiPembayaran = null
 ): array {
     if ($bagiHasilId <= 0 || $nominal <= 0) {
         return ['success' => false, 'message' => 'Nominal dan ID bagi hasil tidak valid.'];
@@ -471,9 +473,9 @@ function salamCatatPembayaranBagiHasil(
     try {
         // 1. Simpan ke tabel pembayaran_bagi_hasil_salam
         $stmtPay = $koneksi->prepare("INSERT INTO pembayaran_bagi_hasil_salam 
-            (bagi_hasil_id, tanggal_bayar, nominal_bayar, metode_bayar, catatan, admin_nama) 
-            VALUES (?, ?, ?, ?, ?, ?)");
-        $stmtPay->bind_param('isdsss', $bagiHasilId, $tanggalBayar, $nominal, $metodeBayar, $catatan, $adminNama);
+            (bagi_hasil_id, tanggal_bayar, nominal_bayar, metode_bayar, referensi_bukti, bukti_pembayaran, catatan, admin_nama)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?)");
+        $stmtPay->bind_param('isdsssss', $bagiHasilId, $tanggalBayar, $nominal, $metodeBayar, $referensiBukti, $buktiPembayaran, $catatan, $adminNama);
         $stmtPay->execute();
         $pembayaranId = $koneksi->insert_id;
         $stmtPay->close();
@@ -493,7 +495,13 @@ function salamCatatPembayaranBagiHasil(
         $stmtUp->close();
 
         // 3. Catat otomatis ke transaksi_keuangan_salam sebagai pengeluaran kas aktual
-        $ketKas = "Bagi hasil {$row['nama_penerima']} ({$row['peran']}) periode {$row['periode_awal']} s/d {$row['periode_akhir']}" . ($catatan ? " - $catatan" : "");
+        $ketKas = "Bagi hasil {$row['nama_penerima']} ({$row['peran']}) periode {$row['periode_awal']} s/d {$row['periode_akhir']}";
+        if ($referensiBukti !== '') {
+            $ketKas .= " - Ref: {$referensiBukti}";
+        }
+        if ($catatan !== '') {
+            $ketKas .= " - {$catatan}";
+        }
         $stmtKas = $koneksi->prepare("INSERT INTO transaksi_keuangan_salam 
             (tanggal, jenis, kategori, nominal, sumber_transaksi, referensi_id, pihak_terkait, keterangan, created_by)
             VALUES (?, 'pengeluaran', 'bagi_hasil_penarik', ?, 'bagi_hasil', ?, ?, ?, ?)");
@@ -511,27 +519,27 @@ function salamCatatPembayaranBagiHasil(
 }
 
 /**
- * Mengambil Riwayat Pembayaran Bagi Hasil untuk Periode Tertentu
+ * Mengambil arsip seluruh pembayaran bagi hasil, tidak mengikuti filter periode laporan.
  */
-function salamGetRiwayatPembayaranBagiHasil(mysqli $koneksi, string $periodeAwal, string $periodeAkhir): array
+function salamGetRiwayatPembayaranBagiHasil(mysqli $koneksi): array
 {
-    $ymAwal = substr($periodeAwal, 0, 7);
-    $ymAkhir = substr($periodeAkhir, 0, 7);
     $rows = [];
 
-    $sql = "SELECT p.*, p.metode_bayar AS metode_pembayaran, p.admin_nama AS dicatat_oleh, '' AS referensi_bukti,
+    $sql = "SELECT p.*, p.metode_bayar AS metode_pembayaran, p.admin_nama AS dicatat_oleh,
                    b.nama_penerima, b.peran, b.periode_awal, b.periode_akhir, b.persentase_bagi_hasil
             FROM pembayaran_bagi_hasil_salam p
-            JOIN bagi_hasil_periode_salam b ON b.id = p.bagi_hasil_id
-            WHERE b.periode_awal >= ? AND b.periode_akhir <= ?
+            LEFT JOIN bagi_hasil_periode_salam b ON b.id = p.bagi_hasil_id
             ORDER BY p.tanggal_bayar DESC, p.id DESC";
     
     $stmt = $koneksi->prepare($sql);
     if ($stmt) {
-        $stmt->bind_param('ss', $ymAwal, $ymAkhir);
         $stmt->execute();
         $res = $stmt->get_result();
         while ($r = $res->fetch_assoc()) {
+            if (trim((string) ($r['referensi_bukti'] ?? '')) === ''
+                && preg_match('/\[Ref:\s*([^\]]+)\]/i', (string) ($r['catatan'] ?? ''), $match)) {
+                $r['referensi_bukti'] = trim($match[1]);
+            }
             $rows[] = $r;
         }
         $stmt->close();

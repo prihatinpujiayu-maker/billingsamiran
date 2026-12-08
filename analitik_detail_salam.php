@@ -9,7 +9,8 @@ header('Content-Type: application/json; charset=utf-8');
 try {
     analitikRequireAccess();
     $range = analitikResolvePeriodRange($_GET);
-    $scope = analitikMarkSamiranAlias(analitikResolveWilayah($_GET['wilayah'] ?? 'all'));
+    $wilayahOptions = salamDaftarWilayahAkses($koneksi);
+    $scope = analitikResolveWilayah($_GET['wilayah'] ?? 'all', $wilayahOptions);
     $data = analitikBuild($koneksi, $range['awal'], $range['akhir'], $scope, $range);
     $records = $data['records'];
     $type = trim((string) ($_GET['type'] ?? ''));
