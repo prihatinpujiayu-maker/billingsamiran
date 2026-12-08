@@ -20,6 +20,36 @@ function salamPeriodeYm(?string $value, ?string $fallback = null): string
     return date('Y-m');
 }
 
+/**
+ * Normalisasi pilihan periode dashboard; nilai YYYY berarti satu tahun penuh.
+ */
+function salamPeriodeRange(?string $value): array
+{
+    $value = trim((string) $value);
+    if (!preg_match('/^(\d{4})(?:-(0[1-9]|1[0-2]))?$/', $value, $matches)) {
+        $value = date('Y-m');
+        preg_match('/^(\d{4})-(0[1-9]|1[0-2])$/', $value, $matches);
+    }
+
+    $year = (int) $matches[1];
+    if ($year < 1000 || $year > 9998) {
+        $value = date('Y-m');
+        preg_match('/^(\d{4})-(0[1-9]|1[0-2])$/', $value, $matches);
+        $year = (int) $matches[1];
+    }
+
+    if (isset($matches[2]) && $matches[2] !== '') {
+        $start = $value . '-01';
+        $end = (new DateTimeImmutable($start))->modify('+1 month')->format('Y-m-d');
+    } else {
+        $start = sprintf('%04d-01-01', $year);
+        $end = sprintf('%04d-01-01', $year + 1);
+        $value = (string) $year;
+    }
+
+    return ['value' => $value, 'start' => $start, 'end' => $end];
+}
+
 function salamPeriodeTanggalPertama(string $periodeYm): string
 {
     return salamPeriodeYm($periodeYm) . '-01';

@@ -7,6 +7,12 @@ salamRequireSuperAdmin();
 
 date_default_timezone_set('Asia/Jakarta');
 
+$bulanOptions = [
+    '01' => 'Januari', '02' => 'Februari', '03' => 'Maret', '04' => 'April',
+    '05' => 'Mei', '06' => 'Juni', '07' => 'Juli', '08' => 'Agustus',
+    '09' => 'September', '10' => 'Oktober', '11' => 'November', '12' => 'Desember',
+];
+
 if (!function_exists('salamBindParams')) {
     function salamBindParams(mysqli_stmt $stmt, string $types, array &$params): void {
         $refs = [];
@@ -24,21 +30,6 @@ if (!function_exists('numberPlain')) {
     }
 }
 
-$bulanOptions = [
-    '01' => 'Januari',
-    '02' => 'Februari',
-    '03' => 'Maret',
-    '04' => 'April',
-    '05' => 'Mei',
-    '06' => 'Juni',
-    '07' => 'Juli',
-    '08' => 'Agustus',
-    '09' => 'September',
-    '10' => 'Oktober',
-    '11' => 'November',
-    '12' => 'Desember',
-];
-
 $filterMode = trim((string) ($_GET['filter_mode'] ?? 'periode'));
 if (!in_array($filterMode, ['periode', 'tanggal_bayar'], true)) {
     $filterMode = 'periode';
@@ -51,6 +42,17 @@ $rawBulanAwal = trim($_GET['bulan_awal'] ?? substr($defaultPeriodeAwal, 5, 2));
 $rawTahunAwal = trim($_GET['tahun_awal'] ?? substr($defaultPeriodeAwal, 0, 4));
 $rawBulanAkhir = trim($_GET['bulan_akhir'] ?? substr($defaultPeriodeAkhir, 5, 2));
 $rawTahunAkhir = trim($_GET['tahun_akhir'] ?? substr($defaultPeriodeAkhir, 0, 4));
+
+if (!array_key_exists('bulan_awal', $_GET) && !array_key_exists('tahun_awal', $_GET)
+    && preg_match('/^(\d{4})-(0[1-9]|1[0-2])$/', trim((string) ($_GET['periode_awal'] ?? '')), $periodeParts)) {
+    $rawTahunAwal = $periodeParts[1];
+    $rawBulanAwal = $periodeParts[2];
+}
+if (!array_key_exists('bulan_akhir', $_GET) && !array_key_exists('tahun_akhir', $_GET)
+    && preg_match('/^(\d{4})-(0[1-9]|1[0-2])$/', trim((string) ($_GET['periode_akhir'] ?? '')), $periodeParts)) {
+    $rawTahunAkhir = $periodeParts[1];
+    $rawBulanAkhir = $periodeParts[2];
+}
 
 $selectedTahunAwal = (preg_match('/^\d{4}$/', $rawTahunAwal)) ? (int) $rawTahunAwal : (int) substr($defaultPeriodeAwal, 0, 4);
 $selectedBulanAwal = (preg_match('/^(0?[1-9]|1[0-2])$/', $rawBulanAwal)) ? sprintf('%02d', (int) $rawBulanAwal) : substr($defaultPeriodeAwal, 5, 2);
@@ -122,30 +124,6 @@ if ($alamatResult instanceof mysqli_result) {
         $addAlamatOption($alamatRow['alamat']);
     }
 }
-
-$currentYear = (int) date('Y');
-$minYear = min($currentYear - 1, $selectedTahunAwal, $selectedTahunAkhir);
-$maxYear = max($currentYear + 1, $selectedTahunAwal, $selectedTahunAkhir);
-$yearResult = $koneksi->query("
-    SELECT MIN(tahun) AS min_year, MAX(tahun) AS max_year
-    FROM (
-        SELECT YEAR(waktu) AS tahun
-        FROM pelanggan_salam
-        WHERE waktu IS NOT NULL
-
-        UNION ALL
-
-        SELECT YEAR(periode) AS tahun
-        FROM tagihan_salam
-        WHERE periode IS NOT NULL
-    ) AS daftar_tahun
-");
-if ($yearResult instanceof mysqli_result) {
-    $yearRow = $yearResult->fetch_assoc();
-    if (!empty($yearRow['min_year'])) $minYear = min($minYear, (int) $yearRow['min_year']);
-    if (!empty($yearRow['max_year'])) $maxYear = max($maxYear, (int) $yearRow['max_year']);
-}
-$yearOptions = range($maxYear, $minYear);
 
 if (!function_exists('salamNormalizeText')) {
     function salamNormalizeText(string $value): string {
@@ -1514,33 +1492,25 @@ $exportQuery = http_build_query([
                         </select>
                     </div>
                     <div data-filter-group="periode" class="<?= $filterMode === 'periode' ? '' : 'filter-field-hidden'; ?>">
-                        <label>Dari Periode</label>
+                        <label for="bulan_awal">Dari Periode</label>
                         <div class="period-selects">
                             <select id="bulan_awal" name="bulan_awal" aria-label="Pilih bulan awal">
                                 <?php foreach ($bulanOptions as $bulanValue => $bulanName): ?>
-                                    <option value="<?= htmlspecialchars((string) $bulanValue); ?>" <?= (string) $selectedBulanAwal === (string) $bulanValue ? 'selected' : ''; ?>><?= htmlspecialchars($bulanName); ?></option>
+                                    <option value="<?= $bulanValue; ?>" <?= $selectedBulanAwal === $bulanValue ? 'selected' : ''; ?>><?= htmlspecialchars($bulanName); ?></option>
                                 <?php endforeach; ?>
                             </select>
-                            <select id="tahun_awal" name="tahun_awal" aria-label="Pilih tahun awal">
-                                <?php foreach ($yearOptions as $tahunOption): ?>
-                                    <option value="<?= (int) $tahunOption; ?>" <?= $selectedTahunAwal === (int) $tahunOption ? 'selected' : ''; ?>><?= (int) $tahunOption; ?></option>
-                                <?php endforeach; ?>
-                            </select>
+                            <input type="number" id="tahun_awal" name="tahun_awal" aria-label="Pilih tahun awal" min="1000" max="9998" step="1" value="<?= (int) $selectedTahunAwal; ?>">
                         </div>
                     </div>
                     <div data-filter-group="periode" class="<?= $filterMode === 'periode' ? '' : 'filter-field-hidden'; ?>">
-                        <label>Sampai Periode</label>
+                        <label for="bulan_akhir">Sampai Periode</label>
                         <div class="period-selects">
                             <select id="bulan_akhir" name="bulan_akhir" aria-label="Pilih bulan akhir">
                                 <?php foreach ($bulanOptions as $bulanValue => $bulanName): ?>
-                                    <option value="<?= htmlspecialchars((string) $bulanValue); ?>" <?= (string) $selectedBulanAkhir === (string) $bulanValue ? 'selected' : ''; ?>><?= htmlspecialchars($bulanName); ?></option>
+                                    <option value="<?= $bulanValue; ?>" <?= $selectedBulanAkhir === $bulanValue ? 'selected' : ''; ?>><?= htmlspecialchars($bulanName); ?></option>
                                 <?php endforeach; ?>
                             </select>
-                            <select id="tahun_akhir" name="tahun_akhir" aria-label="Pilih tahun akhir">
-                                <?php foreach ($yearOptions as $tahunOption): ?>
-                                    <option value="<?= (int) $tahunOption; ?>" <?= $selectedTahunAkhir === (int) $tahunOption ? 'selected' : ''; ?>><?= (int) $tahunOption; ?></option>
-                                <?php endforeach; ?>
-                            </select>
+                            <input type="number" id="tahun_akhir" name="tahun_akhir" aria-label="Pilih tahun akhir" min="1000" max="9998" step="1" value="<?= (int) $selectedTahunAkhir; ?>">
                         </div>
                     </div>
                     <div data-filter-group="tanggal_bayar" class="<?= $filterMode === 'tanggal_bayar' ? '' : 'filter-field-hidden'; ?>">

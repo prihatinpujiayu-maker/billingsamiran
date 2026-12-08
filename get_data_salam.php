@@ -17,9 +17,15 @@ $offset = ($page - 1) * $limit;
 $search = trim($_GET['search'] ?? '');
 $filter = strtolower(trim((string) ($_GET['filter'] ?? 'all')));
 $wilayahFilter = trim((string) ($_GET['wilayah'] ?? 'all'));
-$periode = salamPeriodeYm($_GET['periode'] ?? date('Y-m'));
+$periodeRange = salamPeriodeRange($_GET['periode'] ?? date('Y-m'));
+$periode = $periodeRange['value'];
+$periodeMulai = $koneksi->real_escape_string($periodeRange['start']);
+$periodeSelesai = $koneksi->real_escape_string($periodeRange['end']);
 $periodeEsc = $koneksi->real_escape_string($periode);
 $isYear2025 = (substr($periode, 0, 4) === '2025');
+$isYearFilter = $isYear2025 || preg_match('/^\d{4}$/', $periode) === 1;
+$periodeYear = (int) substr($periode, 0, 4);
+$isCustomerDirectoryFilter = in_array($filter, ['all', 'aktif', 'tidak aktif'], true);
 $detailAlamatSql = salamTableHasColumn($koneksi, 'detail_alamat') ? 'p.detail_alamat' : 'NULL';
 
 $sourceSql = "
@@ -45,7 +51,7 @@ $sourceSql = "
         p.nomor_invoice,
         'berjalan' AS sumber_data
     FROM pelanggan_salam p
-    WHERE " . ($isYear2025 ? "1=0" : "DATE_FORMAT(p.waktu,'%Y-%m')='{$periodeEsc}'") . "
+    WHERE " . ($isCustomerDirectoryFilter ? "1=1" : ($isYear2025 ? "1=0" : "p.waktu >= '{$periodeMulai}' AND p.waktu < '{$periodeSelesai}'")) . "
 
     UNION ALL
 
@@ -72,11 +78,11 @@ $sourceSql = "
         'riwayat' AS sumber_data
     FROM tagihan_salam t
     LEFT JOIN pelanggan_salam p ON p.id=t.pelanggan_id
-    WHERE " . ($isYear2025 ? "YEAR(t.periode) = 2025" : "DATE_FORMAT(t.periode,'%Y-%m')='{$periodeEsc}' AND NOT EXISTS (
+    WHERE " . ($isCustomerDirectoryFilter ? "1=0" : ($isYear2025 ? "YEAR(t.periode) = 2025" : "t.periode >= '{$periodeMulai}' AND t.periode < '{$periodeSelesai}' AND NOT EXISTS (
           SELECT 1 FROM pelanggan_salam p2
           WHERE p2.id=t.pelanggan_id
             AND DATE_FORMAT(p2.waktu,'%Y-%m')=DATE_FORMAT(t.periode,'%Y-%m')
-      )") . "
+      )")) . "
 ";
 
 $conditions = [salamScopeCondition($koneksi, 'q.alamat')];
@@ -96,7 +102,7 @@ if ($search !== '') {
         OR EXISTS (
             SELECT 1 FROM diskon_pelanggan_salam dps 
             WHERE dps.pelanggan_id = q.pelanggan_id 
-              AND " . ($isYear2025 ? "dps.periode LIKE '2025%'" : "dps.periode = '{$periodeEsc}'") . " 
+              AND " . ($isYearFilter ? "dps.periode LIKE '{$periodeYear}%'" : "dps.periode = '{$periodeEsc}'") . "
               AND (dps.keterangan LIKE '%{$escaped}%' OR 'diskon' LIKE '%{$escaped}%' OR 'disk' LIKE '%{$escaped}%')
         )
         OR EXISTS (
@@ -111,11 +117,13 @@ if ($filter === 'lunas') {
 } elseif ($filter === 'belum lunas') {
     $conditions[] = "q.status_bayar='Belum Lunas'";
 } elseif ($filter === 'aktif') {
-    $conditions[] = "q.status_pelanggan='Aktif'";
+    $conditions[] = "LOWER(TRIM(COALESCE(q.status_pelanggan,'')))='aktif'";
 } elseif ($filter === 'tidak aktif') {
-    $conditions[] = "q.status_pelanggan='Tidak Aktif'";
+    // Kartu status menghitung semua pelanggan dari tabel pelanggan_salam,
+    // jadi daftar ini juga harus lintas periode dan menormalkan spasi/huruf.
+    $conditions[] = "LOWER(TRIM(COALESCE(q.status_pelanggan,'')))='tidak aktif'";
 } elseif ($filter === 'diskon') {
-    $conditions[] = "EXISTS (SELECT 1 FROM diskon_pelanggan_salam dps WHERE dps.pelanggan_id = q.pelanggan_id AND " . ($isYear2025 ? "dps.periode LIKE '2025%'" : "dps.periode = '{$periodeEsc}'") . ")";
+    $conditions[] = "EXISTS (SELECT 1 FROM diskon_pelanggan_salam dps WHERE dps.pelanggan_id = q.pelanggan_id AND " . ($isYearFilter ? "dps.periode LIKE '{$periodeYear}%'" : "dps.periode = '{$periodeEsc}'") . ")";
 } elseif ($filter === 'upgrade') {
     $conditions[] = "EXISTS (SELECT 1 FROM riwayat_paket_salam rps WHERE rps.pelanggan_id = q.pelanggan_id AND rps.jenis_perubahan = 'Upgrade')";
 } elseif ($filter === 'downgrade') {
@@ -140,7 +148,7 @@ if ($result instanceof mysqli_result && $result->num_rows > 0) {
     }
 }
 $paketStatusMap = $isYear2025 ? [] : salamGetLatestPaketStatusMap($koneksi, $pagePelangganIds);
-$diskonMap = $isYear2025 ? [] : salamGetDiskonPeriodeMap($koneksi, $pagePelangganIds, $isYear2025 ? '2025-12' : $periode);
+$diskonMap = $isYearFilter ? [] : salamGetDiskonPeriodeMap($koneksi, $pagePelangganIds, $periode);
 if (!function_exists('esc')) {
     function esc($value): string { return htmlspecialchars((string) $value, ENT_QUOTES, 'UTF-8'); }
 }

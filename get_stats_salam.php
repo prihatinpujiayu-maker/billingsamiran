@@ -8,7 +8,8 @@ require_once __DIR__ . '/tagihan_periode_helper.php';
 header('Content-Type: application/json; charset=utf-8');
 salamRequireLogin();
 
-$periode = salamPeriodeYm($_GET['periode'] ?? date('Y-m'));
+$periodeRange = salamPeriodeRange($_GET['periode'] ?? date('Y-m'));
+$periode = $periodeRange['value'];
 $wilayahFilter = trim((string) ($_GET['wilayah'] ?? 'all'));
 
 $conditions = [salamScopeCondition($koneksi, 'alamat')];
@@ -20,18 +21,22 @@ $scope = implode(' AND ', $conditions);
 $total = (int) ($koneksi->query("SELECT COUNT(*) total FROM pelanggan_salam WHERE {$scope}")?->fetch_assoc()['total'] ?? 0);
 
 $periodeEsc = $koneksi->real_escape_string($periode);
+$periodeMulai = $koneksi->real_escape_string($periodeRange['start']);
+$periodeSelesai = $koneksi->real_escape_string($periodeRange['end']);
 $isYear2025 = (substr($periode, 0, 4) === '2025');
+$isYearFilter = $isYear2025 || preg_match('/^\d{4}$/', $periode) === 1;
+$periodeYear = (int) substr($periode, 0, 4);
 
 $sourceSql = "
     SELECT p.id AS pelanggan_id, p.status_bayar, p.alamat
     FROM pelanggan_salam p
-    WHERE " . ($isYear2025 ? "1=0" : "DATE_FORMAT(p.waktu,'%Y-%m')='{$periodeEsc}'") . "
+    WHERE " . ($isYear2025 ? "1=0" : "p.waktu >= '{$periodeMulai}' AND p.waktu < '{$periodeSelesai}'") . "
 
     UNION ALL
 
     SELECT t.pelanggan_id, t.status_bayar, t.alamat_snapshot AS alamat
     FROM tagihan_salam t
-    WHERE " . ($isYear2025 ? "YEAR(t.periode)=2025" : "DATE_FORMAT(t.periode,'%Y-%m')='{$periodeEsc}' AND NOT EXISTS (
+    WHERE " . ($isYear2025 ? "YEAR(t.periode)=2025" : "t.periode >= '{$periodeMulai}' AND t.periode < '{$periodeSelesai}' AND NOT EXISTS (
           SELECT 1 FROM pelanggan_salam p2
           WHERE p2.id=t.pelanggan_id
             AND DATE_FORMAT(p2.waktu,'%Y-%m')=DATE_FORMAT(t.periode,'%Y-%m')
@@ -54,7 +59,7 @@ if (salamDiskonTableReady($koneksi)) {
         SELECT COUNT(DISTINCT dps.pelanggan_id) total
         FROM diskon_pelanggan_salam dps
         INNER JOIN ({$sourceSql}) q ON q.pelanggan_id = dps.pelanggan_id
-        WHERE {$periodScope} AND dps.periode = '{$periodeEsc}'
+        WHERE {$periodScope} AND " . ($isYearFilter ? "dps.periode LIKE '{$periodeYear}%'" : "dps.periode = '{$periodeEsc}'") . "
     ")?->fetch_assoc()['total'] ?? 0);
 }
 

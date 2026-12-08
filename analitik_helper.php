@@ -116,10 +116,23 @@ function analitikResolvePeriodRange(array $source): array
         [$tanggalAwal, $tanggalAkhir] = [$tanggalAkhir, $tanggalAwal];
     }
 
+    $periodeAwalInput = trim((string) ($source['periode_awal'] ?? ''));
+    $periodeAkhirInput = trim((string) ($source['periode_akhir'] ?? ''));
     $bulanAwal = trim((string) ($source['bulan_awal'] ?? substr($defaultStart, 5, 2)));
     $tahunAwal = trim((string) ($source['tahun_awal'] ?? substr($defaultStart, 0, 4)));
     $bulanAkhir = trim((string) ($source['bulan_akhir'] ?? substr($defaultEnd, 5, 2)));
     $tahunAkhir = trim((string) ($source['tahun_akhir'] ?? substr($defaultEnd, 0, 4)));
+
+    if (!array_key_exists('bulan_awal', $source) && !array_key_exists('tahun_awal', $source)
+        && preg_match('/^(\d{4})-(0[1-9]|1[0-2])$/', $periodeAwalInput, $periodeParts)) {
+        $tahunAwal = $periodeParts[1];
+        $bulanAwal = $periodeParts[2];
+    }
+    if (!array_key_exists('bulan_akhir', $source) && !array_key_exists('tahun_akhir', $source)
+        && preg_match('/^(\d{4})-(0[1-9]|1[0-2])$/', $periodeAkhirInput, $periodeParts)) {
+        $tahunAkhir = $periodeParts[1];
+        $bulanAkhir = $periodeParts[2];
+    }
 
     $validMonth = static fn(string $m): bool => (bool) preg_match('/^(0?[1-9]|1[0-2])$/', $m);
     $validYear = static fn(string $y): bool => (bool) preg_match('/^\d{4}$/', $y);

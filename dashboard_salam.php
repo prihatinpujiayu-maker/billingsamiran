@@ -17,27 +17,6 @@ $alamatWilayahResmi = salamDaftarWilayahAkses($koneksi);
 $detailAlamatTersedia = salamTableHasColumn($koneksi, 'detail_alamat');
 
 date_default_timezone_set('Asia/Jakarta');
-$dashboardCurrentMonth = date('m');
-$dashboardCurrentYear = (int) date('Y');
-
-$dashboardBulanOptions = [
-    '01'=>'Januari','02'=>'Februari','03'=>'Maret','04'=>'April','05'=>'Mei','06'=>'Juni',
-    '07'=>'Juli','08'=>'Agustus','09'=>'September','10'=>'Oktober','11'=>'November','12'=>'Desember'
-];
-$dashboardCurrentYear = (int) date('Y');
-$dashboardMinYear = $dashboardCurrentYear - 3;
-$dashboardMaxYear = $dashboardCurrentYear + 1;
-$yearRangeResult = $koneksi->query("SELECT MIN(y) min_year, MAX(y) max_year FROM (
-    SELECT YEAR(waktu) y FROM pelanggan_salam WHERE waktu IS NOT NULL
-    UNION ALL
-    SELECT YEAR(periode) y FROM tagihan_salam WHERE periode IS NOT NULL
-) z");
-if ($yearRangeResult instanceof mysqli_result) {
-    $yr = $yearRangeResult->fetch_assoc();
-    if (!empty($yr['min_year'])) $dashboardMinYear = min($dashboardMinYear, (int)$yr['min_year']);
-    if (!empty($yr['max_year'])) $dashboardMaxYear = max($dashboardMaxYear, (int)$yr['max_year']);
-}
-$dashboardYearOptions = range($dashboardMaxYear, $dashboardMinYear);
 ?>
 <!DOCTYPE html>
 <html lang="id">
@@ -2327,26 +2306,48 @@ body.mode-biaya-instalasi #biaya-instalasi {
 #biaya-instalasi {
     background: #f3f6fb !important;
     color: #243247;
-    padding: 26px clamp(14px, 3vw, 34px) 36px !important;
+    box-sizing: border-box;
+    width: 100%;
+    padding: 26px clamp(16px, 3vw, 32px) 36px !important;
     border-radius: 0 !important;
     box-shadow: none !important;
     font-family: 'Segoe UI', Tahoma, sans-serif;
 }
-#biaya-instalasi > div:first-child {
-    background: linear-gradient(120deg, #203b63 0%, #2f6fa8 100%);
+#biaya-instalasi .biaya-instalasi-header {
+    display: grid !important;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 18px;
+    box-sizing: border-box;
+    background: linear-gradient(135deg, var(--secondary) 0%, #1a2530 100%);
     color: #fff;
-    padding: 22px 26px;
-    margin: -26px calc(clamp(14px, 3vw, 34px) * -1) 24px !important;
-    border-radius: 0 0 14px 14px;
-    box-shadow: 0 5px 18px rgba(25, 55, 90, .16);
+    padding: 14px clamp(16px, 3vw, 32px);
+    margin: -26px calc(clamp(16px, 3vw, 32px) * -1) 24px !important;
+    border-radius: 0;
+    box-shadow: 0 4px 12px rgba(0,0,0,.1);
 }
-#biaya-instalasi > div:first-child h2 {
+#biaya-instalasi .biaya-instalasi-header h2 {
+    display: flex;
+    align-items: center;
+    gap: 12px;
     color: #fff !important;
-    font-size: clamp(20px, 2.4vw, 27px);
-    font-weight: 700;
+    font-size: clamp(19px, 2vw, 24px);
+    font-weight: 600;
     letter-spacing: .1px;
+    line-height: 1.2;
+    margin: 0;
 }
-#biaya-instalasi > div:first-child button {
+#biaya-instalasi .biaya-instalasi-actions {
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 10px;
+    flex-wrap: wrap;
+}
+#biaya-instalasi .biaya-instalasi-actions button {
+    min-height: 42px;
+    box-sizing: border-box;
+    white-space: nowrap;
     background: #fff !important;
     color: #285b8e !important;
     border: 1px solid rgba(255,255,255,.5) !important;
@@ -2635,12 +2636,18 @@ body.mode-biaya-instalasi #biaya-instalasi {
     #biaya-instalasi {
         padding: 18px 12px 26px !important;
     }
-    #biaya-instalasi > div:first-child {
+    #biaya-instalasi .biaya-instalasi-header {
+        grid-template-columns: 1fr;
+        align-items: stretch !important;
+        gap: 14px;
         margin: -18px -12px 20px !important;
-        padding: 18px 14px;
-        align-items: flex-start !important;
+        padding: 15px;
     }
-    #biaya-instalasi > div:first-child button {
+    #biaya-instalasi .biaya-instalasi-actions {
+        display: grid;
+        grid-template-columns: 1fr;
+    }
+    #biaya-instalasi .biaya-instalasi-actions button {
         width: 100%;
         justify-content: center;
     }
@@ -2654,112 +2661,103 @@ body.mode-biaya-instalasi #biaya-instalasi {
     }
 }
 
-/* Beri ruang cukup agar opsi "Sisa Tagihan 2025" tidak terpotong. */
-.table-actions .month-period-filter {
+.table-actions .period-picker {
+    position: relative;
     box-sizing: border-box !important;
-    flex: 0 0 205px !important;
-    width: 205px !important;
-    min-width: 205px !important;
-    gap: 8px !important;
+    flex: 0 0 220px !important;
+    width: 220px !important;
+    min-width: 220px !important;
 }
 
-.table-actions .month-period-filter > i {
-    flex: 0 0 auto !important;
-}
-
-.table-actions .month-period-filter select {
-    flex: 1 1 auto !important;
-    width: auto !important;
-    min-width: 0 !important;
-    white-space: nowrap;
-}
-
-/* Dropdown periode khusus agar menu opsi tetap berada di dalam viewport. */
-.period-select-native {
-    display: none !important;
-}
-
-.period-select-trigger {
-    display: flex !important;
-    flex: 1 1 auto !important;
-    align-items: center !important;
-    justify-content: space-between !important;
-    gap: 8px !important;
-    width: 100% !important;
-    min-width: 0 !important;
-    min-height: 36px !important;
-    padding: 6px 4px !important;
-    border: 0 !important;
-    border-radius: 6px !important;
-    background: transparent !important;
-    color: #172b4d !important;
-    font: inherit !important;
-    text-align: left !important;
-    cursor: pointer;
-}
-
-.period-select-trigger:focus-visible {
-    outline: 2px solid #3498db !important;
-    outline-offset: 1px;
-}
-
-.period-select-trigger-label {
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-}
-
-.period-select-trigger-arrow {
-    flex: 0 0 auto;
-    width: 0;
-    height: 0;
-    border-top: 5px solid #475569;
-    border-right: 4px solid transparent;
-    border-left: 4px solid transparent;
-}
-
-.period-select-menu {
-    position: fixed;
-    z-index: 10000;
-    display: none;
-    box-sizing: border-box;
-    margin: 0;
-    padding: 5px;
-    overflow-x: hidden;
-    overflow-y: auto;
-    border: 1px solid #d6e0ea;
-    border-radius: 10px;
-    background: #fff;
-    box-shadow: 0 12px 28px rgba(15, 35, 60, .2);
-    overscroll-behavior: contain;
-    -webkit-overflow-scrolling: touch;
-}
-
-.period-select-menu.is-open {
-    display: block;
-}
-
-.period-select-option {
-    display: flex;
-    align-items: center;
-    min-height: 40px;
-    box-sizing: border-box;
-    padding: 8px 11px;
-    border-radius: 7px;
+#periode-picker-trigger {
+    flex: 1;
+    min-width: 0;
+    padding: 5px 4px;
+    border: 0;
+    background: transparent;
     color: #172b4d;
-    font-size: 14px;
-    line-height: 1.25;
-    overflow-wrap: anywhere;
+    font: inherit;
+    text-align: left;
+    white-space: nowrap;
     cursor: pointer;
 }
 
-.period-select-option:hover,
-.period-select-option:focus-visible,
-.period-select-option[aria-selected="true"] {
-    outline: none;
-    background: #2167cf;
-    color: #fff;
+#periode-picker-trigger:focus-visible,
+#periode-picker-popup button:focus-visible,
+#periode-picker-year:focus-visible {
+    outline: 2px solid #3498db;
+    outline-offset: 2px;
 }
+
+#periode-picker-popup {
+    position: absolute;
+    top: calc(100% + 7px);
+    left: 0;
+    z-index: 1000;
+    width: 262px;
+    padding: 12px;
+    border: 1px solid #cbd5e1;
+    border-radius: 8px;
+    background: #fff;
+    box-shadow: 0 5px 14px rgba(15, 23, 42, .2);
+}
+
+#periode-picker-popup[hidden] { display: none; }
+
+#periode-picker-year {
+    width: 100%;
+    height: 36px;
+    padding: 4px 8px;
+    border: 1px solid #e2e8f0;
+    border-radius: 5px;
+    background: #f1f5f9;
+    color: #172b4d;
+    font: inherit;
+}
+
+.periode-picker-months {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 2px;
+    margin-top: 8px;
+}
+
+#periode-picker-popup .periode-picker-month {
+    min-height: 38px;
+    border: 0;
+    border-radius: 5px;
+    background: #fff;
+    color: #172b4d;
+    font: inherit;
+    cursor: pointer;
+}
+
+#periode-picker-popup .periode-picker-month:hover:not(:disabled) { background: #eaf3ff; }
+#periode-picker-popup .periode-picker-month.is-selected { background: #087df1; color: #fff; }
+#periode-picker-popup .periode-picker-month:disabled { color: #aab4c0; cursor: not-allowed; }
+
+.periode-picker-note {
+    margin: 8px 0 0;
+    color: #64748b;
+    font-size: 11px;
+}
+
+.periode-picker-footer {
+    display: flex;
+    justify-content: space-between;
+    margin-top: 5px;
+}
+
+#periode-picker-popup .periode-picker-action {
+    padding: 5px 8px;
+    border: 0;
+    background: transparent;
+    color: #087df1;
+    font: inherit;
+    cursor: pointer;
+}
+
+#periode-picker-popup .periode-picker-action:hover { text-decoration: underline; }
 
 @media (max-width: 560px) {
     .table-actions {
@@ -2767,7 +2765,7 @@ body.mode-biaya-instalasi #biaya-instalasi {
         align-items: stretch !important;
     }
 
-    .table-actions .month-period-filter {
+    .table-actions .period-picker {
         flex: 1 1 auto !important;
         width: 100% !important;
         min-width: 0 !important;
@@ -2814,6 +2812,19 @@ body.mode-biaya-instalasi #biaya-instalasi {
 </style>
 </head>
 <body>
+<script>
+(function () {
+    function sinkronkanHalamanBiayaInstalasi() {
+        document.body.classList.toggle(
+            'mode-biaya-instalasi',
+            window.location.hash === '#biaya-instalasi'
+        );
+    }
+
+    sinkronkanHalamanBiayaInstalasi();
+    window.addEventListener('hashchange', sinkronkanHalamanBiayaInstalasi);
+})();
+</script>
 
     <div class="header">
         <h1><i class="fas fa-file-invoice-dollar"></i> Dashboard Billing <?= htmlspecialchars($dashboardWilayah); ?></h1>
@@ -2828,7 +2839,7 @@ body.mode-biaya-instalasi #biaya-instalasi {
             <a href="#biaya-instalasi"
               class="monitor-btn"
               style="background:#16a085;"
-              onclick="event.preventDefault(); document.body.classList.add('mode-biaya-instalasi');">
+              onclick="event.preventDefault(); document.body.classList.add('mode-biaya-instalasi'); window.location.hash='biaya-instalasi';">
             <i  class="fas fa-screwdriver-wrench"></i> Biaya Instalasi
            </a>
             <?php if ($canAccessAnalitikSalam): ?>
@@ -2901,21 +2912,19 @@ body.mode-biaya-instalasi #biaya-instalasi {
     <h2><i class="fas fa-list"></i> Daftar Billing Pelanggan</h2>
     
         <div class="table-actions">
-                <div class="search-box month-period-filter" style="min-width:150px;">
-                    <i class="fas fa-calendar-alt"></i>
-                    <select id="periode-bulan" autocomplete="off" aria-label="Bulan tagihan" style="width:100%;border:0;outline:0;background:transparent;padding:8px 4px;">
-                        <?php foreach ($dashboardBulanOptions as $bulanKey => $bulanLabel): ?>
-                            <option value="<?= htmlspecialchars((string) $bulanKey); ?>" <?= (string) $bulanKey === (string) $dashboardCurrentMonth ? 'selected' : ''; ?>><?= htmlspecialchars($bulanLabel); ?></option>
-                        <?php endforeach; ?>
-                    </select>
-                </div>
-                <div class="search-box" style="min-width:115px;">
-                    <i class="fas fa-calendar"></i>
-                    <select id="periode-tahun" autocomplete="off" aria-label="Tahun tagihan" style="width:100%;border:0;outline:0;background:transparent;padding:8px 4px;">
-                        <?php foreach ($dashboardYearOptions as $tahunOption): ?>
-                            <option value="<?= (int)$tahunOption; ?>" <?= (int)$tahunOption === (int)date('Y') ? 'selected' : ''; ?>><?= (int)$tahunOption; ?></option>
-                        <?php endforeach; ?>
-                    </select>
+                <div class="search-box period-picker" id="periode-picker">
+                    <i class="fas fa-calendar-alt" aria-hidden="true"></i>
+                    <button type="button" id="periode-picker-trigger" aria-label="Pilih bulan dan tahun tagihan" aria-haspopup="dialog" aria-expanded="false">Pilih periode</button>
+                    <input type="hidden" id="periode-tagihan" value="<?= htmlspecialchars(date('Y-m'), ENT_QUOTES, 'UTF-8'); ?>">
+                    <div id="periode-picker-popup" role="dialog" aria-label="Pilih bulan dan tahun" hidden>
+                        <input type="number" id="periode-picker-year" min="1000" max="9998" step="1" aria-label="Tahun">
+                        <div class="periode-picker-months" id="periode-picker-months"></div>
+                        <p class="periode-picker-note" id="periode-picker-note" hidden>Tagihan 2025 ditampilkan sebagai satu periode sisa tagihan.</p>
+                        <div class="periode-picker-footer">
+                            <button type="button" class="periode-picker-action" id="periode-picker-clear" title="Lihat tagihan sepanjang tahun">Clear</button>
+                            <button type="button" class="periode-picker-action" id="periode-picker-this-month">This month</button>
+                        </div>
+                    </div>
                 </div>
 
                 <div class="search-box">
@@ -3128,13 +3137,13 @@ body.mode-biaya-instalasi #biaya-instalasi {
     border-radius:12px;
     box-shadow:0 2px 10px rgba(0,0,0,.08);
 ">
-    <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:20px;">
-    <h2 style="color:#3498db;margin:0;">
+    <div class="biaya-instalasi-header">
+    <h2>
         <i class="fas fa-screwdriver-wrench"></i>
         Biaya Instalasi Pelanggan
     </h2>
 
-    <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
+    <div class="biaya-instalasi-actions">
         <?php if ($isSuperAdminSalam): ?>
         <button type="button" onclick="bukaImportBiayaInstalasi()"
             style="padding:11px 18px;background:#16a085;color:white;border:0;border-radius:7px;cursor:pointer;font-weight:bold;">
@@ -3863,53 +3872,89 @@ window.pulihkanBiayaInstalasi = async function(id) {
             return /^62\d{8,14}$/.test(number) ? number : '';
         }
 
-        const dashboardBulanOptionsList = [
-            { key: '01', label: 'Januari' },
-            { key: '02', label: 'Februari' },
-            { key: '03', label: 'Maret' },
-            { key: '04', label: 'April' },
-            { key: '05', label: 'Mei' },
-            { key: '06', label: 'Juni' },
-            { key: '07', label: 'Juli' },
-            { key: '08', label: 'Agustus' },
-            { key: '09', label: 'September' },
-            { key: '10', label: 'Oktober' },
-            { key: '11', label: 'November' },
-            { key: '12', label: 'Desember' }
-        ];
-
-        let previousSelectedMonth = '<?= date('m'); ?>';
-
         function periodeLabelDashboard(periode) {
             const [tahun, bulan] = String(periode || '').split('-');
             if (tahun === '2025') {
                 return 'Sisa Tagihan 2025';
             }
+            if (/^\d{4}$/.test(String(periode || ''))) {
+                return `Tahun ${periode}`;
+            }
             const namaBulan = ['','Januari','Februari','Maret','April','Mei','Juni','Juli','Agustus','September','Oktober','November','Desember'];
             return `${namaBulan[Number(bulan)] || bulan} ${tahun || ''}`.trim();
         }
 
-        function syncPeriodFromSelectors(reload = true) {
-            const bulan = document.getElementById('periode-bulan');
-            const tahun = document.getElementById('periode-tahun');
-            if (!bulan || !tahun) return;
+        const periodePickerMonths = ['Jan','Feb','Mar','Apr','Mei','Jun','Jul','Agu','Sep','Okt','Nov','Des'];
 
-            if (tahun.value === '2025') {
-                if (bulan.value !== '12' && bulan.options.length > 1) {
-                    previousSelectedMonth = bulan.value;
-                }
-                bulan.innerHTML = '<option value="12" selected>Sisa Tagihan 2025</option>';
-            } else {
-                if (bulan.options.length === 1 && bulan.options[0].text.includes('Sisa Tagihan')) {
-                    const targetMonth = previousSelectedMonth || '<?= date('m'); ?>';
-                    bulan.innerHTML = dashboardBulanOptionsList.map(b => 
-                        `<option value="${b.key}" ${b.key === targetMonth ? 'selected' : ''}>${b.label}</option>`
-                    ).join('');
-                }
+        function formatPeriodPickerValue(periode) {
+            if (String(periode || '') === '2025' || String(periode || '').startsWith('2025-')) return 'Sisa Tagihan 2025';
+            if (/^\d{4}$/.test(String(periode || ''))) return `Tahun ${periode}`;
+            const [tahun, bulan] = String(periode || '').split('-');
+            if (!tahun || !bulan) return 'Pilih bulan dan tahun';
+            return new Intl.DateTimeFormat('id-ID', {month: 'long', year: 'numeric'})
+                .format(new Date(Number(tahun), Number(bulan) - 1, 1));
+        }
+
+        function renderPeriodPickerMonths() {
+            const yearInput = document.getElementById('periode-picker-year');
+            const monthsContainer = document.getElementById('periode-picker-months');
+            const selectedPeriod = document.getElementById('periode-tagihan').value;
+            const year = Number(yearInput.value);
+            const minYear = Number(yearInput.min);
+            const maxYear = Number(yearInput.max);
+            const validYear = Number.isInteger(year) && year >= minYear && year <= maxYear;
+            const isLegacyYear = year === 2025;
+            const selectedMonth = new RegExp(`^${year}-(0[1-9]|1[0-2])$`).exec(selectedPeriod)?.[1] || '';
+
+            monthsContainer.replaceChildren();
+            periodePickerMonths.forEach((monthName, index) => {
+                const month = String(index + 1).padStart(2, '0');
+                const button = document.createElement('button');
+                button.type = 'button';
+                button.className = 'periode-picker-month';
+                button.textContent = monthName;
+                button.disabled = !validYear || (isLegacyYear && month !== '12');
+                button.setAttribute('aria-pressed', selectedMonth === month ? 'true' : 'false');
+                if (selectedMonth === month) button.classList.add('is-selected');
+                button.addEventListener('click', () => {
+                    document.getElementById('periode-tagihan').value = `${year}-${month}`;
+                    syncPeriodFromPicker(true);
+                    closePeriodPicker();
+                });
+                monthsContainer.appendChild(button);
+            });
+
+            document.getElementById('periode-picker-note').hidden = !isLegacyYear;
+        }
+
+        function closePeriodPicker() {
+            const popup = document.getElementById('periode-picker-popup');
+            if (!popup) return;
+            popup.hidden = true;
+            document.getElementById('periode-picker-trigger')?.setAttribute('aria-expanded', 'false');
+        }
+
+        function openPeriodPicker() {
+            const popup = document.getElementById('periode-picker-popup');
+            const currentPeriod = document.getElementById('periode-tagihan').value;
+            const year = /^\d{4}/.exec(currentPeriod)?.[0] || String(new Date().getFullYear());
+            document.getElementById('periode-picker-year').value = year;
+            renderPeriodPickerMonths();
+            popup.hidden = false;
+            document.getElementById('periode-picker-trigger').setAttribute('aria-expanded', 'true');
+        }
+
+        function syncPeriodFromPicker(reload = true) {
+            const periode = document.getElementById('periode-tagihan');
+            if (!periode || !/^\d{4}(?:-(0[1-9]|1[0-2]))?$/.test(periode.value)) return;
+
+            if (periode.value.startsWith('2025-') && periode.value !== '2025-12') {
+                periode.value = '2025-12';
             }
 
-            currentPeriode = `${tahun.value}-${bulan.value}`;
-            if (tahun.value === '2025') {
+            currentPeriode = periode.value;
+            document.getElementById('periode-picker-trigger').textContent = formatPeriodPickerValue(currentPeriode);
+            if (currentPeriode.startsWith('2025-')) {
                 document.getElementById('label-lunas-periode').textContent = 'Lunas Sisa Tagihan 2025';
                 document.getElementById('label-belum-lunas-periode').textContent = 'Belum Lunas Sisa Tagihan 2025';
             } else {
@@ -4039,20 +4084,37 @@ window.pulihkanBiayaInstalasi = async function(id) {
                     loadData(currentPage, searchInput.value.trim(), currentFilter);
                 }, 300);
             });
-            const periodeBulan = document.getElementById('periode-bulan');
-            const periodeTahun = document.getElementById('periode-tahun');
-            const defaultBulan = <?= json_encode($dashboardCurrentMonth); ?>;
-            const defaultTahun = <?= json_encode((string) $dashboardCurrentYear); ?>;
-
-            if (periodeBulan) {
-                periodeBulan.value = defaultBulan;
-                periodeBulan.addEventListener('change', () => syncPeriodFromSelectors(true));
+            const periodPickerContainer = document.getElementById('periode-picker');
+            if (periodPickerContainer) {
+                const trigger = document.getElementById('periode-picker-trigger');
+                const yearInput = document.getElementById('periode-picker-year');
+                trigger.addEventListener('click', () => {
+                    if (document.getElementById('periode-picker-popup').hidden) openPeriodPicker();
+                    else closePeriodPicker();
+                });
+                yearInput.addEventListener('input', renderPeriodPickerMonths);
+                yearInput.addEventListener('change', renderPeriodPickerMonths);
+                document.getElementById('periode-picker-clear').addEventListener('click', () => {
+                    const year = Number(yearInput.value);
+                    if (!Number.isInteger(year) || year < Number(yearInput.min) || year > Number(yearInput.max)) return;
+                    document.getElementById('periode-tagihan').value = String(year);
+                    syncPeriodFromPicker(true);
+                    closePeriodPicker();
+                });
+                document.getElementById('periode-picker-this-month').addEventListener('click', () => {
+                    const today = new Date();
+                    document.getElementById('periode-tagihan').value = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}`;
+                    syncPeriodFromPicker(true);
+                    closePeriodPicker();
+                });
+                document.addEventListener('click', event => {
+                    if (!periodPickerContainer.contains(event.target)) closePeriodPicker();
+                });
+                document.addEventListener('keydown', event => {
+                    if (event.key === 'Escape') closePeriodPicker();
+                });
             }
-            if (periodeTahun) {
-                periodeTahun.value = defaultTahun;
-                periodeTahun.addEventListener('change', () => syncPeriodFromSelectors(true));
-            }
-            syncPeriodFromSelectors(false);
+            syncPeriodFromPicker(false);
 
             const wilayahSelect = document.getElementById('wilayah-filter');
             if (wilayahSelect) {
@@ -5304,192 +5366,7 @@ document.addEventListener('DOMContentLoaded', function() {
 });
 </script>
 
-<script>
-(() => {
-    const ids = ['periode-bulan', 'periode-tahun'];
-    const controls = [];
-    let nextOptionId = 0;
 
-    function refreshControl(control) {
-        const { select, trigger, label, menu } = control;
-        const selected = select.options[select.selectedIndex];
-        const selectedText = selected ? selected.textContent.trim() : 'Pilih';
-        label.textContent = selectedText;
-        trigger.setAttribute('aria-label', `${select.getAttribute('aria-label') || 'Pilih periode'}: ${selectedText}`);
-        control.activeIndex = Math.max(0, select.selectedIndex);
-
-        menu.replaceChildren();
-        Array.from(select.options).forEach((option, index) => {
-            const item = document.createElement('div');
-            item.className = 'period-select-option';
-            item.id = `${menu.id}-option-${nextOptionId++}`;
-            item.setAttribute('role', 'option');
-            item.setAttribute('aria-selected', option.selected ? 'true' : 'false');
-            item.tabIndex = -1;
-            item.textContent = option.textContent.trim();
-            item.addEventListener('click', () => {
-                select.value = option.value;
-                select.dispatchEvent(new Event('change', { bubbles: true }));
-                closeControl(control, true);
-            });
-            menu.appendChild(item);
-        });
-    }
-
-    function refreshAll() {
-        controls.forEach(refreshControl);
-    }
-
-    function closeControl(control, returnFocus = false) {
-        control.menu.classList.remove('is-open');
-        control.trigger.setAttribute('aria-expanded', 'false');
-        if (returnFocus) control.trigger.focus();
-    }
-
-    function closeOpenControls() {
-        controls.forEach(control => {
-            if (control.menu.classList.contains('is-open')) closeControl(control);
-        });
-    }
-
-    function positionMenu(control) {
-        const rect = control.trigger.getBoundingClientRect();
-        const viewportWidth = document.documentElement.clientWidth || window.innerWidth;
-        const viewportHeight = window.visualViewport?.height || window.innerHeight;
-        const edge = 8;
-        const gap = 5;
-        const width = Math.min(Math.max(rect.width, Math.min(140, viewportWidth - edge * 2)), viewportWidth - edge * 2);
-        const left = Math.max(edge, Math.min(rect.left, viewportWidth - width - edge));
-        const maxHeight = Math.min(320, viewportHeight - edge * 2);
-
-        control.menu.style.width = `${width}px`;
-        control.menu.style.left = `${left}px`;
-        control.menu.style.maxHeight = `${maxHeight}px`;
-
-        const desiredHeight = Math.min(control.menu.scrollHeight, maxHeight);
-        const below = viewportHeight - rect.bottom - gap - edge;
-        const above = rect.top - gap - edge;
-        const openAbove = below < Math.min(desiredHeight, 180) && above > below;
-        const available = Math.max(80, openAbove ? above : below);
-        const height = Math.min(desiredHeight, available);
-        const top = openAbove
-            ? Math.max(edge, rect.top - gap - height)
-            : Math.min(viewportHeight - height - edge, rect.bottom + gap);
-        control.menu.style.top = `${top}px`;
-    }
-
-    function focusActiveOption(control) {
-        const options = control.menu.querySelectorAll('[role="option"]');
-        if (!options.length) return;
-        control.activeIndex = Math.max(0, Math.min(control.activeIndex, options.length - 1));
-        options[control.activeIndex].focus();
-        options[control.activeIndex].scrollIntoView({ block: 'nearest' });
-    }
-
-    function openControl(control) {
-        closeOpenControls();
-        refreshControl(control);
-        control.menu.classList.add('is-open');
-        control.trigger.setAttribute('aria-expanded', 'true');
-        positionMenu(control);
-        focusActiveOption(control);
-    }
-
-    function enhanceSelect(select) {
-        const wrapper = select.parentElement;
-        const trigger = document.createElement('button');
-        const label = document.createElement('span');
-        const arrow = document.createElement('span');
-        const menu = document.createElement('div');
-        const control = { select, trigger, label, menu, activeIndex: 0 };
-
-        select.classList.add('period-select-native');
-        select.setAttribute('aria-hidden', 'true');
-        select.tabIndex = -1;
-
-        trigger.type = 'button';
-        trigger.className = 'period-select-trigger';
-        trigger.setAttribute('aria-haspopup', 'listbox');
-        trigger.setAttribute('aria-expanded', 'false');
-        trigger.setAttribute('aria-controls', `${select.id}-options`);
-        label.className = 'period-select-trigger-label';
-        arrow.className = 'period-select-trigger-arrow';
-        arrow.setAttribute('aria-hidden', 'true');
-        arrow.textContent = '';
-        trigger.append(label, arrow);
-
-        menu.id = `${select.id}-options`;
-        menu.className = 'period-select-menu';
-        menu.setAttribute('role', 'listbox');
-        menu.setAttribute('aria-label', select.getAttribute('aria-label') || 'Pilih periode');
-        document.body.appendChild(menu);
-        wrapper.appendChild(trigger);
-        controls.push(control);
-
-        trigger.addEventListener('click', () => {
-            if (menu.classList.contains('is-open')) closeControl(control);
-            else openControl(control);
-        });
-        trigger.addEventListener('keydown', event => {
-            if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
-                event.preventDefault();
-                openControl(control);
-            }
-        });
-        menu.addEventListener('keydown', event => {
-            const options = menu.querySelectorAll('[role="option"]');
-            if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
-                event.preventDefault();
-                control.activeIndex = (control.activeIndex + (event.key === 'ArrowDown' ? 1 : -1) + options.length) % options.length;
-                focusActiveOption(control);
-            } else if (event.key === 'Home' || event.key === 'End') {
-                event.preventDefault();
-                control.activeIndex = event.key === 'Home' ? 0 : options.length - 1;
-                focusActiveOption(control);
-            } else if (event.key === 'Enter' || event.key === ' ') {
-                event.preventDefault();
-                options[control.activeIndex]?.click();
-            } else if (event.key === 'Escape') {
-                event.preventDefault();
-                closeControl(control, true);
-            } else if (event.key === 'Tab') {
-                closeControl(control);
-            }
-        });
-        select.addEventListener('change', refreshAll);
-        refreshControl(control);
-    }
-
-    function init() {
-        ids.forEach(id => {
-            const select = document.getElementById(id);
-            if (select && !select.dataset.customPeriodSelect) {
-                select.dataset.customPeriodSelect = '1';
-                enhanceSelect(select);
-            }
-        });
-        refreshAll();
-    }
-
-    document.addEventListener('pointerdown', event => {
-        controls.forEach(control => {
-            if (control.menu.classList.contains('is-open')
-                && !control.menu.contains(event.target)
-                && !control.trigger.contains(event.target)) {
-                closeControl(control);
-            }
-        });
-    });
-    document.addEventListener('keydown', event => {
-        if (event.key === 'Escape') closeOpenControls();
-    });
-    window.addEventListener('resize', closeOpenControls);
-    window.addEventListener('scroll', closeOpenControls);
-
-    if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);
-    else init();
-})();
-</script>
 
 </body>
 </html>
