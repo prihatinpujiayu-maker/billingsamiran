@@ -76,7 +76,7 @@ try {
             'nama_pelanggan' => $current['nama'],
             'periode' => $periode,
             'nominal_diskon' => $diskon,
-            'keterangan' => (string) ($input['keterangan'] ?? ''),
+            'keterangan' => (string) ($input['keterangan'] ?? $existing['keterangan'] ?? ''),
             'tarif_normal' => $tarif,
             'tarif_setelah_diskon' => $tagihan,
             'admin_nama' => (string) ($_SESSION['username'] ?? 'Admin'),

@@ -890,6 +890,7 @@ function analitikBuild(mysqli $koneksi, string $awal, string $akhir, array $scop
             'lunas' => 0,
             'belum' => 0,
             'persen' => 0.0,
+            'kewajiban' => 0.0,
             'dibayar' => 0.0,
             'tunggakan' => 0.0,
         ];
@@ -924,7 +925,6 @@ function analitikBuild(mysqli $koneksi, string $awal, string $akhir, array $scop
             $totalPaid += $amount;
             if (isset($trend[$periode])) {
                 $trend[$periode]['lunas']++;
-                $trend[$periode]['dibayar'] += $amount;
             }
         } else {
             // Belum Bayar tetap menghitung semua tagihan yang belum lunas.

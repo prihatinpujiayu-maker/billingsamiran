@@ -23,6 +23,10 @@ $periode = salamPeriodeYm($_GET['periode'] ?? date('Y-m'));
 $periodeEsc = $koneksi->real_escape_string($periode);
 $isYear2025 = (substr($periode, 0, 4) === '2025');
 $detailAlamatSql = salamTableHasColumn($koneksi, 'detail_alamat') ? 'p.detail_alamat' : 'NULL';
+$paketRiwayatBerubah = "(LOWER(TRIM(rps.paket_lama)) NOT IN ('', '-', 'belum diisi')
+    AND LOWER(TRIM(rps.paket_baru)) NOT IN ('', '-', 'belum diisi')
+    AND LOWER(TRIM(rps.paket_lama)) <> LOWER(TRIM(rps.paket_baru)))";
+$riwayatValid = "({$paketRiwayatBerubah} OR rps.tarif_lama <> rps.tarif_baru)";
 
 $nominalTagihan = salamSqlNominalTagihanBerjalan();
 $sourceSql = "
@@ -114,6 +118,7 @@ if ($targetCustomer > 0) {
         OR EXISTS (
             SELECT 1 FROM riwayat_paket_salam rps 
             WHERE rps.pelanggan_id = q.pelanggan_id 
+              AND {$riwayatValid}
               AND (rps.jenis_perubahan LIKE '%{$escaped}%' OR rps.alasan LIKE '%{$escaped}%' OR 'upgrade' LIKE '%{$escaped}%' OR 'downgrade' LIKE '%{$escaped}%')
         )
     )";
@@ -129,9 +134,9 @@ if ($filter === 'lunas') {
 } elseif ($filter === 'diskon') {
     $conditions[] = "EXISTS (SELECT 1 FROM diskon_pelanggan_salam dps WHERE dps.pelanggan_id = q.pelanggan_id AND " . ($isYear2025 ? "dps.periode LIKE '2025%'" : "dps.periode = '{$periodeEsc}'") . ")";
 } elseif ($filter === 'upgrade') {
-    $conditions[] = "EXISTS (SELECT 1 FROM riwayat_paket_salam rps WHERE rps.pelanggan_id = q.pelanggan_id AND rps.jenis_perubahan = 'Upgrade')";
+    $conditions[] = "EXISTS (SELECT 1 FROM riwayat_paket_salam rps WHERE rps.pelanggan_id = q.pelanggan_id AND rps.tarif_baru > rps.tarif_lama)";
 } elseif ($filter === 'downgrade') {
-    $conditions[] = "EXISTS (SELECT 1 FROM riwayat_paket_salam rps WHERE rps.pelanggan_id = q.pelanggan_id AND rps.jenis_perubahan = 'Downgrade')";
+    $conditions[] = "EXISTS (SELECT 1 FROM riwayat_paket_salam rps WHERE rps.pelanggan_id = q.pelanggan_id AND rps.tarif_baru < rps.tarif_lama)";
 }
 $where = ' WHERE ' . implode(' AND ', $conditions);
 
@@ -264,20 +269,7 @@ ob_start();
         ? salamPesanRincianTagihan($row, $tunggakanGabungan, 'Kami informasikan rincian tunggakan sebelumnya dan tagihan periode ' . $displayPeriodeLabel . ' untuk', 'Total yang Ditagihkan')
         : $currentMessage;
 
-    // Format nama paket yang tampil
-    $rawPaket = trim((string) ($row['paket'] ?? ''));
-    if ($rawPaket !== '' && $rawPaket !== '-' && strcasecmp($rawPaket, 'belum diisi') !== 0) {
-        $displayPaket = $rawPaket;
-    } else {
-        $tVal = (float) ($row['tarif_langganan'] ?? 0);
-        if ($tVal >= 150000) $displayPaket = 'Paket 150K';
-        elseif ($tVal >= 100000) $displayPaket = 'Paket 100K';
-        elseif ($tVal >= 85000) $displayPaket = 'Paket 85K';
-        elseif ($tVal >= 70000) $displayPaket = 'Paket 70K';
-        elseif ($tVal >= 50000) $displayPaket = 'Paket 50K';
-        elseif ($tVal > 0) $displayPaket = 'Paket Rp ' . number_format($tVal, 0, ',', '.');
-        else $displayPaket = '-';
-    }
+    $displayPaket = salamNamaPaketTampilan($row['paket'] ?? null, (float) ($row['tarif_langganan'] ?? 0));
 ?>
 <tr>
 <td><?= $no++; ?></td>
@@ -290,42 +282,37 @@ ob_start();
 <td>
     <div class="paket-cell">
         <span class="paket-name"><?= esc($displayPaket); ?></span>
-        <?php if ($changeInfo): ?>
+        <?php if (in_array($changeInfo['jenis_tampilan'] ?? null, ['Upgrade', 'Downgrade'], true)): ?>
             <?php
-            $jenis = (string) ($changeInfo['jenis_perubahan'] ?? 'Penyesuaian Tarif');
-            $badgeClass = ($jenis === 'Upgrade') ? 'badge-upgrade' : (($jenis === 'Downgrade') ? 'badge-downgrade' : 'badge-penyesuaian');
-            $icon = ($jenis === 'Upgrade') ? '↑' : (($jenis === 'Downgrade') ? '↓' : '↔');
-            $jenisLabel = $jenis;
-            $selisih = abs((float) ($changeInfo['selisih_tarif'] ?? 0));
-            $selisihLabel = $selisih > 0 ? ' (' . ($jenis === 'Upgrade' ? '+' : '-') . 'Rp ' . number_format($selisih, 0, ',', '.') . ')' : '';
-            $tglEfektifFmt = salamBulananIndonesia($changeInfo['tanggal_efektif'] ?? null, false);
-            $tooltip = $jenis . ': ' . ($changeInfo['paket_lama'] ?: 'Rp ' . number_format((float)$changeInfo['tarif_lama'], 0, ',', '.')) . ' → ' . ($changeInfo['paket_baru'] ?: 'Rp ' . number_format((float)$changeInfo['tarif_baru'], 0, ',', '.')) . ' | Efektif: ' . $tglEfektifFmt . (!empty($changeInfo['alasan']) ? ' | ' . $changeInfo['alasan'] : '');
+            $jenis = $changeInfo['jenis_tampilan'];
+            $badgeClass = $jenis === 'Upgrade' ? 'badge-upgrade' : 'badge-downgrade';
+            $selisih = $changeInfo['selisih_tarif'];
+            $tglEfektifFmt = salamBulananIndonesia($changeInfo['tanggal_efektif'], $changeInfo['sumber'] !== 'deteksi_historis');
             $modalPayload = [
-                'nama' => (string) ($row['nama'] ?? '-'),
-                'id_pelanggan' => (string) ($row['id_pelanggan'] ?? '-'),
+                'nama' => $row['nama'],
+                'id_pelanggan' => $row['id_pelanggan'],
                 'jenis' => $jenis,
-                'paket_lama' => (string) ($changeInfo['paket_lama'] ?? '-'),
-                'paket_baru' => (string) ($changeInfo['paket_baru'] ?? '-'),
-                'tarif_lama' => salamRupiah((float) ($changeInfo['tarif_lama'] ?? 0)),
-                'tarif_baru' => salamRupiah((float) ($changeInfo['tarif_baru'] ?? 0)),
-                'selisih' => ($jenis === 'Upgrade' ? '+' : ($jenis === 'Downgrade' ? '-' : '')) . salamRupiah($selisih),
+                'paket_lama' => $changeInfo['paket_lama'] ?: '-',
+                'paket_baru' => $changeInfo['paket_baru'] ?: '-',
+                'tarif_lama' => salamTarifRiwayatLabel($changeInfo['tarif_lama']),
+                'tarif_baru' => salamTarifRiwayatLabel($changeInfo['tarif_baru']),
+                'selisih' => ($selisih > 0 ? '+' : '') . salamTarifRiwayatLabel($selisih),
                 'tanggal_efektif' => $tglEfektifFmt,
-                'alasan' => (string) ($changeInfo['alasan'] ?: '-'),
-                'admin' => (string) ($changeInfo['admin_nama'] ?: 'Admin')
+                'alasan' => $changeInfo['keterangan_tampilan'],
             ];
             ?>
             <div class="paket-badge-wrapper">
-                <span class="paket-badge <?= $badgeClass; ?>"
-                      title="<?= esc($tooltip); ?>"
+                <button type="button" class="paket-badge <?= $badgeClass; ?>"
+                      title="<?= esc($jenis . ' ? ' . $tglEfektifFmt); ?>"
                       onclick='showPaketDetail(<?= json_encode($modalPayload, JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP); ?>)'>
-                    <?= $icon; ?> <?= esc($jenisLabel); ?>
-                </span>
+                    <?= esc($jenis); ?>
+                </button>
             </div>
         <?php endif; ?>
-        <?php if ($diskonInfo): ?>
+        <?php if ((float) ($diskonInfo['nominal_diskon'] ?? 0) > 0): ?>
             <?php
             $nomDisk = (float) ($diskonInfo['nominal_diskon'] ?? 0);
-            $labelDisk = (string) ($diskonInfo['label_singkat'] ?: 'Diskon');
+            $labelDisk = salamRupiah($nomDisk);
             $modalDiskonPayload = [
                 'nama' => (string) ($row['nama'] ?? '-'),
                 'id_pelanggan' => (string) ($row['id_pelanggan'] ?? '-'),
@@ -333,10 +320,10 @@ ob_start();
                 'tarif_normal' => salamRupiah((float) ($diskonInfo['tarif_normal'] ?? 0)),
                 'nominal_diskon' => salamRupiah($nomDisk),
                 'tarif_setelah' => salamRupiah($row['nominal_tagihan']),
-                'keterangan' => (string) ($diskonInfo['keterangan'] ?: '-'),
-                'admin' => (string) ($diskonInfo['admin_nama'] ?: 'Sistem (Data Billing)')
+                'tanggal_pencatatan' => salamBulananIndonesia($diskonInfo['created_at'] ?? null, true),
             ];
-            $tooltipDisk = "Diskon " . ($nomDisk > 0 ? salamRupiah($nomDisk) : $labelDisk) . " | Periode: " . salamBulananIndonesia($periode . '-01', false) . (!empty($diskonInfo['keterangan']) ? " (" . $diskonInfo['keterangan'] . ")" : "");
+            $tooltipDisk = "Diskon " . salamRupiah($nomDisk)
+                . " | Periode: " . salamBulananIndonesia($periode . '-01', false);
             ?>
             <div class="paket-badge-wrapper">
                 <span class="paket-badge badge-diskon"
@@ -361,7 +348,7 @@ ob_start();
 <td class="bill-amount-cell">
     <strong class="bill-amount-value"><?= esc(salamRupiah($statusBayar === 'Lunas' ? 0 : $row['tagihan'])); ?></strong>
     <?php if ($statusBayar !== 'Lunas' && $diskonInfo && (float)$diskonInfo['nominal_diskon'] > 0): ?>
-        <small class="tagihan-diskon-note" title="Mendapat potongan harga <?= esc(salamRupiah((float)$diskonInfo['nominal_diskon'])); ?> (<?= esc($diskonInfo['keterangan']); ?>)">
+        <small class="tagihan-diskon-note" title="Mendapat potongan harga <?= esc(salamRupiah((float)$diskonInfo['nominal_diskon'])); ?>">
             Potongan -<?= esc(salamRupiah((float)$diskonInfo['nominal_diskon'])); ?>
         </small>
     <?php endif; ?>

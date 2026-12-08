@@ -352,6 +352,24 @@ function salamFindPelangganById(mysqli $koneksi, int $id): ?array
     return $row;
 }
 
+function salamNamaPaketTersedia(?string $paket): bool
+{
+    return !in_array(strtolower(trim((string) $paket)), ['', '-', 'belum diisi'], true);
+}
+
+function salamNamaPaketTampilan(?string $paket, float $tarif): string
+{
+    if (salamNamaPaketTersedia($paket)) {
+        return trim($paket);
+    }
+    foreach ([150, 100, 85, 70, 50] as $tingkat) {
+        if ($tarif >= $tingkat * 1000) {
+            return "Paket {$tingkat}K";
+        }
+    }
+    return $tarif > 0 ? 'Paket Rp ' . number_format($tarif, 0, ',', '.') : '-';
+}
+
 function salamBulananIndonesia(?string $date, bool $withDay = true): string
 {
     if (!$date) return '-';

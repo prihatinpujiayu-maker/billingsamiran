@@ -3,6 +3,7 @@ session_start();
 require_once __DIR__ . '/salam_bootstrap.php';
 require_once __DIR__ . '/pelanggan_detail_helper.php';
 require_once __DIR__ . '/diskon_helper.php';
+require_once __DIR__ . '/biaya_instalasi_helper.php';
 header('Content-Type: application/json; charset=utf-8');
 if (!salamIsSuperAdmin()) {
     http_response_code(403);
@@ -26,6 +27,9 @@ $nomor = trim($_POST['nomor_pelanggan'] ?? '');
 $alamatInput = salamCanAccessAllWilayah()
     ? (string) ($_POST['alamat'] ?? '')
     : salamWilayahLogin();
+$alamatTerpisah = salamPisahkanAlamatDetail($alamatInput, $_POST['detail_alamat'] ?? null);
+$alamat = salamNormalisasiAlamatInput($alamatTerpisah['alamat']);
+$detailAlamatInput = $alamatTerpisah['detail_alamat'] !== '' ? $alamatTerpisah['detail_alamat'] : null;
 $tarif = filter_var(str_replace(',', '.', (string) ($_POST['tagihan'] ?? '')), FILTER_VALIDATE_FLOAT);
 $diskonRaw = trim((string) ($_POST['nominal_diskon'] ?? ''));
 $nominalDiskonInput = $diskonRaw === '' ? 0.0 : filter_var(str_replace(',', '.', $diskonRaw), FILTER_VALIDATE_FLOAT);
@@ -44,6 +48,7 @@ try {
 try {
     $nomor = salamValidasiProfilPelanggan($nama, $paket, $alamat, $nik, $nomor);
     [$merekRouter, $keteranganPelanggan] = salamValidasiCatatanPelanggan($_POST);
+    $instalasi = salamValidasiBiayaInstalasi((array) ($_POST['instalasi'] ?? []));
 } catch (InvalidArgumentException $e) {
     http_response_code(400);
     echo json_encode(['success'=>false,'message'=>$e->getMessage()]);
@@ -88,6 +93,12 @@ try {
 
     $id = (int) $stmt->insert_id;
     $stmt->close();
+    if ($instalasi !== null) {
+        if (!salamBiayaInstalasiTersedia($koneksi)) {
+            throw new RuntimeException('Tabel Biaya Instalasi belum tersedia.');
+        }
+        salamSimpanBiayaInstalasiPelanggan($koneksi, $id, $instalasi);
+    }
     salamSimpanDetailAlamat($koneksi, $id, $detailAlamatInput);
     $kodeWilayah = salamKodeWilayah($alamat);
     $generatedId = $idPelanggan !== '' ? $idPelanggan : $kodeWilayah . '-' . str_pad((string) $id, 5, '0', STR_PAD_LEFT);

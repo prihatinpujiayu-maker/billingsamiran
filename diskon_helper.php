@@ -80,6 +80,7 @@ function salamCatatDiskonPelanggan(mysqli $koneksi, array $data): bool
     $tarifSetelahDiskon = (float) ($data['tarif_setelah_diskon'] ?? ($tarifNormal - $nominalDiskon));
     $adminNama = trim((string) ($data['admin_nama'] ?? 'Sistem (Data Billing)'));
     $sumber = ($data['sumber'] ?? 'spreadsheet') === 'manual' ? 'manual' : 'spreadsheet';
+    $tanggalMulai = $data['tanggal_mulai'] ?? null;
 
     // Cek apakah sudah ada catatan untuk pelanggan & periode ini
     $checkStmt = $koneksi->prepare("SELECT id FROM diskon_pelanggan_salam WHERE pelanggan_id = ? AND periode = ? LIMIT 1");
@@ -92,11 +93,12 @@ function salamCatatDiskonPelanggan(mysqli $koneksi, array $data): bool
         if ($existing) {
             $updateStmt = $koneksi->prepare(
                 "UPDATE diskon_pelanggan_salam 
-                 SET nominal_diskon = ?, keterangan = ?, tarif_normal = ?, tarif_setelah_diskon = ?, admin_nama = ?, sumber = ?
+                 SET created_at = CASE WHEN nominal_diskon <= 0 AND ? > 0 THEN CURRENT_TIMESTAMP ELSE created_at END,
+                     nominal_diskon = ?, keterangan = ?, tarif_normal = ?, tarif_setelah_diskon = ?, admin_nama = ?, sumber = ?
                  WHERE id = ?"
             );
             $existId = (int) $existing['id'];
-            $updateStmt->bind_param('dsddssi', $nominalDiskon, $keterangan, $tarifNormal, $tarifSetelahDiskon, $adminNama, $sumber, $existId);
+            $updateStmt->bind_param('ddsddssi', $nominalDiskon, $nominalDiskon, $keterangan, $tarifNormal, $tarifSetelahDiskon, $adminNama, $sumber, $existId);
             $ok = $updateStmt->execute();
             $updateStmt->close();
             return $ok;
@@ -105,8 +107,8 @@ function salamCatatDiskonPelanggan(mysqli $koneksi, array $data): bool
 
     $stmt = $koneksi->prepare(
         "INSERT INTO `diskon_pelanggan_salam`
-        (`pelanggan_id`, `id_pelanggan`, `nama_pelanggan`, `periode`, `nominal_diskon`, `keterangan`, `tarif_normal`, `tarif_setelah_diskon`, `admin_nama`, `sumber`)
-        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)"
+        (`pelanggan_id`, `id_pelanggan`, `nama_pelanggan`, `periode`, `nominal_diskon`, `keterangan`, `tarif_normal`, `tarif_setelah_diskon`, `admin_nama`, `sumber`, `created_at`)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, COALESCE(?, CURRENT_TIMESTAMP))"
     );
 
     if (!$stmt) {
@@ -114,7 +116,7 @@ function salamCatatDiskonPelanggan(mysqli $koneksi, array $data): bool
     }
 
     $stmt->bind_param(
-        'isssdsddss',
+        'isssdsddsss',
         $pelangganId,
         $idPelanggan,
         $namaPelanggan,
@@ -124,7 +126,8 @@ function salamCatatDiskonPelanggan(mysqli $koneksi, array $data): bool
         $tarifNormal,
         $tarifSetelahDiskon,
         $adminNama,
-        $sumber
+        $sumber,
+        $tanggalMulai
     );
 
     $ok = $stmt->execute();
@@ -176,30 +179,12 @@ function salamTeruskanDiskonTagihan(
         'tarif_normal' => $tarif,
         'tarif_setelah_diskon' => $tagihan,
         'admin_nama' => $diskon['admin_nama'],
+        'tanggal_mulai' => $diskon['created_at'],
         'sumber' => 'manual',
     ])) {
         throw new RuntimeException("Diskon {$bulanBaru} gagal disimpan untuk pelanggan {$pelangganId}.");
     }
     return $tagihan;
-}
-
-/**
- * Format label ringkas untuk badge diskon (misal: "20K" atau "10K").
- */
-function salamFormatDiskonSingkat(float $nominal, string $keteranganRaw = ''): string
-{
-    if ($nominal >= 1000) {
-        $k = $nominal / 1000;
-        return (fmod($k, 1) === 0.0 ? number_format($k, 0) : number_format($k, 1)) . 'K';
-    }
-    if ($nominal > 0) {
-        return 'Rp ' . number_format($nominal, 0, ',', '.');
-    }
-    // Jika nominal 0 tapi ada keterangan teks
-    if (preg_match('/disk\s*(\d+)\s*(k)?/i', $keteranganRaw, $m)) {
-        return strtoupper($m[1] . ($m[2] ?? 'K'));
-    }
-    return '';
 }
 
 /**
@@ -233,8 +218,6 @@ function salamGetDiskonPeriodeMap(mysqli $koneksi, array $pelangganIds, string $
     if ($res instanceof mysqli_result) {
         while ($row = $res->fetch_assoc()) {
             $pid = (int) $row['pelanggan_id'];
-            $nom = (float) $row['nominal_diskon'];
-            $row['label_singkat'] = salamFormatDiskonSingkat($nom, $row['keterangan']);
             $map[$pid] = $row;
         }
     }
@@ -266,8 +249,6 @@ function salamGetSemuaDiskonPelanggan(mysqli $koneksi, int $pelangganId): array
     $res = $stmt->get_result();
     $list = [];
     while ($row = $res->fetch_assoc()) {
-        $nom = (float) $row['nominal_diskon'];
-        $row['label_singkat'] = salamFormatDiskonSingkat($nom, $row['keterangan']);
         $list[] = $row;
     }
     $stmt->close();

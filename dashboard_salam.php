@@ -302,13 +302,18 @@ body.mode-biaya-instalasi #biaya-instalasi {
             cursor: default;
         }
         
-        .stat-card h3 {
+        .stat-card h3,
+        .stat-card .instalasi-count {
+            display: block;
             font-size: 28px;
+            font-weight: 700;
             margin: 0;
             color: var(--secondary);
         }
         
-        .stat-card p {
+        .stat-card p,
+        .stat-card .instalasi-label {
+            display: block;
             color: var(--gray);
             font-weight: 500;
             margin: 0;
@@ -519,6 +524,7 @@ body.mode-biaya-instalasi #biaya-instalasi {
         .pagination button:disabled { opacity: 0.6; cursor: not-allowed; }
         .pagination button.active { background-color: var(--primary); color: white; border-color: var(--primary); }
         #edit-modal { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center; z-index: 2000; pointer-events: none; opacity: 0; transition: opacity 280ms cubic-bezier(.2,.9,.2,1); }
+        body.mode-biaya-instalasi #edit-modal { z-index: 10001; }
         #edit-modal .backdrop { position: absolute; inset: 0; background: rgba(6,12,24,0.56); backdrop-filter: blur(6px); opacity: 0; transition: opacity 280ms cubic-bezier(.2,.9,.2,1); }
         #edit-modal .modal-box { position: relative; width: 90%; max-width: 900px; height: 80vh; background: #fff; border-radius: 10px; transform: translateY(12px) scale(.98); opacity: 0; transition: transform 320ms cubic-bezier(.2,.9,.2,1), opacity 260ms ease; box-shadow: 0 30px 60px rgba(8,15,30,0.35); overflow: hidden; display: flex; flex-direction: column; }
         #edit-modal.open { pointer-events: auto; opacity: 1; }
@@ -1253,7 +1259,7 @@ body.mode-biaya-instalasi #biaya-instalasi {
                 padding: 12px;
             }
 
-            .stat-card h3 {
+            .stat-card h3, .stat-card .instalasi-count {
                 font-size: 24px;
             }
 
@@ -1506,7 +1512,7 @@ body.mode-biaya-instalasi #biaya-instalasi {
                 padding: 12px !important;
             }
 
-            .stat-card h3 {
+            .stat-card h3, .stat-card .instalasi-count {
                 font-size: 24px !important;
             }
 
@@ -2364,16 +2370,6 @@ body.mode-biaya-instalasi #biaya-instalasi {
     margin: 0 0 18px;
     font-size: 14px;
 }
-#form-biaya-instalasi {
-    background: #fff;
-    padding: 22px;
-    border: 1px solid #e5ebf3;
-    border-radius: 14px;
-    box-shadow: 0 5px 18px rgba(31, 55, 82, .06);
-    grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)) !important;
-    gap: 16px !important;
-    margin-bottom: 26px !important;
-}
 #biaya-instalasi label {
     display: block;
     color: #34445b;
@@ -2397,14 +2393,6 @@ body.mode-biaya-instalasi #biaya-instalasi {
     transition: border-color .15s ease, box-shadow .15s ease;
 }
 
-#biaya-instalasi table select{
-    width: auto;
-    min-width: 102px;
-    min-height: 32px !important;
-    padding: 6px 8px !important;
-    margin-top: 0 !important;
-    font-size: 11.5px !important;
-}
 #biaya-instalasi table button {
     width: auto !important;
     min-height: 32px !important;
@@ -2447,12 +2435,39 @@ body.mode-biaya-instalasi #biaya-instalasi {
     box-shadow: none !important;
     outline: none !important;
 }
-#form-biaya-instalasi button[type="submit"] {
-    min-height: 43px;
-    background: #269b68 !important;
-    border-radius: 8px !important;
-    box-shadow: 0 4px 10px rgba(38,155,104,.18);
+#biaya-instalasi #toolbar-biaya-instalasi {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    margin: 20px 0 14px;
 }
+#biaya-instalasi #toolbar-biaya-instalasi .search-box {
+    width: min(300px, 100%);
+    min-width: 0;
+}
+#biaya-instalasi .biaya-instalasi-filters {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 10px;
+    max-width: 100%;
+}
+#biaya-instalasi .instalasi-stat-cards {
+    margin: 8px 4px 18px;
+}
+#biaya-instalasi .instalasi-stat-cards button {
+    min-width: 0;
+    font: inherit;
+    text-align: left;
+}
+#biaya-instalasi .biaya-instalasi-table-scroll { overflow-x: auto; }
+#biaya-instalasi button.status-instalasi {
+    border: 0;
+    cursor: pointer;
+}
+#biaya-instalasi button.status-instalasi:disabled { cursor: wait; }
 #biaya-instalasi > h3 {
     color: #243b5a;
     font-size: 20px;
@@ -2599,41 +2614,10 @@ body.mode-biaya-instalasi #biaya-instalasi {
 #biaya-instalasi #panel-data-aktif .biaya-instalasi-data-table td:nth-child(8) {
     text-align: center !important;
 }
-#biaya-instalasi #panel-data-aktif .biaya-instalasi-data-table select {
-    min-width: 0 !important;
-}
-#biaya-instalasi #panel-data-aktif .biaya-instalasi-data-table select[data-role="status-biaya"] {
-    width: 104px !important;
-    min-width: 104px !important;
-    color: #fff !important;
-    text-align: center;
-    text-align-last: center;
-}
 #biaya-instalasi #panel-data-aktif .biaya-instalasi-data-table td:last-child {
     padding-right: 4px !important;
     padding-left: 4px !important;
     text-align: center !important;
-}
-#biaya-instalasi #panel-data-aktif .biaya-instalasi-data-table select[data-role="status-biaya"][data-status="Lunas"] {
-    background: #3498db !important;
-}
-#biaya-instalasi #panel-data-aktif .biaya-instalasi-data-table select[data-role="status-biaya"][data-status="Belum Lunas"] {
-    background: #e74c3c !important;
-}
-#modal-edit-biaya-instalasi > div {
-    border: 1px solid #e5ebf3;
-    box-shadow: 0 18px 55px rgba(15,35,60,.25);
-}
-#modal-edit-biaya-instalasi h3 {
-    color: #285b8e !important;
-}
-#form-edit-biaya-instalasi button[type="submit"] {
-    background: #287fbd !important;
-    border-radius: 8px !important;
-}
-#form-edit-biaya-instalasi button[type="button"] {
-    background: #8795a6 !important;
-    border-radius: 8px !important;
 }
 @media (max-width: 640px) {
     #biaya-instalasi {
@@ -2647,10 +2631,6 @@ body.mode-biaya-instalasi #biaya-instalasi {
     #biaya-instalasi > div:first-child button {
         width: 100%;
         justify-content: center;
-    }
-    #form-biaya-instalasi {
-        padding: 15px;
-        grid-template-columns: 1fr !important;
     }
     #biaya-instalasi #panel-data-aktif,
     #biaya-instalasi #panel-riwayat-biaya {
@@ -2858,6 +2838,7 @@ body.mode-biaya-instalasi #biaya-instalasi {
 }
 
 </style>
+    <link rel="stylesheet" href="biaya_instalasi_form.css">
 </head>
 <body>
 
@@ -3050,8 +3031,8 @@ body.mode-biaya-instalasi #biaya-instalasi {
                             </div>
                             <div class="grid" style="margin-top:12px">
                                 <div class="col">
-                                    <label class="small">Tarif Langganan / Tagihan Awal</label>
-                                    <input type="number" name="tagihan" value="" required>
+                                    <label class="small" for="add-tarif-langganan">Tarif Langganan (Rp)</label>
+                                    <input type="number" id="add-tarif-langganan" name="tagihan" value="" min="0" step="0.01" required>
                                 </div>
                                 <div class="col">
                                     <label class="small">Tanggal Pasang</label>
@@ -3063,9 +3044,26 @@ body.mode-biaya-instalasi #biaya-instalasi {
                                     <label class="small" style="font-weight:700;color:#6b21a8;">🏷️ Potongan Diskon (Rp) <span style="font-weight:400;color:#9333ea;font-size:11px;">(opsional)</span></label>
                                     <input type="number" name="nominal_diskon" min="0" step="0.01" placeholder="0" style="border-color:#d8b4fe;">
                                 </div>
+                            </div>
+                            <div class="instalasi-panel instalasi-fields" data-instalasi-form>
                                 <div class="col">
-                                    <label class="small" style="font-weight:700;color:#6b21a8;">Keterangan / Alasan Diskon</label>
-                                    <input type="text" name="keterangan_diskon" placeholder="Contoh: disk 20k / Promo khusus" style="border-color:#d8b4fe;">
+                                    <label class="small" for="add-inst-nominal">Biaya Instalasi (Rp)</label>
+                                    <input type="number" inputmode="decimal" id="add-inst-nominal" name="instalasi[nominal]" min="0.01" step="0.01" placeholder="Opsional">
+                                </div>
+                                <div class="col" data-instalasi-tambahan hidden>
+                                    <label class="small" for="add-inst-status">Status Bayar</label>
+                                    <select id="add-inst-status" name="instalasi[status_bayar]">
+                                        <option value="Belum Lunas">Belum Lunas</option>
+                                        <option value="Lunas">Lunas</option>
+                                    </select>
+                                </div>
+                                <div class="col" data-instalasi-tanggal hidden>
+                                    <label class="small" for="add-inst-tanggal">Tanggal Bayar</label>
+                                    <input type="date" id="add-inst-tanggal" name="instalasi[tanggal_bayar]" disabled>
+                                </div>
+                                <div class="col" data-instalasi-tambahan hidden>
+                                    <label class="small" for="add-inst-keterangan">Keterangan Instalasi</label>
+                                    <input type="text" id="add-inst-keterangan" name="instalasi[keterangan]">
                                 </div>
                             </div>
                             <div style="margin-top:18px;padding-top:15px;border-top:1px solid #e9eef3;">
@@ -3211,93 +3209,6 @@ body.mode-biaya-instalasi #biaya-instalasi {
     </div>
 </div>
 
-    <p style="color:#666;">
-        Pengelolaan biaya instalasi satu kali untuk setiap pelanggan.
-        Data ini terpisah dari tagihan bulanan.
-    </p>
-
-    <form id="form-biaya-instalasi" style="
-        display:grid;
-        grid-template-columns:repeat(auto-fit,minmax(220px,1fr));
-        gap:12px;
-        margin-bottom:25px;
-    ">
-        <div>
-            <label>Pilih Pelanggan</label>
-            <select name="pelanggan_id" required style="width:100%;padding:11px;margin-top:6px;">
-                <option value="">-- Pilih Pelanggan --</option>
-                <?php
-                $daftarPelangganInstalasi = $koneksi->query(
-                    "SELECT id, id_pelanggan, nama
-                     FROM pelanggan_salam
-                     ORDER BY nama ASC"
-                );
-
-                if ($daftarPelangganInstalasi):
-                    while ($pel = $daftarPelangganInstalasi->fetch_assoc()):
-                ?>
-                    <option value="<?= (int) $pel['id']; ?>">
-                        <?= htmlspecialchars($pel['nama']); ?>
-                        (<?= htmlspecialchars($pel['id_pelanggan']); ?>)
-                    </option>
-                <?php
-                    endwhile;
-                endif;
-                ?>
-            </select>
-        </div>
-
-        <div>
-    <label>Nominal Biaya (Rp)</label>
-    <input
-        type="number"
-        name="nominal"
-        min="1"
-        step="any"
-        inputmode="numeric"
-        placeholder="Ketik nominal biaya sendiri"
-        required
-        style="width:100%;padding:11px;margin-top:6px;box-sizing:border-box;">
-</div>
-
-        <div>
-            <label>Tanggal Instalasi</label>
-            <input type="date" name="tanggal_instalasi"
-                style="width:100%;padding:11px;margin-top:6px;box-sizing:border-box;">
-        </div>
-
-        <div>
-            <label>Status Pembayaran</label>
-            <select name="status_bayar" required
-                style="width:100%;padding:11px;margin-top:6px;">
-                <option value="Belum Lunas">Belum Lunas</option>
-                <option value="Lunas">Lunas</option>
-            </select>
-        </div>
-
-        <div>
-            <label>Tanggal Pembayaran</label>
-            <input type="date" name="tanggal_bayar"
-                style="width:100%;padding:11px;margin-top:6px;box-sizing:border-box;">
-        </div>
-
-        <div>
-            <label>Keterangan</label>
-            <input type="text" name="keterangan"
-                placeholder="Keterangan tambahan"
-                style="width:100%;padding:11px;margin-top:6px;box-sizing:border-box;">
-        </div>
-
-        <div style="display:flex;align-items:end;">
-            <button type="submit" style="
-                width:100%;padding:12px;background:#3498db;
-                color:white;border:0;border-radius:7px;
-                cursor:pointer;font-weight:bold;">
-                <i class="fas fa-save"></i> Simpan Biaya Instalasi
-            </button>
-        </div>
-    </form>
-
 <?php if ($isSuperAdminSalam): ?>
 <div id="modal-import-biaya-instalasi"
      style="display:none;position:fixed;inset:0;background:rgba(0,0,0,.55);z-index:10000;align-items:center;justify-content:center;padding:15px;">
@@ -3338,124 +3249,36 @@ body.mode-biaya-instalasi #biaya-instalasi {
 </div>
 <?php endif; ?>
 
-<!-- POPUP EDIT BIAYA INSTALASI -->
-<div id="modal-edit-biaya-instalasi"
-     style="display:none;position:fixed;inset:0;background:rgba(0,0,0,0.55);z-index:9999;align-items:center;justify-content:center;padding:15px;">
 
-    <div style="background:white;padding:25px;border-radius:12px;width:100%;max-width:600px;max-height:90vh;overflow-y:auto;">
-
-        <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:16px;">
-            <h3 style="margin:0;color:#2c3e50;">
-                <i class="fas fa-edit"></i> Edit Biaya Instalasi
-            </h3>
-            <button type="button" onclick="tutupEditBiayaInstalasi()"
-                aria-label="Tutup form edit biaya instalasi" title="Tutup"
-                style="width:36px;height:36px;display:inline-flex;align-items:center;justify-content:center;background:#f1f5f9;color:#475569;border:0;border-radius:8px;cursor:pointer;font-size:16px;">
-                <i class="fas fa-times"></i>
-            </button>
-        </div>
-
-        <form id="form-edit-biaya-instalasi">
-            <input type="hidden" name="id">
-
-            <div style="margin-bottom:12px;">
-                <label for="edit-nama-pelanggan">Nama Pelanggan</label>
-                <input type="text" id="edit-nama-pelanggan" list="daftar-pelanggan-edit"
-                    autocomplete="off" placeholder="Ketik nama pelanggan" required
-                    style="width:100%;padding:11px;margin-top:6px;box-sizing:border-box;">
-                <input type="hidden" name="pelanggan_id" id="edit-pelanggan-id">
-                <datalist id="daftar-pelanggan-edit">
-                    <?php
-                    $daftarPelangganEdit = $koneksi->query(
-                        "SELECT id, id_pelanggan, nama
-                         FROM pelanggan_salam
-                         ORDER BY nama ASC"
-                    );
-
-                    if ($daftarPelangganEdit):
-                        while ($pel = $daftarPelangganEdit->fetch_assoc()):
-                    ?>
-                        <option value="<?= htmlspecialchars($pel['nama'], ENT_QUOTES, 'UTF-8'); ?>"
-                            label="<?= htmlspecialchars($pel['id_pelanggan'], ENT_QUOTES, 'UTF-8'); ?>"
-                            data-pelanggan-id="<?= (int) $pel['id']; ?>"
-                            data-id-pelanggan="<?= htmlspecialchars($pel['id_pelanggan'], ENT_QUOTES, 'UTF-8'); ?>"></option>
-                    <?php
-                        endwhile;
-                    endif;
-                    ?>
-                </datalist>
-            </div>
-
-            <div style="margin-bottom:12px;">
-                <label for="edit-id-pelanggan">ID Pelanggan</label>
-                <input type="text" id="edit-id-pelanggan" readonly
-                    style="width:100%;padding:11px;margin-top:6px;box-sizing:border-box;background:#f8fafc;color:#475569;">
-            </div>
-
-            <div style="margin-bottom:12px;">
-                <label>Nominal Biaya (Rp)</label>
-                <input type="number" name="nominal" min="1" step="any"
-                    style="width:100%;padding:11px;margin-top:6px;box-sizing:border-box;">
-                <small style="display:block;margin-top:5px;color:#64748b;">
-                    Kosongkan nominal untuk mereset biaya instalasi pelanggan.
-                </small>
-            </div>
-
-            <div style="margin-bottom:12px;">
-                <label>Tanggal Instalasi</label>
-                <input type="date" name="tanggal_instalasi"
-                    style="width:100%;padding:11px;margin-top:6px;box-sizing:border-box;">
-            </div>
-
-            <div style="margin-bottom:12px;">
-                <label>Status Pembayaran</label>
-                <select name="status_bayar" required
-                    style="width:100%;padding:11px;margin-top:6px;">
-                    <option value="Belum Lunas">Belum Lunas</option>
-                    <option value="Lunas">Lunas</option>
-                </select>
-            </div>
-
-            <div style="margin-bottom:12px;">
-                <label>Tanggal Pembayaran</label>
-                <input type="date" name="tanggal_bayar"
-                    style="width:100%;padding:11px;margin-top:6px;box-sizing:border-box;">
-            </div>
-
-            <div style="margin-bottom:18px;">
-                <label>Keterangan</label>
-                <input type="text" name="keterangan"
-                    style="width:100%;padding:11px;margin-top:6px;box-sizing:border-box;">
-            </div>
-
-            <div style="display:flex;gap:10px;">
-                <button type="submit"
-                    style="flex:1;padding:12px;background:#16a085;color:white;border:0;border-radius:7px;cursor:pointer;">
-                    <i class="fas fa-save"></i> Simpan Perubahan
-                </button>
-
-                <button type="button"
-                    onclick="tutupEditBiayaInstalasi()"
-                    style="padding:12px 18px;background:#7f8c8d;color:white;border:0;border-radius:7px;cursor:pointer;">
-                    Batal
-                </button>
-            </div>
-        </form>
-    </div>
-</div>
-<!-- AKHIR POPUP EDIT -->
 
 
 <div id="panel-data-aktif" style="overflow-x:auto;">
-<div id="toolbar-biaya-instalasi" style="display:grid;grid-template-columns:minmax(0,87fr) minmax(0,13fr);align-items:center;min-width:1320px;margin:20px 0 14px;">
+<div class="stats-cards instalasi-stat-cards" role="group" aria-label="Filter status bayar instalasi">
+    <button type="button" class="stat-card active-filter" data-filter-instalasi="" aria-pressed="true">
+        <span class="icon bg-primary"><i class="fas fa-users" aria-hidden="true"></i></span>
+        <span class="stat-info"><span class="instalasi-count">...</span><span class="instalasi-label">Semua</span></span>
+    </button>
+    <button type="button" class="stat-card" data-filter-instalasi="Lunas" aria-pressed="false">
+        <span class="icon bg-success"><i class="fas fa-check-circle" aria-hidden="true"></i></span>
+        <span class="stat-info"><span class="instalasi-count">...</span><span class="instalasi-label">Lunas</span></span>
+    </button>
+    <button type="button" class="stat-card" data-filter-instalasi="Belum Lunas" aria-pressed="false">
+        <span class="icon bg-danger"><i class="fas fa-clock" aria-hidden="true"></i></span>
+        <span class="stat-info"><span class="instalasi-count">...</span><span class="instalasi-label">Belum Lunas</span></span>
+    </button>
+</div>
+<div id="toolbar-biaya-instalasi">
     <h3 id="judul-daftar-biaya-instalasi" style="margin:0;font-size:21px;font-weight:700;color:#2c3e50;display:inline-flex;align-items:center;gap:8px;white-space:nowrap;">
         <i class="fas fa-list"></i> Daftar Biaya Instalasi
     </h3>
-    <div class="search-box" style="width:300px;min-width:0;box-sizing:border-box;justify-self:end;">
-        <i class="fas fa-search"></i>
-        <input type="text" id="search-biaya-instalasi" placeholder="Cari pelanggan / alamat..." aria-label="Cari pelanggan atau alamat">
+    <div class="biaya-instalasi-filters">
+        <div class="search-box">
+            <i class="fas fa-search"></i>
+            <input type="text" id="search-biaya-instalasi" placeholder="Cari pelanggan / alamat..." aria-label="Cari pelanggan atau alamat">
+        </div>
     </div>
 </div>
+    <div class="biaya-instalasi-table-scroll">
     <table class="biaya-instalasi-data-table" style="width:100%;border-collapse:collapse;min-width:750px;">
             <thead>
                 
@@ -3479,6 +3302,7 @@ body.mode-biaya-instalasi #biaya-instalasi {
                 </tr>
             </tbody>
         </table>
+    </div>
     </div>
     <div id="pagination-biaya-instalasi"
          style="display:flex;justify-content:center;align-items:center;gap:7px;flex-wrap:wrap;margin:18px 0 8px;">
@@ -3540,41 +3364,53 @@ body.mode-biaya-instalasi #biaya-instalasi {
     <script>
         // Modal logic (unchanged)
         function createEditModalIfNeeded() { if (document.getElementById('edit-modal')) return; const modal = document.createElement('div'); modal.id = 'edit-modal'; modal.innerHTML = `<div class="backdrop"></div><div class="modal-box"><div class="modal-header"><div class="modal-title">Edit Tagihan</div><button class="modal-close" onclick="closeEditModal()"><i class="fas fa-times"></i></button></div><iframe id="edit-iframe" class="modal-iframe" src="about:blank"></iframe></div>`; modal.querySelector('.backdrop').addEventListener('click', closeEditModal); document.body.appendChild(modal); document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeEditModal(); }); }
-        function openEditModal(id, periode = currentPeriode, historyId = 0) { createEditModalIfNeeded(); const modal = document.getElementById('edit-modal'); const iframe = document.getElementById('edit-iframe'); iframe.src = `edit_salam.php?id=${id}&periode=${encodeURIComponent(periode)}&history_id=${historyId}&modal=1`; modal.classList.add('open'); }
+        function openEditModal(id, periode = currentPeriode, historyId = 0, instalasi = false) {
+            createEditModalIfNeeded();
+            const params = new URLSearchParams({ id, history_id: historyId, modal: '1' });
+            if (periode) params.set('periode', periode);
+            if (instalasi) params.set('instalasi', '1');
+            const modal = document.getElementById('edit-modal');
+            modal.querySelector('.modal-title').textContent = instalasi ? 'Edit Biaya Instalasi' : 'Edit Tagihan';
+            modal.querySelector('.modal-iframe').src = `edit_salam.php?${params}`;
+            modal.classList.add('open');
+        }
         function closeEditModal() { const modal = document.getElementById('edit-modal'); if (!modal) return; modal.classList.remove('open'); setTimeout(() => { document.getElementById('edit-iframe').src = 'about:blank'; loadData(currentPage, currentSearch, currentFilter); loadStats(); }, 320); }
-        window.addEventListener('message', (e) => { try { const data = JSON.parse(e.data); if (data && data.action === 'close') closeEditModal(); } catch (err) {} });
+        window.addEventListener('message', (e) => {
+            const iframe = document.getElementById('edit-iframe');
+            if (!iframe || e.source !== iframe.contentWindow) return;
+            try {
+                const data = JSON.parse(e.data);
+                if (data?.action !== 'close') return;
+                closeEditModal();
+                if (data.success) muatBiayaInstalasi();
+            } catch (err) {}
+        });
         
         // Menampilkan modal detail perubahan paket pelanggan (Upgrade / Downgrade)
         function showPaketDetail(info) {
             if (!info) return;
-            const isUp = info.jenis === 'Upgrade';
-            const isDown = info.jenis === 'Downgrade';
-            const badgeColor = isUp ? '#27ae60' : (isDown ? '#e67e22' : '#2980b9');
-            const badgeBg = isUp ? '#e8f8f5' : (isDown ? '#fef5e7' : '#ebf5fb');
-            const badgeBorder = isUp ? '#a3e4d7' : (isDown ? '#fad7a0' : '#aed6f1');
-            const icon = isUp ? '↑' : (isDown ? '↓' : '↔');
-            const jenisLabel = info.jenis;
+            const escape = value => String(value ?? '').replace(/[&<>"']/g, character =>
+                ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[character]));
+            const rows = [
+                ['Pelanggan', info.id_pelanggan && info.id_pelanggan !== '-' ? info.nama + ' (' + info.id_pelanggan + ')' : info.nama],
+                ['Paket sebelumnya', info.paket_lama],
+                ['Paket baru', info.paket_baru],
+                ['Tarif sebelumnya', info.tarif_lama],
+                ['Tarif baru', info.tarif_baru],
+                ['Selisih tarif', info.selisih],
+                ['Tanggal efektif', info.tanggal_efektif],
+            ];
+            if (info.alasan) rows.push(['Keterangan', info.alasan]);
 
             Swal.fire({
-                title: `<div class="billing-detail-heading">
-                    <span class="billing-detail-pill" style="background:${badgeBg};color:${badgeColor};border-color:${badgeBorder};">
-                        <span aria-hidden="true">${icon}</span><span>${jenisLabel}</span>
-                    </span>
-                    <span class="billing-detail-heading-title">Detail Perubahan Paket</span>
-                </div>`,
-                html: `
-                    <div style="text-align:left;font-size:13.5px;line-height:1.7;color:#333;margin-top:10px;">
-                        <table style="width:100%;border-collapse:collapse;">
-                            <tr style="border-bottom:1px solid #eee;"><td style="padding:7px 0;color:#7f8c8d;width:38%;">Pelanggan:</td><td style="padding:7px 0;font-weight:600;">${info.nama} <span style="font-size:12px;color:#95a5a6;">(${info.id_pelanggan || '-'})</span></td></tr>
-                            <tr style="border-bottom:1px solid #eee;"><td style="padding:7px 0;color:#7f8c8d;">Paket Sebelumnya:</td><td style="padding:7px 0;font-weight:600;">${info.paket_lama || '-'} <span style="color:#7f8c8d;font-weight:normal;">(${info.tarif_lama})</span></td></tr>
-                            <tr style="border-bottom:1px solid #eee;"><td style="padding:7px 0;color:#7f8c8d;">Paket Baru:</td><td style="padding:7px 0;font-weight:600;color:${badgeColor};">${info.paket_baru || '-'} <span style="font-weight:normal;">(${info.tarif_baru})</span></td></tr>
-                            <tr style="border-bottom:1px solid #eee;"><td style="padding:7px 0;color:#7f8c8d;">Selisih Nominal:</td><td style="padding:7px 0;font-weight:700;color:${badgeColor};">${info.selisih}</td></tr>
-                            <tr style="border-bottom:1px solid #eee;"><td style="padding:7px 0;color:#7f8c8d;">Tanggal Efektif:</td><td style="padding:7px 0;font-weight:600;">${info.tanggal_efektif}</td></tr>
-                            <tr style="border-bottom:1px solid #eee;"><td style="padding:7px 0;color:#7f8c8d;">Alasan / Catatan:</td><td style="padding:7px 0;">${info.alasan}</td></tr>
-                            <tr><td style="padding:7px 0;color:#7f8c8d;">Dicatat Oleh:</td><td style="padding:7px 0;color:#555;">${info.admin}</td></tr>
-                        </table>
-                    </div>
-                `,
+                titleText: info.jenis,
+                html: `<table style="width:100%;border-collapse:collapse;text-align:left;font-size:13px;">
+                    ${rows.map(([label, value]) => `<tr style="border-bottom:1px solid #eee;">
+                        <th scope="row" style="padding:6px 8px 6px 0;color:#64748b;width:42%;">${label}</th>
+                        <td style="padding:6px 0;overflow-wrap:anywhere;">${escape(value)}</td>
+                    </tr>`).join('')}
+                </table>`,
+                width: 'min(420px, calc(100vw - 32px))',
                 confirmButtonText: 'Tutup',
                 confirmButtonColor: '#3498db'
             });
@@ -3592,18 +3428,13 @@ body.mode-biaya-instalasi #biaya-instalasi {
                 </div>`,
                 html: `
                     <div style="text-align:left;font-size:13.5px;line-height:1.7;color:#333;margin-top:10px;">
-                        <div style="background:#fdfefe;border:1px solid #ebedef;border-radius:8px;padding:10px 14px;margin-bottom:12px;font-size:12.5px;color:#555;">
-                            <i class="fas fa-info-circle" style="color:#8e44ad;margin-right:6px;"></i>
-                            <strong>Catatan Diskon:</strong> Diskon mengurangi tagihan periode ini dan dicatat terpisah dari Upgrade/Downgrade.
-                        </div>
                         <table style="width:100%;border-collapse:collapse;">
                             <tr style="border-bottom:1px solid #eee;"><td style="padding:7px 0;color:#7f8c8d;width:40%;">Pelanggan:</td><td style="padding:7px 0;font-weight:600;">${info.nama} <span style="font-size:12px;color:#95a5a6;">(${info.id_pelanggan || '-'})</span></td></tr>
                             <tr style="border-bottom:1px solid #eee;"><td style="padding:7px 0;color:#7f8c8d;">Periode Tagihan:</td><td style="padding:7px 0;font-weight:600;">${info.periode}</td></tr>
                             <tr style="border-bottom:1px solid #eee;"><td style="padding:7px 0;color:#7f8c8d;">Tarif Paket Normal:</td><td style="padding:7px 0;font-weight:600;">${info.tarif_normal}</td></tr>
                             <tr style="border-bottom:1px solid #eee;"><td style="padding:7px 0;color:#7f8c8d;">Potongan Diskon:</td><td style="padding:7px 0;font-weight:700;color:#8e44ad;">-${info.nominal_diskon}</td></tr>
                             <tr style="border-bottom:1px solid #eee;"><td style="padding:7px 0;color:#7f8c8d;">Tagihan Setelah Diskon:</td><td style="padding:7px 0;font-weight:700;color:#27ae60;">${info.tarif_setelah}</td></tr>
-                            <tr style="border-bottom:1px solid #eee;"><td style="padding:7px 0;color:#7f8c8d;">Catatan Billing:</td><td style="padding:7px 0;font-style:italic;color:#333;">${info.keterangan}</td></tr>
-                            <tr><td style="padding:7px 0;color:#7f8c8d;">Sumber Data:</td><td style="padding:7px 0;color:#555;">${info.admin}</td></tr>
+                            <tr><td style="padding:7px 0;color:#7f8c8d;">Tanggal Pencatatan</td><td style="padding:7px 0;">${info.tanggal_pencatatan}</td></tr>
                         </table>
                     </div>
                 `,
@@ -3844,7 +3675,7 @@ window.pulihkanBiayaInstalasi = async function(id) {
             currentFilter = status;
 
             // Perbarui tampilan visual kartu yang aktif
-            document.querySelectorAll('.stat-card').forEach(card => {
+            document.querySelectorAll('.stat-card[data-filter]').forEach(card => {
                 card.classList.remove('active-filter');
             });
             document.querySelector(`.stat-card[data-filter="${status}"]`).classList.add('active-filter');
@@ -4673,6 +4504,7 @@ window.pulihkanBiayaInstalasi = async function(id) {
                 if (data && data.success) {
                     Swal.fire('Berhasil!', data.message || 'Data pelanggan baru telah ditambahkan.', 'success');
                     closeAddModal();
+                    muatBiayaInstalasi();
                     loadData(1, '', currentFilter); // Muat ulang data ke halaman pertama
                     loadStats(); // Muat ulang statistik
                     loadWilayahFilterOptions();
@@ -5106,8 +4938,10 @@ window.gantiHalamanBiayaInstalasi = function(nomor) {
 function dataBiayaInstalasiTerfilter() {
     const input = document.getElementById('search-biaya-instalasi');
     const kataKunci = input ? input.value.trim().toLowerCase() : '';
+    const status = document.querySelector('[data-filter-instalasi][aria-pressed="true"]').dataset.filterInstalasi;
 
     return (window.dataBiayaInstalasi || []).filter(item => {
+        if (status && item.status_bayar !== status) return false;
         const dataPelanggan = [item.nama, item.alamat, item.id_pelanggan]
             .map(nilai => String(nilai || '').toLowerCase())
             .join(' ');
@@ -5127,8 +4961,8 @@ function tampilkanHalamanBiayaInstalasi() {
         tbody.innerHTML = `
             <tr><td colspan="9" style="padding:15px;text-align:center;">
                 ${window.dataBiayaInstalasi && window.dataBiayaInstalasi.length
-                    ? 'Pelanggan tidak ditemukan.'
-                    : 'Belum ada data pelanggan.'}
+                    ? 'Tidak ada biaya instalasi yang cocok.'
+                    : 'Belum ada biaya instalasi.'}
             </td></tr>`;
         renderPaginationBiayaInstalasi(0);
         return;
@@ -5136,55 +4970,24 @@ function tampilkanHalamanBiayaInstalasi() {
 
     tbody.innerHTML = dataHalaman.map((item, index) => {
         const nomor = awal + index + 1;
-        const sudahDiatur = Number(item.has_biaya) === 1 && item.id !== null;
-
-        const nominal = sudahDiatur
-            ? formatRupiahInstalasi(item.nominal)
-            : '<span style="color:#94a3b8;">Belum diatur</span>';
-        const status = sudahDiatur
-            ? `<span style="display:inline-block;padding:5px 12px;border-radius:999px;font-size:12px;font-weight:700;color:#fff;background:${item.status_bayar === 'Lunas' ? '#27ae60' : '#f39c12'};white-space:nowrap;">${escapeInstalasi(item.status_bayar || 'Belum Lunas')}</span>`
-            : '<span style="color:#94a3b8;">-</span>';
+        const nominal = formatRupiahInstalasi(item.nominal);
+        const status = `<button type="button"
+                class="badge ${item.status_bayar === 'Lunas' ? 'badge-success' : 'badge-danger'} status-instalasi"
+                data-status="${escapeInstalasi(item.status_bayar)}" title="Klik untuk ubah status pembayaran instalasi"
+                onclick="ubahStatusBiayaInstalasi(${Number(item.id)}, this)">${escapeInstalasi(item.status_bayar)}</button>`;
         const idPelangganBadge = item.id_pelanggan
             ? `<span style="display:inline-block;padding:5px 12px;border-radius:999px;background:#e9ecef;color:#2c3e50;font-weight:600;font-size:12px;line-height:1.2;white-space:nowrap;">${escapeInstalasi(item.id_pelanggan)}</span>`
             : '<span style="color:#94a3b8;">-</span>';
-        const statusBayarAktif = item.status_bayar === 'Lunas' ? 'Lunas' : 'Belum Lunas';
-
-        const aksi = sudahDiatur ? `
+        const aksi = `
             <div style="display:inline-flex;align-items:center;justify-content:center;gap:4px;flex-wrap:nowrap;white-space:nowrap;">
-                <button type="button" onclick="editBiayaInstalasi(${Number(item.id)})"
-                    title="Edit data biaya instalasi"
+                <button type="button" onclick="openEditModal(${Number(item.pelanggan_id)}, null, 0, true)"
+                    title="Edit Biaya Instalasi Pelanggan" aria-label="Edit Biaya Instalasi Pelanggan"
                     style="background:#f39c12;color:white;border:none;border-radius:6px;padding:8px 10px;cursor:pointer;line-height:1;">
                     <i class="fas fa-edit"></i>
                 </button>
-                <select onchange="this.dataset.status = this.value; ubahStatusBiayaInstalasi(${Number(item.id)}, this.value)"
-                    data-role="status-biaya"
-                    data-status="${statusBayarAktif}"
-                    style="padding:6px 8px;border:0;border-radius:6px;cursor:pointer;font-weight:700;font-size:12px;">
-                    <option value="Belum Lunas" ${statusBayarAktif === 'Belum Lunas' ? 'selected' : ''}>Belum Lunas</option>
-                    <option value="Lunas" ${statusBayarAktif === 'Lunas' ? 'selected' : ''}>Lunas</option>
-                </select>
                 <button type="button" onclick="hapusBiayaInstalasi(${Number(item.id)})"
-                    title="Pindahkan ke riwayat terhapus"
+                    title="Pindahkan ke riwayat terhapus" aria-label="Pindahkan ke riwayat terhapus"
                     style="background:#e74c3c;color:white;border:none;border-radius:6px;padding:8px 10px;cursor:pointer;line-height:1;">
-                    <i class="fas fa-trash"></i>
-                </button>
-            </div>` : `
-            <div style="display:inline-flex;align-items:center;justify-content:center;gap:4px;flex-wrap:nowrap;white-space:nowrap;">
-                <button type="button" onclick="pilihPelangganInstalasi(${Number(item.pelanggan_id)})"
-                    title="Isi biaya instalasi pelanggan"
-                    style="background:#f39c12;color:white;border:none;border-radius:6px;padding:8px 10px;cursor:pointer;line-height:1;">
-                    <i class="fas fa-edit"></i>
-                </button>
-                <select onchange="this.dataset.status = this.value; pilihPelangganInstalasi(${Number(item.pelanggan_id)}, this.value)"
-                    data-role="status-biaya"
-                    data-status="Belum Lunas"
-                    style="padding:6px 8px;border:0;border-radius:6px;cursor:pointer;font-weight:700;font-size:12px;">
-                    <option value="Belum Lunas" selected>Belum Lunas</option>
-                    <option value="Lunas">Lunas</option>
-                </select>
-                <button type="button" onclick="Swal.fire('Info', 'Biaya instalasi pelanggan ini belum diatur.', 'info')"
-                    title="Belum ada data biaya instalasi"
-                    style="background:#e74c3c;color:white;border:none;border-radius:6px;padding:8px 10px;cursor:pointer;line-height:1;opacity:0.75;">
                     <i class="fas fa-trash"></i>
                 </button>
             </div>`;
@@ -5210,16 +5013,6 @@ function tampilkanHalamanBiayaInstalasi() {
     renderPaginationBiayaInstalasi(semuaData.length);
 }
 
-window.pilihPelangganInstalasi = function(pelangganId, statusDipilih = '') {
-    const form = document.getElementById('form-biaya-instalasi');
-    form.elements['pelanggan_id'].value = String(pelangganId);
-    if (statusDipilih && form.elements['status_bayar']) {
-        form.elements['status_bayar'].value = statusDipilih;
-    }
-    form.scrollIntoView({ behavior: 'smooth', block: 'center' });
-    form.elements['nominal'].focus();
-};
-
 async function muatBiayaInstalasi() {
     const tbody = document.getElementById('daftar-biaya-instalasi');
 
@@ -5235,6 +5028,11 @@ async function muatBiayaInstalasi() {
         }
 
         window.dataBiayaInstalasi = hasil.data || [];
+        const jumlahLunas = window.dataBiayaInstalasi.filter(item => item.status_bayar === 'Lunas').length;
+        document.querySelector('[data-filter-instalasi=""] .instalasi-count').textContent = window.dataBiayaInstalasi.length;
+        document.querySelector('[data-filter-instalasi="Lunas"] .instalasi-count').textContent = jumlahLunas;
+        document.querySelector('[data-filter-instalasi="Belum Lunas"] .instalasi-count').textContent =
+            window.dataBiayaInstalasi.length - jumlahLunas;
         tampilkanHalamanBiayaInstalasi();
 
     } catch (error) {
@@ -5249,192 +5047,39 @@ async function muatBiayaInstalasi() {
     }
 }
 
-// MEMBUKA POPUP EDIT
-window.editBiayaInstalasi = function(id) {
-    const data = (window.dataBiayaInstalasi || []).find(
-        item => Number(item.id) === Number(id)
-    );
-
-    if (!data) {
-        Swal.fire('Gagal', 'Data biaya instalasi tidak ditemukan.', 'error');
-        return;
-    }
-
-    const modal = document.getElementById('modal-edit-biaya-instalasi');
-    const form = document.getElementById('form-edit-biaya-instalasi');
-
-    form.elements['id'].value = data.id;
-    form.elements['pelanggan_id'].value = data.pelanggan_id;
-    document.getElementById('edit-nama-pelanggan').value = data.nama || '';
-    document.getElementById('edit-id-pelanggan').value = data.id_pelanggan || '';
-    form.elements['nominal'].value = data.nominal;
-    form.elements['tanggal_instalasi'].value = data.tanggal_instalasi || '';
-    form.elements['status_bayar'].value = data.status_bayar;
-    form.elements['tanggal_bayar'].value = data.tanggal_bayar || '';
-    form.elements['keterangan'].value = data.keterangan || '';
-
-    modal.style.display = 'flex';
-};
-
-document.getElementById('edit-nama-pelanggan')
-    .addEventListener('input', function() {
-        const namaPelanggan = this.value.trim().toLocaleLowerCase();
-        const opsiPelanggan = Array.from(
-            document.getElementById('daftar-pelanggan-edit').options
-        ).filter(option =>
-            option.value.trim().toLocaleLowerCase() === namaPelanggan
-        );
-
-        if (opsiPelanggan.length === 1) {
-            document.getElementById('edit-pelanggan-id').value =
-                opsiPelanggan[0].dataset.pelangganId;
-            document.getElementById('edit-id-pelanggan').value =
-                opsiPelanggan[0].dataset.idPelanggan || '';
-            return;
-        }
-
-        document.getElementById('edit-pelanggan-id').value = '';
-        document.getElementById('edit-id-pelanggan').value = '';
-    });
-
-// MENUTUP POPUP EDIT
-window.tutupEditBiayaInstalasi = function() {
-    document.getElementById('modal-edit-biaya-instalasi').style.display = 'none';
-};
-
-// MENYIMPAN PERUBAHAN EDIT
-document.getElementById('form-edit-biaya-instalasi')
-    .addEventListener('submit', async function(event) {
-        event.preventDefault();
-
-        const form = this;
-        if (!form.elements['pelanggan_id'].value) {
-            await Swal.fire(
-                'Nama pelanggan tidak dikenali',
-                'Ketik nama pelanggan terdaftar secara lengkap.',
-                'warning'
-            );
-            return;
-        }
-
-        const nominalKosong = form.elements['nominal'].value.trim() === '';
-        if (nominalKosong) {
-            const konfirmasiReset = await Swal.fire({
-                title: 'Reset biaya instalasi?',
-                text: 'Pengaturan biaya instalasi beserta status, tanggal, dan keterangannya akan direset. Data pelanggan tetap tersimpan.',
-                icon: 'warning',
-                showCancelButton: true,
-                confirmButtonText: 'Ya, reset',
-                cancelButtonText: 'Batal'
-            });
-
-            if (!konfirmasiReset.isConfirmed) return;
-        }
-
-        const formData = new FormData(form);
-        formData.append('action', nominalKosong ? 'reset' : 'edit');
-
-        try {
-            const response = await fetch(apiBiayaInstalasi, {
-                method: 'POST',
-                body: formData
-            });
-
-            const hasil = await response.json();
-
-            if (!hasil.success) {
-                throw new Error(hasil.message || 'Gagal mengubah data.');
-            }
-
-            tutupEditBiayaInstalasi();
-
-            await muatBiayaInstalasi();
-
-            await Swal.fire(
-                'Berhasil',
-                hasil.message,
-                'success'
-            );
-
-        } catch (error) {
-            Swal.fire('Gagal', error.message, 'error');
-        }
-    });
-
-document.getElementById('form-biaya-instalasi')
-    .addEventListener('submit', async function(event) {
-        event.preventDefault();
-
-        const form = this;
-        const formData = new FormData(form);
-        formData.append('action', 'simpan');
-
-        try {
-            const response = await fetch(apiBiayaInstalasi, {
-                method: 'POST',
-                body: formData
-            });
-
-            const hasil = await response.json();
-
-            if (!hasil.success) {
-                throw new Error(hasil.message);
-            }
-
-            await Swal.fire('Berhasil', hasil.message, 'success');
-
-            form.reset();
-            await muatBiayaInstalasi();
-
-        } catch (error) {
-            Swal.fire('Gagal', error.message, 'error');
-        }
-    });
-
-async function ubahStatusBiayaInstalasi(id, status) {
-    console.log('Fungsi dipanggil:', id, status);
-    console.log('Akan menampilkan konfirmasi pembayaran');
-    const konfirmasi = await Swal.fire({
-        title: 'Ubah status pembayaran?',
-        text: 'Status akan diubah menjadi ' + status,
-        icon: 'question',
-        showCancelButton: true,
-        confirmButtonText: 'Ya, ubah',
-    });
-    console.log('Hasil konfirmasi:', konfirmasi.isConfirmed);
-
-    if (!konfirmasi.isConfirmed) return;
-
-    const formData = new FormData();
-    formData.append('action', 'ubah_status');
-    formData.append('id', id);
-    formData.append('status_bayar', status);
+async function ubahStatusBiayaInstalasi(id, tombol) {
+    const statusBaru = tombol.dataset.status === 'Lunas' ? 'Belum Lunas' : 'Lunas';
+    tombol.disabled = true;
 
     try {
+        const konfirmasi = await Swal.fire({
+            title: statusBaru === 'Lunas' ? 'Tandai instalasi lunas?' : 'Ubah instalasi menjadi belum lunas?',
+            text: statusBaru === 'Lunas' ? 'Tanggal bayar akan dicatat hari ini.' : 'Tanggal bayar yang tercatat akan dikosongkan.',
+            icon: 'question',
+            showCancelButton: true,
+            confirmButtonText: 'Ya, ubah',
+            cancelButtonText: 'Batal',
+        });
+        if (!konfirmasi.isConfirmed) return;
+
         const response = await fetch(apiBiayaInstalasi, {
             method: 'POST',
-            body: formData
+            body: new URLSearchParams({ action: 'ubah_status', id, status_bayar: statusBaru }),
         });
-
         const hasil = await response.json();
-
-        if (!hasil.success) {
-            throw new Error(hasil.message);
-        }
-
+        if (!hasil.success) throw new Error(hasil.message);
         await muatBiayaInstalasi();
-        Swal.fire('Berhasil', hasil.message, 'success');
-
     } catch (error) {
         Swal.fire('Gagal', error.message, 'error');
+    } finally {
+        tombol.disabled = false;
     }
 }
 
 async function hapusBiayaInstalasi(id) {
-    console.log('Fungsi hapus dipanggil dengan ID:', id);
     const konfirmasi = await Swal.fire({
         title: 'Hapus biaya instalasi?',
-        text: 'Data yang dihapus tidak dapat dikembalikan.',
+        text: 'Data akan dipindahkan ke Riwayat Terhapus.',
         icon: 'warning',
         showCancelButton: true,
         confirmButtonText: 'Ya, hapus',
@@ -5481,6 +5126,18 @@ document.addEventListener('DOMContentLoaded', function() {
         }, 300);
     });
 
+    const kartuInstalasi = document.querySelectorAll('[data-filter-instalasi]');
+    kartuInstalasi.forEach(kartu => {
+        kartu.addEventListener('click', () => {
+            kartuInstalasi.forEach(kandidat => {
+                const aktif = kandidat === kartu;
+                kandidat.classList.toggle('active-filter', aktif);
+                kandidat.setAttribute('aria-pressed', String(aktif));
+            });
+            halamanBiayaInstalasi = 1;
+            tampilkanHalamanBiayaInstalasi();
+        });
+    });
     muatBiayaInstalasi();
 });
 </script>
@@ -5672,5 +5329,6 @@ document.addEventListener('DOMContentLoaded', function() {
 })();
 </script>
 
+<script src="biaya_instalasi_form.js"></script>
 </body>
 </html>

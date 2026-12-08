@@ -1,0 +1,95 @@
+.instalasi-panel,
+.instalasi-section {
+    margin-top: 12px;
+    border: 1px solid #dbe8f3;
+    border-radius: 8px;
+    background: #f7faff;
+}
+
+.instalasi-panel,
+.instalasi-section [data-instalasi-form] {
+    padding: 12px;
+}
+
+.instalasi-fields {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 12px;
+}
+
+.instalasi-fields > .col {
+    min-width: 0;
+}
+
+.instalasi-panel .small,
+.instalasi-section .small {
+    color: #334155;
+    font-weight: 600;
+}
+
+.instalasi-fields input,
+.instalasi-fields select {
+    width: 100%;
+    min-width: 0;
+    min-height: 40px;
+    background: #fff;
+    border-color: #dbe8f3;
+}
+
+.instalasi-fields input:focus-visible,
+.instalasi-fields select:focus-visible {
+    outline: 2px solid #3498db;
+    outline-offset: 1px;
+}
+
+.instalasi-section > summary {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px 10px;
+    padding: 12px;
+    cursor: pointer;
+    color: #334155;
+}
+
+.instalasi-section > summary::-webkit-details-marker {
+    display: none;
+}
+
+.instalasi-section > summary::before {
+    content: '';
+    width: 6px;
+    height: 6px;
+    border: solid currentColor;
+    border-width: 0 2px 2px 0;
+    transform: rotate(-45deg);
+}
+
+.instalasi-section[open] > summary {
+    border-bottom: 1px solid #dbe8f3;
+}
+
+.instalasi-section[open] > summary::before {
+    transform: rotate(45deg);
+}
+
+.instalasi-summary-title {
+    font-weight: 700;
+}
+
+.instalasi-summary-value {
+    margin-left: auto;
+    color: #475569;
+    font-size: 13px;
+}
+
+@media (max-width: 520px) {
+    .instalasi-fields {
+        grid-template-columns: minmax(0, 1fr);
+    }
+
+    .instalasi-fields input,
+    .instalasi-fields select {
+        min-height: 44px;
+    }
+}

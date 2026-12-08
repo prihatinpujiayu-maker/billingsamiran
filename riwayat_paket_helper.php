@@ -62,14 +62,47 @@ function salamRiwayatPaketTableReady(mysqli $koneksi): bool
  */
 function salamTentukanJenisPerubahan(float $tarifLama, float $tarifBaru): string
 {
-    $selisih = $tarifBaru - $tarifLama;
-    if ($selisih > 0.01) {
+    $selisih = round($tarifBaru - $tarifLama, 2);
+    if ($selisih > 0) {
         return 'Upgrade';
     }
-    if ($selisih < -0.01) {
+    if ($selisih < 0) {
         return 'Downgrade';
     }
     return 'Penyesuaian Tarif';
+}
+
+function salamPaketBenarBerubah(string $lama, string $baru): bool
+{
+    $lama = trim($lama);
+    $baru = trim($baru);
+    return salamNamaPaketTersedia($lama) && salamNamaPaketTersedia($baru)
+        && strcasecmp($lama, $baru) !== 0;
+}
+
+function salamSiapkanTampilanRiwayatPaket(array $row): ?array
+{
+    $lama = $row['tarif_lama'];
+    $baru = $row['tarif_baru'];
+    $selisih = $lama !== null && $baru !== null ? round((float) $baru - (float) $lama, 2) : null;
+    $paketBerubah = salamPaketBenarBerubah($row['paket_lama'], $row['paket_baru']);
+    if (!$paketBerubah && ($selisih === null || $selisih === 0.0)) {
+        return null;
+    }
+    $row['selisih_tarif'] = $selisih;
+    $row['jenis_tampilan'] = $selisih !== null && $selisih !== 0.0
+        ? salamTentukanJenisPerubahan((float) $lama, (float) $baru)
+        : 'Ganti Paket';
+    $alasan = trim((string) ($row['alasan'] ?? ''));
+    $row['keterangan_tampilan'] = in_array(strtolower($alasan), [
+        '-', 'penyesuaian terdeteksi dari arsip tagihan bulanan',
+    ], true) ? '' : $alasan;
+    return $row;
+}
+
+function salamTarifRiwayatLabel($tarif): string
+{
+    return $tarif === null ? 'Tidak tercatat' : salamRupiah($tarif);
 }
 
 /**
@@ -92,6 +125,9 @@ function salamCatatRiwayatPaket(mysqli $koneksi, array $data): bool
     $paketBaru = trim((string) ($data['paket_baru'] ?? ''));
     $tarifLama = (float) ($data['tarif_lama'] ?? 0);
     $tarifBaru = (float) ($data['tarif_baru'] ?? 0);
+    if (!salamPaketBenarBerubah($paketLama, $paketBaru) && round($tarifBaru - $tarifLama, 2) === 0.0) {
+        return false;
+    }
     $selisihTarif = $tarifBaru - $tarifLama;
     $jenisPerubahan = $data['jenis_perubahan'] ?? salamTentukanJenisPerubahan($tarifLama, $tarifBaru);
 
@@ -160,7 +196,7 @@ function salamDeteksiRiwayatHistorisPelanggan(mysqli $koneksi, int $pelangganId)
         "SELECT
             t.periode,
             t.paket_snapshot AS paket,
-            COALESCE(NULLIF(t.tarif_snapshot, 0), t.nominal_tagihan, 0) AS tarif,
+            NULLIF(t.tarif_snapshot, 0) AS tarif,
             t.id_pelanggan_snapshot AS id_pelanggan,
             t.nama_snapshot AS nama
          FROM tagihan_salam t
@@ -180,7 +216,7 @@ function salamDeteksiRiwayatHistorisPelanggan(mysqli $koneksi, int $pelangganId)
         $snapshots[] = [
             'periode' => $row['periode'],
             'paket' => trim((string) $row['paket']),
-            'tarif' => (float) $row['tarif'],
+            'tarif' => $row['tarif'] === null ? null : (float) $row['tarif'],
             'id_pelanggan' => trim((string) $row['id_pelanggan']),
             'nama' => trim((string) $row['nama']),
         ];
@@ -200,7 +236,7 @@ function salamDeteksiRiwayatHistorisPelanggan(mysqli $koneksi, int $pelangganId)
         $curr = $stmtCurrent->get_result()->fetch_assoc();
         $stmtCurrent->close();
 
-        if ($curr && !empty($curr['paket'])) {
+        if ($curr) {
             $currPeriode = date('Y-m-01', strtotime((string) ($curr['periode'] ?? date('Y-m-01'))));
             // Cek apakah periode berjalan belum ada di snapshot
             $alreadyHas = false;
@@ -226,24 +262,28 @@ function salamDeteksiRiwayatHistorisPelanggan(mysqli $koneksi, int $pelangganId)
         return [];
     }
 
-    // Urutkan snapshot berdasarkan periode ASC
-    usort($snapshots, function ($a, $b) {
-        return strcmp($a['periode'], $b['periode']);
-    });
+    // Satu bulan dengan data yang bertentangan tidak dapat menjadi dasar perubahan.
+    $months = [];
+    foreach ($snapshots as $snapshot) {
+        $month = substr($snapshot['periode'], 0, 7);
+        if (!array_key_exists($month, $months)) {
+            $months[$month] = $snapshot;
+        } elseif ($months[$month] !== null
+            && ($months[$month]['tarif'] !== $snapshot['tarif']
+                || strcasecmp($months[$month]['paket'], $snapshot['paket']) !== 0)) {
+            $months[$month] = null;
+        }
+    }
+    ksort($months);
+    $snapshots = array_values($months);
 
     $detectedChanges = [];
     for ($i = 0; $i < count($snapshots) - 1; $i++) {
         $prev = $snapshots[$i];
         $next = $snapshots[$i + 1];
 
-        $paketBeda = ($prev['paket'] !== '' && $next['paket'] !== '' && strcasecmp($prev['paket'], $next['paket']) !== 0);
-        $tarifBeda = abs($prev['tarif'] - $next['tarif']) > 0.01;
-
-        if ($paketBeda || $tarifBeda) {
-            $selisih = $next['tarif'] - $prev['tarif'];
-            $jenis = salamTentukanJenisPerubahan($prev['tarif'], $next['tarif']);
-
-            $detectedChanges[] = [
+        if ($prev !== null && $next !== null) {
+            $change = salamSiapkanTampilanRiwayatPaket([
                 'id' => 0, // Ditandai sebagai virtual/historis
                 'pelanggan_id' => $pelangganId,
                 'id_pelanggan' => $next['id_pelanggan'] ?: $prev['id_pelanggan'],
@@ -252,16 +292,19 @@ function salamDeteksiRiwayatHistorisPelanggan(mysqli $koneksi, int $pelangganId)
                 'paket_baru' => $next['paket'] ?: '-',
                 'tarif_lama' => $prev['tarif'],
                 'tarif_baru' => $next['tarif'],
-                'selisih_tarif' => $selisih,
-                'jenis_perubahan' => $jenis,
+                'jenis_perubahan' => $prev['tarif'] !== null && $next['tarif'] !== null
+                    ? salamTentukanJenisPerubahan($prev['tarif'], $next['tarif']) : 'Penyesuaian Tarif',
                 'tanggal_perubahan' => null, // Tidak mengarang tanggal
-                'tanggal_efektif' => $next['periode'],
-                'alasan' => 'Penyesuaian terdeteksi dari arsip tagihan bulanan',
+                'tanggal_efektif' => substr($next['periode'], 0, 7) . '-01',
+                'alasan' => '',
                 'admin_id' => null,
                 'admin_nama' => 'Sistem (Deteksi Historis)',
                 'sumber' => 'deteksi_historis',
                 'created_at' => $next['periode'] . ' 00:00:00',
-            ];
+            ]);
+            if ($change !== null) {
+                $detectedChanges[] = $change;
+            }
         }
     }
 
@@ -290,7 +333,10 @@ function salamGetSemuaRiwayatPaket(mysqli $koneksi, int $pelangganId): array
             $stmt->execute();
             $res = $stmt->get_result();
             while ($r = $res->fetch_assoc()) {
-                $manualRows[] = $r;
+                $change = salamSiapkanTampilanRiwayatPaket($r);
+                if ($change !== null) {
+                    $manualRows[] = $change;
+                }
             }
             $stmt->close();
         }
@@ -299,18 +345,27 @@ function salamGetSemuaRiwayatPaket(mysqli $koneksi, int $pelangganId): array
     // Ambil deteksi historis
     $historicalRows = salamDeteksiRiwayatHistorisPelanggan($koneksi, $pelangganId);
 
-    // Kumpulkan tanggal efektif yang sudah memiliki catatan manual agar tidak ganda
+    $transitionKey = static fn(array $row): string => serialize([
+        strtolower(trim($row['paket_lama'])), strtolower(trim($row['paket_baru'])),
+        $row['tarif_lama'] === null ? null : (float) $row['tarif_lama'],
+        $row['tarif_baru'] === null ? null : (float) $row['tarif_baru'],
+    ]);
     $manualPeriods = [];
+    $manualDates = [];
+    $combined = [];
     foreach ($manualRows as $m) {
-        $key = date('Y-m', strtotime((string) $m['tanggal_efektif']));
-        $manualPeriods[$key] = true;
+        $key = $transitionKey($m);
+        $manualPeriods[substr($m['tanggal_efektif'], 0, 7)][$key] = true;
+        if (!isset($manualDates[$m['tanggal_efektif']][$key])) {
+            $manualDates[$m['tanggal_efektif']][$key] = true;
+            $combined[] = $m;
+        }
     }
 
     // Gabungkan riwayat historis yang belum dicatat manual
-    $combined = $manualRows;
     foreach ($historicalRows as $h) {
-        $key = date('Y-m', strtotime((string) $h['tanggal_efektif']));
-        if (!isset($manualPeriods[$key])) {
+        $month = substr($h['tanggal_efektif'], 0, 7);
+        if (!isset($manualPeriods[$month][$transitionKey($h)])) {
             $combined[] = $h;
         }
     }
@@ -349,20 +404,21 @@ function salamGetLatestPaketStatusMap(mysqli $koneksi, array $pelangganIds): arr
     if (salamRiwayatPaketTableReady($koneksi)) {
         $idList = implode(',', $pelangganIds);
         $sql = "
-            SELECT r.*
-            FROM `riwayat_paket_salam` r
-            INNER JOIN (
-                SELECT `pelanggan_id`, MAX(`id`) AS max_id
-                FROM `riwayat_paket_salam`
-                WHERE `pelanggan_id` IN ({$idList})
-                GROUP BY `pelanggan_id`
-            ) latest ON r.`id` = latest.max_id
+            SELECT *
+            FROM `riwayat_paket_salam`
+            WHERE `pelanggan_id` IN ({$idList})
+            ORDER BY `tanggal_efektif` DESC, `id` DESC
         ";
         $res = $koneksi->query($sql);
         if ($res instanceof mysqli_result) {
             while ($row = $res->fetch_assoc()) {
                 $pid = (int) $row['pelanggan_id'];
-                $map[$pid] = $row;
+                if (!isset($map[$pid])) {
+                    $change = salamSiapkanTampilanRiwayatPaket($row);
+                    if ($change !== null) {
+                        $map[$pid] = $change;
+                    }
+                }
             }
         }
     }
@@ -423,6 +479,9 @@ function salamUpdateRiwayatPaket(mysqli $koneksi, int $id, array $data): bool
     $paketBaru = trim((string) ($data['paket_baru'] ?? $existing['paket_baru']));
     $tarifLama = isset($data['tarif_lama']) ? (float) $data['tarif_lama'] : (float) $existing['tarif_lama'];
     $tarifBaru = isset($data['tarif_baru']) ? (float) $data['tarif_baru'] : (float) $existing['tarif_baru'];
+    if (!salamPaketBenarBerubah($paketLama, $paketBaru) && round($tarifBaru - $tarifLama, 2) === 0.0) {
+        return false;
+    }
     $selisihTarif = $tarifBaru - $tarifLama;
 
     $jenisPerubahan = trim((string) ($data['jenis_perubahan'] ?? ''));

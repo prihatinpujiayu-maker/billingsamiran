@@ -69,10 +69,6 @@ if ($method === 'GET') {
         kirimJson(true, 'Riwayat terhapus berhasil diambil.', $riwayat);
     }
 
-    // Tampilkan SEMUA pelanggan. Biaya instalasi bersifat opsional
-    // sampai admin mengisi nominal dan menyimpannya.
-    // Pelanggan dengan data yang sedang berada di Riwayat Terhapus
-    // tidak ditampilkan di Data Aktif agar tidak muncul dua kali.
     $sql = "
         SELECT
             b.id,
@@ -84,19 +80,11 @@ if ($method === 'GET') {
             b.status_bayar,
             b.tanggal_instalasi,
             b.tanggal_bayar,
-            b.keterangan,
-            CASE WHEN b.id IS NULL OR b.nominal <= 0 THEN 0 ELSE 1 END AS has_biaya
-        FROM pelanggan_salam p
-        LEFT JOIN biaya_instalasi_samiran b
-            ON b.pelanggan_id = p.id
-            AND b.deleted_at IS NULL
-        WHERE NOT EXISTS (
-            SELECT 1
-            FROM biaya_instalasi_samiran bx
-            WHERE bx.pelanggan_id = p.id
-              AND bx.deleted_at IS NOT NULL
-        )
-        ORDER BY p.nama ASC
+            b.keterangan
+        FROM biaya_instalasi_samiran b
+        INNER JOIN pelanggan_salam p ON p.id = b.pelanggan_id
+        WHERE b.deleted_at IS NULL AND b.nominal > 0
+        ORDER BY p.nama ASC, p.id ASC
     ";
 
     $result = $koneksi->query($sql);
@@ -206,12 +194,12 @@ if ($method === 'POST') {
                  tanggal_instalasi, tanggal_bayar, keterangan)
             VALUES (?, ?, ?, ?, ?, ?)
             ON DUPLICATE KEY UPDATE
-                 nominal = VALUES(nominal),
-                 status_bayar = VALUES(status_bayar),
-                 tanggal_instalasi = VALUES(tanggal_instalasi),
-                 tanggal_bayar = VALUES(tanggal_bayar),
-                 keterangan = VALUES(keterangan),
-                 deleted_at = NULL
+                 nominal = IF(status_bayar = 'Lunas', nominal, VALUES(nominal)),
+                 tanggal_instalasi = IF(status_bayar = 'Lunas', tanggal_instalasi, VALUES(tanggal_instalasi)),
+                 tanggal_bayar = IF(status_bayar = 'Lunas', tanggal_bayar, VALUES(tanggal_bayar)),
+                 keterangan = IF(status_bayar = 'Lunas', keterangan, VALUES(keterangan)),
+                 deleted_at = IF(status_bayar = 'Lunas', deleted_at, NULL),
+                 status_bayar = IF(status_bayar = 'Lunas', status_bayar, VALUES(status_bayar))
         ";
 
         $stmt = $koneksi->prepare($sql);
@@ -234,8 +222,11 @@ if ($method === 'POST') {
             kirimJson(false, 'Gagal menyimpan biaya instalasi: ' . $stmt->error);
         }
 
+        $tersimpan = $stmt->affected_rows > 0;
         $stmt->close();
-kirimJson(true, 'Biaya instalasi berhasil disimpan.');
+        kirimJson(true, $tersimpan
+            ? 'Biaya instalasi berhasil disimpan.'
+            : 'Data instalasi sudah tersimpan. Gunakan Edit bila perlu mengoreksinya.');
 }
 
 if ($action === 'edit') {
@@ -326,14 +317,14 @@ if ($action === 'edit') {
                 UPDATE biaya_instalasi_samiran
                 SET status_bayar = 'Lunas',
                     tanggal_bayar = CURDATE()
-                WHERE id = ?
+                WHERE id = ? AND status_bayar = 'Belum Lunas' AND deleted_at IS NULL
             ";
         } else {
             $sql = "
                 UPDATE biaya_instalasi_samiran
                 SET status_bayar = 'Belum Lunas',
                     tanggal_bayar = NULL
-                WHERE id = ?
+                WHERE id = ? AND status_bayar = 'Lunas' AND deleted_at IS NULL
             ";
         }
 
@@ -346,7 +337,7 @@ if ($action === 'edit') {
 
         if ($stmt->affected_rows === 0) {
             $cek = $koneksi->prepare(
-                "SELECT id FROM biaya_instalasi_samiran WHERE id = ?"
+                "SELECT id FROM biaya_instalasi_samiran WHERE id = ? AND deleted_at IS NULL"
             );
             $cek->bind_param('i', $id);
             $cek->execute();
@@ -356,6 +347,8 @@ if ($action === 'edit') {
             if (!$ada) {
                 kirimJson(false, 'Data biaya instalasi tidak ditemukan.');
             }
+            $stmt->close();
+            kirimJson(true, 'Status pembayaran sudah tersimpan.');
         }
 
         $stmt->close();
