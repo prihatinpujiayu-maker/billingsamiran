@@ -816,6 +816,13 @@ $exportQuery = http_build_query([
             white-space: nowrap;
         }
 
+        .proof-action-cell { display:flex; flex-direction:column; align-items:flex-start; gap:6px; min-width:0; }
+        .proof-reference { display:block; max-width:100%; overflow-wrap:anywhere; color:#64748b; font-size:10px; line-height:1.25; }
+        .proof-view-btn { display:inline-flex; align-items:center; justify-content:center; gap:6px; min-height:30px; padding:5px 10px; border:1px solid #b9dcf4; border-radius:7px; background:#eef7ff; color:#1873aa; font-size:11px; font-weight:800; line-height:1; text-decoration:none; white-space:nowrap; transition:background .15s ease,border-color .15s ease,color .15s ease,transform .15s ease; }
+        .proof-view-btn:hover,.proof-view-btn:focus-visible { background:#dcefff; border-color:#80bee8; color:#125b89; outline:none; }
+        .proof-view-btn:active { transform:translateY(1px); }
+        .proof-unavailable { display:inline-flex; align-items:center; gap:5px; padding:5px 8px; border:1px solid #e2e8f0; border-radius:999px; background:#f8fafc; color:#718096; font-size:10px; font-weight:700; white-space:nowrap; }
+
         .name-cell { font-weight: 700; color: var(--dark); }
         .money {
             display: inline-block;
@@ -2129,12 +2136,16 @@ $exportQuery = http_build_query([
                                         <td style="text-align:right; font-weight:800; color:var(--success);"><?= salamRupiah($rw['nominal_bayar']); ?></td>
                                         <td><span class="id-pill"><?= htmlspecialchars($rw['metode_pembayaran']); ?></span></td>
                                         <td>
-                                            <div><code><?= htmlspecialchars($rw['referensi_bukti'] ?: '-'); ?></code></div>
+                                            <div class="proof-action-cell">
+                                                <code class="proof-reference"><?= htmlspecialchars($rw['referensi_bukti'] ?: '-'); ?></code>
                                             <?php if (!empty($rw['bukti_pembayaran'])): ?>
-                                                <a href="lihat_bukti_bagi_hasil.php?id=<?= (int) $rw['id']; ?>" onclick="bukaBuktiPembayaran(this.href); return false;" style="display:inline-block; margin-top:4px; font-size:12px; font-weight:700;">Lihat bukti</a>
+                                                <a class="proof-view-btn" href="lihat_bukti_bagi_hasil.php?id=<?= (int) $rw['id']; ?>" onclick="bukaBuktiPembayaran(this.href); return false;" aria-label="Lihat bukti pembayaran bagi hasil untuk <?= htmlspecialchars($rw['nama_penerima'] ?? 'penerima'); ?>">
+                                                    <i class="fas fa-eye" aria-hidden="true"></i><span>Lihat bukti</span>
+                                                </a>
                                             <?php elseif (($rw['metode_pembayaran'] ?? '') === 'Transfer Bank'): ?>
-                                                <span style="display:inline-block; margin-top:4px; font-size:11px; color:var(--gray);">Bukti tidak tersedia</span>
+                                                <span class="proof-unavailable"><i class="fas fa-file-circle-xmark" aria-hidden="true"></i>Bukti tidak tersedia</span>
                                             <?php endif; ?>
+                                            </div>
                                         </td>
                                         <td><?= htmlspecialchars($rw['dicatat_oleh'] ?: '-'); ?></td>
                                         <td><?= htmlspecialchars($rw['catatan'] ?: '-'); ?></td>
