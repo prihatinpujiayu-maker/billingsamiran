@@ -12,15 +12,14 @@ $scope = analitikResolveWilayah($_GET['wilayah'] ?? 'all', $wilayahOptions);
 $isSuperAdminAnalitik = salamIsSuperAdmin();
 $isAdminSemuaWilayahAnalitik = salamIsAdminSemuaWilayah();
 $canPilihWilayahAnalitik = $isSuperAdminAnalitik || $isAdminSemuaWilayahAnalitik;
-$isAdminWilayahAnalitik = !$canPilihWilayahAnalitik;
 $roleLabelAnalitik = $isSuperAdminAnalitik
-    ? 'Super Admin'
+    ? 'Admin'
     : ($isAdminSemuaWilayahAnalitik ? 'Admin Semua Wilayah' : 'Admin Wilayah');
 $bulanOptions = [
-    '01'=>'Januari','02'=>'Februari','03'=>'Maret','04'=>'April','05'=>'Mei','06'=>'Juni',
-    '07'=>'Juli','08'=>'Agustus','09'=>'September','10'=>'Oktober','11'=>'November','12'=>'Desember',
+    '01' => 'Januari', '02' => 'Februari', '03' => 'Maret', '04' => 'April',
+    '05' => 'Mei', '06' => 'Juni', '07' => 'Juli', '08' => 'Agustus',
+    '09' => 'September', '10' => 'Oktober', '11' => 'November', '12' => 'Desember',
 ];
-$yearOptions = analitikYearOptions($koneksi, $range['tahun_awal'], $range['tahun_akhir']);
 
 $errorAnalitik = null;
 try {
@@ -36,12 +35,10 @@ try {
 }
 
 $trend = $analitik['trend'];
-$regionUnpaid = $analitik['region_unpaid'];
+$regionUnpaid = $analitik['region_unpaid'] ?? [];
 $outstanding = $analitik['outstanding'];
-$top5 = $analitik['top5'];
 $unpaidCustomers = $analitik['unpaid_customers'] ?? [];
 $overdueCustomers = $analitik['overdue_customers'] ?? [];
-$regionComparison = $analitik['region_comparison'] ?? [];
 $priorityCustomers = array_slice(array_values($overdueCustomers), 0, 4);
 $priorityOutstanding = array_sum(array_map(static fn($r) => (float)($r['total_tunggakan'] ?? 0), $overdueCustomers));
 
@@ -99,7 +96,7 @@ $maxOutstanding = max(1, ...array_map(fn($r)=>(float)$r['value'], $outstanding ?
         .header{background:linear-gradient(135deg,var(--secondary),#1a2530);color:#fff;padding:14px clamp(16px,3vw,30px);display:flex;justify-content:space-between;align-items:center;gap:12px;position:sticky;top:0;z-index:50;box-shadow:0 4px 12px rgba(0,0,0,.1)}
         .header h1{font-size:clamp(18px,2vw,23px);margin:0;display:flex;align-items:center;gap:10px}.header-actions{display:flex;gap:9px;flex-wrap:wrap;justify-content:flex-end}.nav-btn{color:#fff;text-decoration:none;padding:9px 13px;border-radius:7px;font-weight:650;font-size:13px;display:inline-flex;align-items:center;gap:7px}.back{background:var(--primary)}.report{background:var(--purple)}.logout{background:var(--danger)}
         .container{max-width:1560px;margin:auto;padding:25px clamp(14px,3vw,34px) 40px}.page-head{display:flex;justify-content:space-between;align-items:flex-start;gap:15px;flex-wrap:wrap;margin-bottom:15px}.page-head h2{margin:0;color:var(--secondary);font-size:25px}.page-head p{margin:5px 0 0;color:var(--muted);font-size:13px}.scope-badge{background:#eef6ff;color:#21618c;border:1px solid #cfe4f6;border-radius:999px;padding:8px 12px;font-size:12px;font-weight:700}
-        .filter-panel{background:#fff;border:1px solid var(--border);border-radius:14px;padding:16px 18px;box-shadow:0 6px 18px rgba(31,41,55,.05);margin-bottom:18px}.filter-grid{display:grid;grid-template-columns:minmax(165px,.65fr) 1fr 1fr minmax(190px,.8fr) auto;gap:12px;align-items:end}.field label{display:block;font-size:12px;font-weight:700;color:#4a5568;margin-bottom:6px}.period-pair{display:grid;grid-template-columns:1.2fr .8fr;gap:7px}select,input[type="date"],.locked-field{width:100%;min-height:41px;border:1px solid #dce4ec;border-radius:8px;background:#fff;padding:8px 10px;font-size:14px;color:#263241}.locked-field{display:flex;align-items:center;background:#f7fafc;font-weight:700}.filter-actions{display:flex;gap:8px}.btn{border:0;border-radius:8px;padding:10px 14px;font-weight:700;cursor:pointer;min-height:41px}.btn-primary{background:var(--primary);color:#fff}.btn-reset{background:#edf2f7;color:#425466;text-decoration:none;display:inline-flex;align-items:center}.filter-field-hidden{display:none!important}.date-filter-note{grid-column:1/-1;font-size:10.5px;color:#718096;margin-top:-3px}
+        .filter-panel{background:#fff;border:1px solid var(--border);border-radius:14px;padding:16px 18px;box-shadow:0 6px 18px rgba(31,41,55,.05);margin-bottom:18px}.filter-grid{display:grid;grid-template-columns:minmax(165px,.65fr) 1fr 1fr minmax(190px,.8fr) auto;gap:12px;align-items:end}.field label{display:block;font-size:12px;font-weight:700;color:#4a5568;margin-bottom:6px}select,input[type="number"],input[type="date"],.locked-field{width:100%;min-height:41px;border:1px solid #dce4ec;border-radius:8px;background:#fff;padding:8px 10px;font-size:14px;color:#263241}.period-selects{display:grid;grid-template-columns:1.2fr .8fr;gap:8px}.locked-field{display:flex;align-items:center;background:#f7fafc;font-weight:700}.filter-actions{display:flex;gap:8px}.btn{border:0;border-radius:8px;padding:10px 14px;font-weight:700;cursor:pointer;min-height:41px}.btn-primary{background:var(--primary);color:#fff}.btn-reset{background:#edf2f7;color:#425466;text-decoration:none;display:inline-flex;align-items:center}.filter-field-hidden{display:none!important}.date-filter-note{grid-column:1/-1;font-size:10.5px;color:#718096;margin-top:-3px}
         .analytics-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}.panel{background:#fff;border:1px solid var(--border);border-radius:14px;padding:15px;min-width:0;min-height:320px;display:flex;flex-direction:column;box-shadow:0 5px 15px rgba(31,41,55,.045)}.panel-head{display:flex;justify-content:space-between;gap:8px;align-items:center;margin-bottom:12px}.panel h3{margin:0;font-size:16px;color:var(--secondary);font-weight:700}.panel-sub{font-size:11px;color:var(--muted);margin-top:3px;line-height:1.35}.chart-area{flex:1;min-height:0;display:flex;flex-direction:column;justify-content:center;padding-top:2px}.hint{font-size:10.5px;color:#7b8794;margin-top:8px}.empty{color:#8a97a6;font-size:12px;text-align:center;padding:30px 8px}
         .trend-scroll{overflow-x:auto;overflow-y:hidden}.trend-svg{display:block;height:220px}.trend-point{cursor:pointer;outline:none}.trend-point:hover,.trend-point:focus{stroke-width:5}.bar-list{display:flex;flex-direction:column;gap:10px;overflow:visible;padding-right:2px}.bar-button{background:transparent;border:0;padding:0;text-align:left;cursor:pointer;color:inherit}.bar-top{display:flex;justify-content:space-between;gap:8px;font-size:11px;margin-bottom:4px}.bar-name{font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.bar-value{color:#475569;font-weight:700;white-space:nowrap}.bar-track{height:9px;background:#edf2f7;border-radius:999px;overflow:hidden;display:flex}.bar-fill{height:100%;background:var(--danger);transition:filter .2s}.bar-fill-clear{height:100%;background:var(--success);transition:filter .2s}.bar-button:hover .bar-fill,.bar-button:focus .bar-fill,.bar-button:hover .bar-fill-clear,.bar-button:focus .bar-fill-clear{filter:brightness(.9)}.bar-button.map-linked .bar-track{box-shadow:0 0 0 2px rgba(142,68,173,.18)}.bar-button.map-linked .bar-name,.bar-button.map-linked .bar-value{color:#71368d}.bar-note{font-size:10px;color:#8491a0;margin-top:4px;display:flex;gap:11px;flex-wrap:wrap}.bar-note-item{display:inline-flex;align-items:center;gap:4px}.bar-note-dot{width:7px;height:7px;border-radius:50%;display:inline-block}.mini-legend{display:flex;gap:10px;align-items:center;flex-wrap:wrap;font-size:9.5px;color:#718096}.mini-legend span{display:inline-flex;align-items:center;gap:4px}.priority-summary{display:grid;grid-template-columns:1fr 1fr;gap:9px;margin-bottom:10px}.priority-stat{border:1px solid #edf1f5;background:#f8fafc;border-radius:10px;padding:9px 11px}.priority-stat b{display:block;font-size:17px;color:#273548;line-height:1.1}.priority-stat span{display:block;font-size:9.5px;color:#7b8794;margin-top:4px}.priority-list{display:flex;flex-direction:column;gap:6px;min-height:0;overflow:auto}.priority-row{width:100%;border:1px solid #edf1f5;background:#fff;border-radius:9px;padding:7px 9px;display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:10px;align-items:center;text-align:left;cursor:pointer;color:inherit}.priority-row:hover{background:#fff7f6;border-color:#f2d2ce}.priority-main{min-width:0}.priority-name{display:block;font-size:11.5px;font-weight:800;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:#263241}.priority-meta{display:block;font-size:9.5px;color:#8491a0;margin-top:2px}.priority-age{font-size:10px;font-weight:800;color:#b45b00;background:#fff4df;border-radius:999px;padding:4px 7px;white-space:nowrap}.priority-amount{font-size:10.5px;font-weight:800;color:#b9382b;white-space:nowrap}.priority-footer{display:flex;justify-content:flex-end;margin-top:9px}.priority-all{border:0;background:#eef6ff;color:#21618c;border-radius:8px;padding:7px 10px;font-size:10.5px;font-weight:800;cursor:pointer}.priority-all:hover{background:#dfeffc}
         .ranking{display:flex;flex-direction:column;gap:9px;overflow:auto}.rank-btn{border:1px solid #edf1f5;background:#fbfdff;border-radius:11px;padding:10px 12px;display:grid;grid-template-columns:28px minmax(0,1fr) auto;gap:12px;align-items:center;cursor:pointer;text-align:left}.rank-btn:hover{background:#f2f8fd;border-color:#d8e8f6}.rank-no{width:25px;height:25px;border-radius:50%;display:grid;place-items:center;background:#edf2f7;font-size:11px;font-weight:800}.rank-main{display:flex;flex-direction:column;gap:4px;min-width:0}.rank-name{font-size:12.5px;font-weight:800;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;display:block;line-height:1.15}.rank-meta{font-size:10px;color:#7d8b99;display:block;line-height:1.1;letter-spacing:.2px}.rank-streak{font-size:11px;color:#1f7a4d;font-weight:800;white-space:nowrap;padding-left:10px}
@@ -110,7 +107,7 @@ $maxOutstanding = max(1, ...array_map(fn($r)=>(float)$r['value'], $outstanding ?
         .error-box{background:#fff2f1;color:#9d2d25;border:1px solid #efc3bf;border-radius:10px;padding:12px;margin-bottom:15px}
         @media(max-width:1180px){.filter-grid{grid-template-columns:1fr 1fr}}
         @media(max-width:900px){.analytics-grid{grid-template-columns:1fr}}
-        @media(max-width:720px){.header{align-items:flex-start;flex-direction:column}.header-actions{width:100%}.container{padding:17px 12px 28px}.filter-grid{grid-template-columns:1fr}.analytics-grid{grid-template-columns:1fr}.panel{height:auto;min-height:285px;padding:13px}.trend-svg{height:205px}.bar-list{gap:9px}.priority-summary{grid-template-columns:1fr 1fr}.priority-row{grid-template-columns:minmax(0,1fr) auto}.priority-amount{grid-column:2}.priority-age{grid-column:2}.column-chart{height:220px;gap:7px;padding-left:3px;padding-right:3px}.column-button{min-width:52px;flex-basis:52px;grid-template-rows:28px 1fr 34px}.column-bar{width:min(38px,72%)}.column-label-full{display:none}.column-label-short{display:inline}.comparison-panel{min-height:0}.comparison-head{flex-direction:column}.comparison-tabs{width:100%;display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}.comparison-tab{width:100%;padding:8px 6px}.comparison-columns{min-width:0;width:100%;height:220px;gap:7px;padding-left:3px;padding-right:3px}.comparison-column{min-width:46px;grid-template-rows:28px 1fr 34px}.comparison-bar{width:min(38px,72%)}.comparison-name-full{display:none}.comparison-name-short{display:inline}.modal-backdrop{padding:8px}.modal{max-height:94vh}.map-panel{min-height:410px}.analytics-map{height:335px}.map-shell{min-height:335px}.map-panel .panel-head{flex-direction:column}.map-legend{justify-content:flex-start}.analytics-map .leaflet-popup-content{width:245px!important}.map-popup-grid{grid-template-columns:1fr 1fr}}
+        @media(max-width:720px){.header{align-items:flex-start;flex-direction:column}.header-actions{width:100%}.container{padding:17px 12px 28px}.filter-grid{grid-template-columns:1fr}.period-selects{grid-template-columns:1fr 1fr}.analytics-grid{grid-template-columns:1fr}.panel{height:auto;min-height:285px;padding:13px}.trend-svg{height:205px}.bar-list{gap:9px}.priority-summary{grid-template-columns:1fr 1fr}.priority-row{grid-template-columns:minmax(0,1fr) auto}.priority-amount{grid-column:2}.priority-age{grid-column:2}.column-chart{height:220px;gap:7px;padding-left:3px;padding-right:3px}.column-button{min-width:52px;flex-basis:52px;grid-template-rows:28px 1fr 34px}.column-bar{width:min(38px,72%)}.column-label-full{display:none}.column-label-short{display:inline}.comparison-panel{min-height:0}.comparison-head{flex-direction:column}.comparison-tabs{width:100%;display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}.comparison-tab{width:100%;padding:8px 6px}.comparison-columns{min-width:0;width:100%;height:220px;gap:7px;padding-left:3px;padding-right:3px}.comparison-column{min-width:46px;grid-template-rows:28px 1fr 34px}.comparison-bar{width:min(38px,72%)}.comparison-name-full{display:none}.comparison-name-short{display:inline}.modal-backdrop{padding:8px}.modal{max-height:94vh}.map-panel{min-height:410px}.analytics-map{height:335px}.map-shell{min-height:335px}.map-panel .panel-head{flex-direction:column}.map-legend{justify-content:flex-start}.analytics-map .leaflet-popup-content{width:245px!important}.map-popup-grid{grid-template-columns:1fr 1fr}}
         @media(max-width:430px){.period-pair{grid-template-columns:1fr 1fr}.filter-actions{flex-direction:column}.btn,.btn-reset{width:100%;justify-content:center}.nav-btn{font-size:11px;padding:8px 10px}.priority-summary{grid-template-columns:1fr}.column-chart{gap:5px}.column-button{min-width:47px;flex-basis:47px}.column-value,.comparison-value{font-size:9.5px}.column-label,.comparison-name{font-size:8.8px}.comparison-columns{gap:5px}.comparison-column{min-width:43px}}
 
         /* ===== Penyempurnaan visual dashboard analitik ===== */
@@ -505,6 +502,18 @@ $maxOutstanding = max(1, ...array_map(fn($r)=>(float)$r['value'], $outstanding ?
             .bar-list{max-height:340px}
             .payment-gauge-grid,.status-comparison-list{max-height:420px}
         }
+        .analytics-summary{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px;margin:0 0 18px}
+        .analytics-summary-card{display:flex;align-items:center;gap:15px;min-width:0;min-height:96px;padding:18px 20px;background:#fff;border:1px solid var(--border);border-radius:14px;box-shadow:0 4px 14px rgba(31,41,55,.04)}
+        .analytics-summary-icon{width:48px;height:48px;flex:0 0 48px;display:grid;place-items:center;border-radius:13px;background:#eef6ff;color:#2583bd;font-size:17px}
+        .analytics-summary-card:nth-child(2) .analytics-summary-icon{background:#eaf8f0;color:#218c55}
+        .analytics-summary-card:nth-child(3) .analytics-summary-icon{background:#f3ebf8;color:#8e44ad}
+        .analytics-summary-card:nth-child(4) .analytics-summary-icon{background:#fff0ee;color:#d94b3e}
+        .analytics-summary-copy{min-width:0}
+        .outstanding-panel{grid-column:1/-1}
+        .analytics-summary-copy b{display:block;color:#263747;font-size:22px;line-height:1.15;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+        .analytics-summary-copy span{display:block;margin-top:5px;color:#718096;font-size:12px;line-height:1.3}
+        @media(max-width:760px){.analytics-summary{grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}.analytics-summary-card{min-height:82px;padding:13px}.analytics-summary-icon{width:40px;height:40px;flex-basis:40px}.analytics-summary-copy b{font-size:18px}.analytics-summary-copy span{font-size:10.5px}}
+        @media(max-width:380px){.analytics-summary-card{gap:8px;min-height:74px;padding:9px}.analytics-summary-icon{width:32px;height:32px;flex-basis:32px}.analytics-summary-copy b{font-size:15px}.analytics-summary-copy span{font-size:9.5px}}
     </style>
 </head>
 <body>
@@ -526,7 +535,7 @@ $maxOutstanding = max(1, ...array_map(fn($r)=>(float)$r['value'], $outstanding ?
             <p><?= htmlspecialchars($rangeLabel); ?> · <?= htmlspecialchars($scope['label']); ?></p>
         </div>
         <div class="scope-badge">
-            <?= htmlspecialchars($roleLabelAnalitik); ?> · <?= htmlspecialchars($scope['label']); ?>
+            Peran: <?= htmlspecialchars($roleLabelAnalitik); ?>
         </div>
     </div>
 
@@ -545,13 +554,11 @@ $maxOutstanding = max(1, ...array_map(fn($r)=>(float)$r['value'], $outstanding ?
                 <div class="field">
                     <div data-filter-bulan class="<?= $range['filter_tipe']==='bulan'?'':'filter-field-hidden' ?>">
                         <label>Dari Periode</label>
-                        <div class="period-pair">
-                        <select name="bulan_awal">
-                            <?php foreach($bulanOptions as $v=>$n): ?><option value="<?= htmlspecialchars((string) $v) ?>" <?= (string) $range['bulan_awal']===(string) $v?'selected':'' ?>><?= htmlspecialchars($n) ?></option><?php endforeach; ?>
-                        </select>
-                        <select name="tahun_awal">
-                            <?php foreach($yearOptions as $y): ?><option value="<?= $y ?>" <?= $range['tahun_awal']===$y?'selected':'' ?>><?= $y ?></option><?php endforeach; ?>
-                        </select>
+                        <div class="period-selects">
+                            <select name="bulan_awal" aria-label="Pilih bulan awal">
+                                <?php foreach ($bulanOptions as $bulanValue => $bulanName): ?><option value="<?= $bulanValue ?>" <?= $range['bulan_awal'] === $bulanValue ? 'selected' : '' ?>><?= htmlspecialchars($bulanName) ?></option><?php endforeach; ?>
+                            </select>
+                            <input type="number" name="tahun_awal" aria-label="Pilih tahun awal" min="1000" max="9998" step="1" value="<?= (int) $range['tahun_awal'] ?>">
                         </div>
                     </div>
                     <div data-filter-tanggal class="<?= $range['filter_tipe']==='tanggal'?'':'filter-field-hidden' ?>">
@@ -562,13 +569,11 @@ $maxOutstanding = max(1, ...array_map(fn($r)=>(float)$r['value'], $outstanding ?
                 <div class="field">
                     <div data-filter-bulan class="<?= $range['filter_tipe']==='bulan'?'':'filter-field-hidden' ?>">
                         <label>Sampai Periode</label>
-                        <div class="period-pair">
-                        <select name="bulan_akhir">
-                            <?php foreach($bulanOptions as $v=>$n): ?><option value="<?= htmlspecialchars((string) $v) ?>" <?= (string) $range['bulan_akhir']===(string) $v?'selected':'' ?>><?= htmlspecialchars($n) ?></option><?php endforeach; ?>
-                        </select>
-                        <select name="tahun_akhir">
-                            <?php foreach($yearOptions as $y): ?><option value="<?= $y ?>" <?= $range['tahun_akhir']===$y?'selected':'' ?>><?= $y ?></option><?php endforeach; ?>
-                        </select>
+                        <div class="period-selects">
+                            <select name="bulan_akhir" aria-label="Pilih bulan akhir">
+                                <?php foreach ($bulanOptions as $bulanValue => $bulanName): ?><option value="<?= $bulanValue ?>" <?= $range['bulan_akhir'] === $bulanValue ? 'selected' : '' ?>><?= htmlspecialchars($bulanName) ?></option><?php endforeach; ?>
+                            </select>
+                            <input type="number" name="tahun_akhir" aria-label="Pilih tahun akhir" min="1000" max="9998" step="1" value="<?= (int) $range['tahun_akhir'] ?>">
                         </div>
                     </div>
                     <div data-filter-tanggal class="<?= $range['filter_tipe']==='tanggal'?'':'filter-field-hidden' ?>">
@@ -597,9 +602,28 @@ $maxOutstanding = max(1, ...array_map(fn($r)=>(float)$r['value'], $outstanding ?
         </form>
     </div>
 
+    <section class="analytics-summary" aria-label="Ringkasan angka utama">
+        <div class="analytics-summary-card">
+            <span class="analytics-summary-icon"><i class="fas fa-users"></i></span>
+            <div class="analytics-summary-copy"><b><?= number_format((int)($analitik['summary']['pelanggan'] ?? 0)); ?></b><span>Pelanggan pada periode</span></div>
+        </div>
+        <div class="analytics-summary-card">
+            <span class="analytics-summary-icon"><i class="fas fa-circle-check"></i></span>
+            <div class="analytics-summary-copy"><b><?= number_format((float)($analitik['summary']['tingkat_bayar'] ?? 0), 1, ',', '.'); ?>%</b><span>Persentase tagihan lunas</span></div>
+        </div>
+        <div class="analytics-summary-card">
+            <span class="analytics-summary-icon"><i class="fas fa-wallet"></i></span>
+            <div class="analytics-summary-copy"><b><?= htmlspecialchars(analitikRupiahCompact((float)($analitik['summary']['total_dibayar'] ?? 0))); ?></b><span>Pembayaran diterima</span></div>
+        </div>
+        <div class="analytics-summary-card">
+            <span class="analytics-summary-icon"><i class="fas fa-clock"></i></span>
+            <div class="analytics-summary-copy"><b><?= htmlspecialchars(analitikRupiahCompact((float)($analitik['summary']['total_tunggakan'] ?? 0))); ?></b><span>Total tunggakan</span></div>
+        </div>
+    </section>
+
     <div class="analytics-grid">
         <section class="panel">
-            <div class="panel-head"><div><h3>Perkembangan Pembayaran</h3></div><div class="panel-head-actions"><button type="button" class="excel-export-btn" data-export-analytic="trend" title="Unduh hasil dan rincian Perkembangan Pembayaran"><i class="fas fa-file-excel"></i> Unduh Excel</button><i class="fas fa-chart-line" style="color:#3498db"></i></div></div>
+            <div class="panel-head"><div><h3>Perkembangan Pembayaran</h3></div><i class="fas fa-chart-line" style="color:#3498db"></i></div>
             <div class="chart-area trend-scroll">
                 <?php if (!$points): ?><div class="empty">Belum ada data pada rentang ini.</div><?php else: ?>
                 <svg class="trend-svg" viewBox="0 0 <?= $trendWidth ?> <?= $trendHeight ?>" <?= $trendRenderMinWidth > 0 ? 'style="min-width:' . (int)$trendRenderMinWidth . 'px"' : '' ?> aria-label="Perkembangan pembayaran">
@@ -629,97 +653,47 @@ $maxOutstanding = max(1, ...array_map(fn($r)=>(float)$r['value'], $outstanding ?
         </section>
 
         <section class="panel">
-            <?php if ($isAdminWilayahAnalitik): ?>
-                <div class="panel-head">
-                    <div>
-                        <h3>Prioritas Pelanggan Belum Bayar</h3>
-                        <div class="panel-sub">Urut dari tunggakan terlama</div>
+            <div class="panel-head">
+                <div>
+                    <h3>Pelanggan Perlu Ditagih</h3>
+                    <div class="panel-sub">4 pelanggan teratas berdasarkan tunggakan terlama</div>
+                </div>
+                <i class="fas fa-user-clock" style="color:#e74c3c"></i>
+            </div>
+            <div class="chart-area" style="justify-content:flex-start">
+                <div class="priority-summary">
+                    <div class="priority-stat">
+                        <b><?= number_format(count($overdueCustomers)); ?></b>
+                        <span>Pelanggan menunggak</span>
                     </div>
-                    <div class="panel-head-actions">
-                        <button type="button" class="excel-export-btn" data-export-analytic="unpaid" title="Unduh hasil dan rincian Prioritas Pelanggan Belum Bayar"><i class="fas fa-file-excel"></i> Unduh Excel</button>
-                        <i class="fas fa-user-clock" style="color:#e74c3c"></i>
+                    <div class="priority-stat">
+                        <b><?= htmlspecialchars(analitikRupiahCompact((float)$priorityOutstanding)); ?></b>
+                        <span>Total tunggakan</span>
                     </div>
                 </div>
-                <div class="chart-area" style="justify-content:flex-start">
-                    <div class="priority-summary">
-                        <div class="priority-stat">
-                            <b><?= number_format(count($overdueCustomers)) ?></b>
-                            <span>Pelanggan menunggak</span>
-                        </div>
-                        <div class="priority-stat">
-                            <b><?= htmlspecialchars(analitikRupiahCompact((float)$priorityOutstanding)) ?></b>
-                            <span>Total tunggakan</span>
-                        </div>
+                <?php if (!$priorityCustomers): ?>
+                    <div class="empty" style="padding:20px 8px">Tidak ada pelanggan yang memiliki tunggakan pada periode ini.</div>
+                <?php else: ?>
+                    <div class="priority-list">
+                        <?php foreach ($priorityCustomers as $customer): ?>
+                            <button type="button" class="priority-row" data-detail="customer" data-key="<?= (int)($customer['pelanggan_id'] ?? 0) ?>">
+                                <span class="priority-main">
+                                    <span class="priority-name"><?= htmlspecialchars((string)($customer['nama'] ?? '-')) ?></span>
+                                    <span class="priority-meta"><?= htmlspecialchars((string)($customer['id_pelanggan'] ?? '-')) ?> &middot; tertua <?= htmlspecialchars(analitikPeriodLabel((string)($customer['periode_tertua'] ?? ''))) ?></span>
+                                </span>
+                                <span class="priority-age"><?= (int)($customer['lama_bulan'] ?? 0) ?> bulan</span>
+                                <span class="priority-amount"><?= htmlspecialchars(analitikRupiahCompact((float)($customer['total_tunggakan'] ?? 0))) ?></span>
+                            </button>
+                        <?php endforeach; ?>
                     </div>
-
-                    <?php if (!$priorityCustomers): ?>
-                        <div class="empty" style="padding:20px 8px">Tidak ada pelanggan yang memiliki tunggakan pada periode ini.</div>
-                    <?php else: ?>
-                        <div class="priority-list">
-                            <?php foreach ($priorityCustomers as $customer): ?>
-                                <button type="button" class="priority-row" data-detail="customer" data-key="<?= (int)($customer['pelanggan_id'] ?? 0) ?>">
-                                    <span class="priority-main">
-                                        <span class="priority-name"><?= htmlspecialchars((string)($customer['nama'] ?? '-')) ?></span>
-                                        <span class="priority-meta"><?= htmlspecialchars((string)($customer['id_pelanggan'] ?? '-')) ?> · tertua <?= htmlspecialchars(analitikPeriodLabel((string)($customer['periode_tertua'] ?? ''))) ?></span>
-                                    </span>
-                                    <span class="priority-age"><?= (int)($customer['lama_bulan'] ?? 0) ?> bulan</span>
-                                    <span class="priority-amount"><?= htmlspecialchars(analitikRupiahCompact((float)($customer['total_tunggakan'] ?? 0))) ?></span>
-                                </button>
-                            <?php endforeach; ?>
-                        </div>
-                        <div class="priority-footer">
-                            <button type="button" class="priority-all" data-detail="unpaid" data-key="unpaid"><i class="fas fa-list" style="margin-right:5px"></i>Lihat semua pelanggan belum bayar</button>
-                        </div>
-                    <?php endif; ?>
-                </div>
-            <?php else: ?>
-                <div class="panel-head">
-                    <div>
-                        <h3>Belum Bayar per Wilayah</h3>
-                        <div class="mini-legend">
-                            <span><i class="bar-note-dot" style="background:#e74c3c"></i>Belum bayar</span>
-                            <span><i class="bar-note-dot" style="background:#27ae60"></i>Tanpa tunggakan</span>
-                        </div>
+                    <div class="priority-footer">
+                        <button type="button" class="priority-all" data-detail="unpaid" data-key="unpaid"><i class="fas fa-list" style="margin-right:5px"></i>Lihat semua pelanggan belum bayar</button>
                     </div>
-                    <div class="panel-head-actions">
-                        <button type="button" class="excel-export-btn" data-export-analytic="unpaid" title="Unduh hasil dan rincian Belum Bayar per Wilayah"><i class="fas fa-file-excel"></i> Unduh Excel</button>
-                        <i class="fas fa-user-clock" style="color:#e74c3c"></i>
-                    </div>
-                </div>
-                <div class="chart-area">
-                    <?php if (!$regionUnpaid): ?>
-                        <div class="empty">Belum ada data pelanggan pada periode ini.</div>
-                    <?php else: ?>
-                        <div class="bar-list">
-                            <?php foreach($regionUnpaid as $r):
-                                $totalPelanggan = (int)($r['total_pelanggan'] ?? 0);
-                                $belumPelanggan = (int)($r['belum_pelanggan'] ?? 0);
-                                $amanPelanggan = max(0, $totalPelanggan - $belumPelanggan);
-                                $belumPersen = $totalPelanggan > 0 ? min(100, max(0, (float)$r['persen'])) : 0;
-                                $amanPersen = $totalPelanggan > 0 ? max(0, 100 - $belumPersen) : 0;
-                            ?>
-                                <button type="button" class="bar-button" data-detail="unpaid" data-key="<?= htmlspecialchars($r['wilayah']) ?>">
-                                    <div class="bar-top">
-                                        <span class="bar-name"><?= htmlspecialchars($r['wilayah']) ?></span>
-                                        <span class="bar-metrics">
-                                            <span class="bar-count"><?= $belumPelanggan ?>/<?= $totalPelanggan ?></span>
-                                            <span class="bar-value"><?= number_format($belumPersen, 1, ',', '.') ?>%</span>
-                                        </span>
-                                    </div>
-                                    <div class="bar-track" aria-label="<?= htmlspecialchars($r['wilayah']) ?>: <?= $belumPersen ?> persen belum bayar">
-                                        <div class="bar-fill" style="width:<?= $belumPersen ?>%"></div>
-                                        <div class="bar-fill-clear" style="width:<?= $amanPersen ?>%"></div>
-                                    </div>
-                                </button>
-                            <?php endforeach; ?>
-                        </div>
-                    <?php endif; ?>
-                </div>
-            <?php endif; ?>
+                <?php endif; ?>
+            </div>
         </section>
-
-        <section class="panel">
-            <div class="panel-head"><div><h3><?= $scope['is_all'] ? 'Total Tunggakan per Wilayah' : 'Tunggakan per Bulan' ?></h3></div><div class="panel-head-actions"><button type="button" class="excel-export-btn" data-export-analytic="outstanding" title="Unduh hasil dan rincian Tunggakan"><i class="fas fa-file-excel"></i> Unduh Excel</button><i class="fas fa-chart-column" style="color:#8e44ad"></i></div></div>
+        <section class="panel outstanding-panel">
+            <div class="panel-head"><div><h3><?= $scope['is_all'] ? 'Total Tunggakan per Wilayah' : 'Tunggakan per Bulan' ?></h3></div><i class="fas fa-chart-column" style="color:#8e44ad"></i></div>
             <div class="chart-area">
                 <?php if (!$outstanding): ?>
                     <div class="empty">Belum ada data tunggakan pada periode ini.</div>
@@ -753,171 +727,13 @@ $maxOutstanding = max(1, ...array_map(fn($r)=>(float)$r['value'], $outstanding ?
             </div>
         </section>
 
-
-        <section class="panel">
-            <div class="panel-head">
-                <div>
-                    <h3>Pelanggan Paling Rajin Bayar</h3>
-                    <div class="panel-sub">Berdasarkan periode yang dipilih</div>
-                </div>
-                <div class="panel-head-actions">
-                    <button type="button" class="excel-export-btn" data-export-analytic="top" title="Unduh hasil dan rincian Pelanggan Paling Rajin Bayar"><i class="fas fa-file-excel"></i> Unduh Excel</button>
-                    <i class="fas fa-trophy" style="color:#d89b16"></i>
-                </div>
-            </div>
-            <div class="chart-area">
-                <?php if(!$top5): ?>
-                    <div class="empty">Belum ada riwayat pembayaran pada periode ini.</div>
-                <?php else: ?>
-                <div class="ranking">
-                    <?php foreach($top5 as $i=>$r):
-                        $persenRajin = (float)($r['persen_lunas'] ?? 0);
-                        $persenRajinLabel = abs($persenRajin - round($persenRajin)) < 0.05
-                            ? number_format($persenRajin, 0, ',', '.') . '%'
-                            : number_format($persenRajin, 1, ',', '.') . '%';
-                        $metaPelanggan = (string)($r['id_pelanggan'] ?? '-');
-                        if ($scope['is_all']) $metaPelanggan .= ' · ' . (string)($r['wilayah'] ?? '-');
-                    ?>
-                        <button type="button" class="rank-btn" data-detail="top" data-key="<?= (int)$r['pelanggan_id'] ?>" title="Lihat riwayat pembayaran <?= htmlspecialchars((string)$r['nama']) ?>">
-                            <span class="rank-no"><?= $i+1 ?></span>
-                            <span class="rank-main">
-                                <span class="rank-name"><?= htmlspecialchars((string)$r['nama']) ?></span>
-                                <span class="rank-meta"><?= htmlspecialchars($metaPelanggan) ?></span>
-                                <span class="rank-payment">Lunas <?= (int)($r['lunas'] ?? 0) ?> dari <?= (int)($r['total_periode'] ?? 0) ?> bulan</span>
-                            </span>
-                            <span class="rank-streak"><?= htmlspecialchars($persenRajinLabel) ?></span>
-                        </button>
-                    <?php endforeach; ?>
-                </div>
-                <?php endif; ?>
-            </div>
-        </section>
-
-
-        <?php if ($canPilihWilayahAnalitik && $regionComparison): ?>
-        <section class="panel comparison-analytics-panel">
-            <div class="panel-head comparison-analytics-head">
-                <div>
-                    <h3>Analitik Perbandingan Wilayah</h3>
-                    <div class="panel-sub">Kondisi pembayaran dan status tagihan pada periode terpilih</div>
-                </div>
-                <i class="fas fa-scale-balanced" style="color:#475569"></i>
-            </div>
-
-            <div class="comparison-analytics-grid">
-                <div class="comparison-chart-card">
-                    <div class="comparison-chart-head">
-                        <div>
-                            <h4>Kondisi Pembayaran per Wilayah</h4>
-                            <span>Menunjukkan berapa persen pembayaran yang sudah terkumpul</span>
-                        </div>
-                        <button type="button" class="excel-export-btn" data-export-analytic="financial" title="Unduh hasil dan rincian Kondisi Pembayaran per Wilayah"><i class="fas fa-file-excel"></i> Unduh Excel</button>
-                    </div>
-
-                    <div class="payment-gauge-grid">
-                        <?php foreach ($regionComparison as $row):
-                            $income = (float)($row['pendapatan'] ?? 0);
-                            $totalObligation = (float)($row['total_kewajiban'] ?? 0);
-                            $collectionPercent = max(0, min(100, (float)($row['persen_pembayaran_terkumpul'] ?? 0)));
-                            $hasPaymentData = $totalObligation > 0;
-
-                            if (!$hasPaymentData) {
-                                $conditionLabel = 'Belum ada data';
-                                $conditionClass = 'condition-empty';
-                                $gaugeColor = '#94a3b8';
-                            } elseif ($collectionPercent >= 75) {
-                                $conditionLabel = 'Baik';
-                                $conditionClass = 'condition-good';
-                                $gaugeColor = '#27ae60';
-                            } elseif ($collectionPercent >= 50) {
-                                $conditionLabel = 'Cukup';
-                                $conditionClass = 'condition-enough';
-                                $gaugeColor = '#d4a017';
-                            } elseif ($collectionPercent >= 25) {
-                                $conditionLabel = 'Perlu perhatian';
-                                $conditionClass = 'condition-attention';
-                                $gaugeColor = '#e67e22';
-                            } else {
-                                $conditionLabel = 'Perlu ditagih';
-                                $conditionClass = 'condition-collect';
-                                $gaugeColor = '#e74c3c';
-                            }
-                            $gaugeValue = $hasPaymentData ? $collectionPercent : 0;
-                            $gaugeGap = max(0, 100 - $gaugeValue);
-                        ?>
-                        <div class="payment-gauge-card" title="<?= htmlspecialchars((string)($row['wilayah'] ?? '-')) ?>: pembayaran terkumpul <?= htmlspecialchars(number_format($collectionPercent, 1, ',', '.')) ?>%">
-                            <div class="payment-gauge-top">
-                                <div class="payment-gauge-region"><?= htmlspecialchars((string)($row['wilayah'] ?? '-')) ?></div>
-                                <span class="payment-condition <?= htmlspecialchars($conditionClass) ?>"><?= htmlspecialchars($conditionLabel) ?></span>
-                            </div>
-
-                            <div class="payment-gauge-visual" style="--gauge-color:<?= htmlspecialchars($gaugeColor) ?>">
-                                <svg class="payment-gauge-svg" viewBox="0 0 120 70" role="img" aria-label="Pembayaran terkumpul <?= htmlspecialchars(number_format($collectionPercent, 1, ',', '.')) ?> persen">
-                                    <path class="gauge-track" pathLength="100" d="M 15 60 A 45 45 0 0 1 105 60"></path>
-                                    <path class="gauge-value" pathLength="100" d="M 15 60 A 45 45 0 0 1 105 60" stroke-dasharray="<?= htmlspecialchars(number_format($gaugeValue, 2, '.', '')) ?> <?= htmlspecialchars(number_format($gaugeGap, 2, '.', '')) ?>"></path>
-                                </svg>
-                                <div class="payment-gauge-center">
-                                    <strong><?= $hasPaymentData ? htmlspecialchars(number_format($collectionPercent, 0, ',', '.')) . '%' : '—' ?></strong>
-                                    <span>Pembayaran terkumpul</span>
-                                </div>
-                            </div>
-
-                            <div class="payment-gauge-money">
-                                <span>Pembayaran masuk</span>
-                                <strong><?= htmlspecialchars(analitikRupiahCompact($income)) ?></strong>
-                            </div>
-                        </div>
-                        <?php endforeach; ?>
-                    </div>
-                    <div class="payment-gauge-note">Persentase dihitung dari pembayaran masuk dibanding total kewajiban pada periode yang dipilih. Grafik Total Tunggakan tetap menunjukkan nominal yang belum dibayar.</div>
-                </div>
-
-                <div class="comparison-chart-card">
-                    <div class="comparison-chart-head">
-                        <div>
-                            <h4>Status Tagihan per Wilayah</h4>
-                            <span>Komposisi jumlah tagihan lunas dan belum lunas</span>
-                        </div>
-                        <div class="panel-head-actions">
-                            <button type="button" class="excel-export-btn" data-export-analytic="status" title="Unduh hasil dan rincian Status Tagihan per Wilayah"><i class="fas fa-file-excel"></i> Unduh Excel</button>
-                            <div class="comparison-legend compact">
-                                <span><i class="legend-swatch paid"></i>Lunas</span>
-                                <span><i class="legend-swatch unpaid"></i>Belum</span>
-                            </div>
-                        </div>
-                    </div>
-
-                    <div class="status-comparison-list">
-                        <?php foreach ($regionComparison as $row):
-                            $paidBills = (int)($row['tagihan_lunas'] ?? 0);
-                            $unpaidBills = (int)($row['tagihan_belum'] ?? 0);
-                            $totalBills = max(0, (int)($row['total_tagihan'] ?? 0));
-                            $paidPercent = $totalBills > 0 ? ($paidBills / $totalBills) * 100 : 0;
-                            $unpaidPercent = $totalBills > 0 ? 100 - $paidPercent : 0;
-                        ?>
-                        <div class="status-region-row" title="<?= htmlspecialchars((string)($row['wilayah'] ?? '-')) ?>: <?= $paidBills ?> lunas, <?= $unpaidBills ?> belum lunas">
-                            <div class="comparison-region-name"><?= htmlspecialchars((string)($row['wilayah'] ?? '-')) ?></div>
-                            <div class="status-stack">
-                                <span class="status-paid" style="width:<?= $paidPercent ?>%"></span>
-                                <span class="status-unpaid" style="width:<?= $unpaidPercent ?>%"></span>
-                            </div>
-                            <strong><?= htmlspecialchars(number_format((float)($row['persen_lunas'] ?? 0), 0, ',', '.')) ?>%</strong>
-                        </div>
-                        <?php endforeach; ?>
-                    </div>
-                    <div class="comparison-footnote">Angka di kanan menunjukkan persentase jumlah tagihan yang sudah lunas.</div>
-                </div>
-            </div>
-        </section>
-        <?php endif; ?>
-
         <section class="panel map-panel">
             <div class="panel-head">
                 <div class="map-head-main">
                     <div class="map-head-icon"><i class="fas fa-map-location-dot"></i></div>
                     <div>
-                        <h3>Peta Ringkasan Router PPPoE</h3>
-                        <div class="map-meta">Perkiraan area per router PPPoE; bukan batas administrasi resmi</div>
+                        <h3>Peta Wilayah</h3>
+                        <div class="map-meta">Status pelanggan dan tunggakan per wilayah</div>
                     </div>
                 </div>
                 <div class="map-legend" aria-label="Legenda status peta">
