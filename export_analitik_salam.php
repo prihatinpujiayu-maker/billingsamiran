@@ -62,7 +62,7 @@ try {
         ];
     };
 
-    $trendSheet = static function () use ($data, $meta): array {
+    $trendSheet = static function () use ($data, $meta, $range): array {
         $trend = array_values($data['trend'] ?? []);
         $rows = [];
         foreach ($trend as $item) {
@@ -81,7 +81,9 @@ try {
         return [
             'name' => 'Perkembangan Pembayaran',
             'title' => 'Perkembangan Pembayaran',
-            'subtitle' => 'Perubahan pembayaran dari bulan ke bulan',
+            'subtitle' => ($range['filter_tipe'] ?? 'bulan') === 'tanggal'
+                ? 'Tagihan yang dibayar dalam rentang tanggal, dikelompokkan menurut periode tagihan'
+                : 'Perubahan pembayaran dari bulan ke bulan',
             'meta' => $meta,
             'summary' => [
                 ['label' => 'Jumlah Tagihan', 'value' => $totalBills, 'type' => 'integer'],
@@ -207,7 +209,7 @@ try {
         ];
     };
 
-    $topSheet = static function () use ($data, $meta): array {
+    $topSheet = static function () use ($data, $meta, $range): array {
         $rows = [];
         foreach (array_values($data['top5'] ?? []) as $index => $item) {
             $rows[] = [
@@ -224,7 +226,9 @@ try {
         return [
             'name' => 'Pelanggan Rajin Bayar',
             'title' => 'Pelanggan Paling Rajin Bayar',
-            'subtitle' => 'Pelanggan dengan tingkat pembayaran terbaik pada periode yang dipilih',
+            'subtitle' => ($range['filter_tipe'] ?? 'bulan') === 'tanggal'
+                ? 'Peringkat tidak dihitung untuk filter tanggal bayar karena hasil tanggal tidak memuat histori tagihan lengkap. Pilih filter rentang bulan untuk melihat peringkat berdasarkan histori yang tersedia.'
+                : 'Peringkat memakai histori tagihan yang tersedia; kolom Bulan Tercatat menunjukkan cakupan data yang digunakan.',
             'meta' => $meta,
             'columns' => [
                 ['label' => 'Peringkat', 'type' => 'integer', 'width' => 12],

@@ -55,7 +55,9 @@ try {
         $unpaid = count($filtered) - $paid;
         $paidAmount = array_sum(array_map(fn($r) => (float) ($r['nominal_dibayar'] ?? 0), $filtered));
         $outstanding = array_sum(array_map(fn($r) => ($r['status_bayar'] ?? '') === 'Belum Lunas' ? (float) ($r['nominal_tagihan'] ?? 0) : 0, $filtered));
-        $title = 'Pembayaran ' . analitikPeriodLabel($key);
+        $title = ($range['filter_tipe'] ?? 'bulan') === 'tanggal'
+            ? 'Tagihan ' . analitikPeriodLabel($key) . ' (dibayar pada rentang tanggal)'
+            : 'Pembayaran ' . analitikPeriodLabel($key);
         $summary = [
             ['label' => 'Jumlah Tagihan', 'value' => count($filtered) . ' data'],
             ['label' => 'Sudah Dibayar', 'value' => $paid . ' data'],
@@ -66,8 +68,16 @@ try {
         $columns = ['ID', 'Nama', 'Wilayah', 'Periode', 'Status', 'Tagihan', 'Dibayar', 'Tanggal Bayar'];
         $rows = array_map($formatBillRow, $filtered);
     } elseif ($type === 'unpaid') {
-        $customers = $data['unpaid_customers'];
-        if ($scope['is_all']) {
+        // Tombol "Lihat semua pelanggan belum bayar" memakai key "unpaid".
+        // Panel ringkasan menampilkan tunggakan yang sudah jatuh tempo, jadi
+        // detailnya harus memakai dataset overdue yang sama.
+        $showAllOverdue = $key === 'unpaid';
+        $customers = $showAllOverdue
+            ? ($data['overdue_customers'] ?? [])
+            : ($data['unpaid_customers'] ?? []);
+
+        // Key "unpaid" adalah penanda daftar semua, bukan nama wilayah.
+        if ($scope['is_all'] && !$showAllOverdue) {
             $regionKey = salamNormalisasiKunci($key);
             if ($regionKey === '') throw new RuntimeException('Wilayah tidak valid.');
             $region = null;
@@ -97,7 +107,9 @@ try {
                 echo json_encode(compact('title', 'summary', 'columns', 'rows'), JSON_UNESCAPED_UNICODE);
                 exit;
             }
-            $title = 'Pelanggan Belum Membayar - ' . $scope['label'];
+            $title = $showAllOverdue
+                ? 'Semua Pelanggan dengan Tunggakan - ' . $scope['label']
+                : 'Pelanggan Belum Membayar - ' . $scope['label'];
         }
         $customers = array_values($customers);
         $total = array_sum(array_map(fn($r) => (float) ($r['total_tunggakan'] ?? 0), $customers));
@@ -167,8 +179,7 @@ try {
         $customerId = (int) $key;
         if ($customerId <= 0) throw new RuntimeException('Pelanggan tidak valid.');
 
-        // Detail pelanggan membawa tunggakan lama yang masih aktif, tidak hanya
-        // tagihan pada bulan/rentang filter saat ini.
+        // Detail pelanggan mengikuti tagihan dan tunggakan dalam rentang terpilih.
         $selectedRows = array_values(array_filter($records, fn($r) => (int) ($r['pelanggan_id'] ?? 0) === $customerId));
         $customerOverdue = array_values(array_filter(
             $data['overdue_records'] ?? [],

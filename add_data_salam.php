@@ -23,6 +23,9 @@ $nama = trim($_POST['nama'] ?? '');
 $paket = trim((string) ($_POST['paket'] ?? ''));
 $tanggalPasangInput = trim((string) ($_POST['tanggal_pasang'] ?? ''));
 $tanggalPasang = $tanggalPasangInput !== '' ? $tanggalPasangInput : '-';
+// Kolom `waktu` dipakai sebagai periode tanggal untuk data tagihan lama.
+// Form pelanggan baru tidak perlu meminta input terpisah; tetapkan tanggal saat pelanggan dicatat.
+$waktu = date('Y-m-d');
 $nomor = trim($_POST['nomor_pelanggan'] ?? '');
 $alamatInput = salamCanAccessAllWilayah()
     ? (string) ($_POST['alamat'] ?? '')
@@ -85,8 +88,8 @@ try {
         salamPastikanNomorPelangganUnik($koneksi, $idPelanggan);
     }
 
-    $stmt = $koneksi->prepare('INSERT INTO pelanggan_salam (id_pelanggan, kode_pelanggan, nama, nomor_pelanggan, alamat, tanggal_pasang, paket, tarif_langganan, tagihan) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)');
-    $stmt->bind_param('sssssssdd', $idPelanggan, $kodePelanggan, $nama, $nomor, $alamat, $tanggalPasang, $paket, $tarif, $tagihanAwal);
+    $stmt = $koneksi->prepare('INSERT INTO pelanggan_salam (id_pelanggan, kode_pelanggan, nama, nomor_pelanggan, alamat, tanggal_pasang, waktu, paket, tarif_langganan, tagihan) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)');
+    $stmt->bind_param('ssssssssdd', $idPelanggan, $kodePelanggan, $nama, $nomor, $alamat, $tanggalPasang, $waktu, $paket, $tarif, $tagihanAwal);
     if (!$stmt->execute()) {
         throw new RuntimeException('Gagal menyimpan pelanggan: ' . $stmt->error);
     }

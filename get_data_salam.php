@@ -369,7 +369,7 @@ ob_start();
         <template class="arrears-items">
             <?php foreach ($tunggakanSebelumnya as $item): ?>
                 <button type="button" class="arrears-item" data-period="<?= esc($item['periode']); ?>" data-history="<?= $item['history_id']; ?>">
-                    <span><?= esc(salamBulananIndonesia($item['periode'] . '-01', false)); ?><?php if (str_starts_with($item['periode'], '2025-')): ?> <small>#<?= $item['history_id']; ?></small><?php endif; ?></span>
+                    <span><?= esc(salamBulananIndonesia($item['periode'] . '-01', false)); ?></span>
                     <strong><?= esc(salamRupiah($item['nominal'])); ?></strong>
                 </button>
             <?php endforeach; ?>

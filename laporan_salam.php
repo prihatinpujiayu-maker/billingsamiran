@@ -175,10 +175,10 @@ if (!function_exists('salamRowMatchesSearch')) {
 }
 
 $currentRangeSql = $filterMode === 'tanggal_bayar'
-    ? 'p.tanggal_bayar BETWEEN ? AND ?'
+    ? 'p.tanggal_bayar >= ? AND p.tanggal_bayar < DATE_ADD(?, INTERVAL 1 DAY)'
     : "DATE_FORMAT(p.waktu, '%Y-%m') BETWEEN ? AND ?";
 $historyRangeSql = $filterMode === 'tanggal_bayar'
-    ? 't.tanggal_bayar BETWEEN ? AND ?'
+    ? 't.tanggal_bayar >= ? AND t.tanggal_bayar < DATE_ADD(?, INTERVAL 1 DAY)'
     : "DATE_FORMAT(t.periode, '%Y-%m') BETWEEN ? AND ?";
 
 $baseLaporanSql = "
@@ -386,13 +386,19 @@ $tglAwalFilter = $filterMode === 'tanggal_bayar' ? $tanggalAwal : null;
 $tglAkhirFilter = $filterMode === 'tanggal_bayar' ? $tanggalAkhir : null;
 
 $daftarBagiHasilConfig = salamGetKonfigurasiBagiHasil($koneksi);
+$persenAlokasiOperasional = salamGetAlokasiOperasionalPersen($daftarBagiHasilConfig);
 $riwayatPembayaranBagiHasil = salamGetRiwayatPembayaranBagiHasil($koneksi);
+$riwayatSnapshotBagiHasil = $filterMode === 'periode'
+    ? salamGetRiwayatSnapshotBagiHasil($koneksi, substr($periodeAwal, 0, 7), substr($periodeAkhir, 0, 7))
+    : [];
 
 if ($isRentangTidakValid) {
     $ringkasanKeuangan = [
         'pemasukan' => [
             'internet' => 0.0,
             'instalasi' => 0.0,
+            'instalasi_pelanggan_tercatat' => 0.0,
+            'setoran_instalasi_kas' => 0.0,
             'wifi_koin' => 0.0,
             'lainnya' => 0.0,
             'total_aktual' => 0.0,
@@ -405,23 +411,26 @@ if ($isRentangTidakValid) {
             'total_aktual' => 0.0,
         ],
         'saldo_kas' => 0.0,
+        'total_penyetoran_excel' => 0.0,
         'bagi_hasil' => [
-            'alokasi_operasional_persen' => 5.0,
+            'alokasi_operasional_persen' => $persenAlokasiOperasional,
             'alokasi_operasional_nominal' => 0.0,
             'dasar_pendapatan_bersih' => 0.0,
             'total_alokasi' => 0.0,
             'total_dibayar' => 0.0,
             'total_belum_dibayar' => 0.0,
+            'snapshot_tersimpan' => false,
         ],
     ];
     $hitungBagiHasil = [
         'periode_awal' => $periodeAwal,
         'periode_akhir' => $periodeAkhir,
         'pemasukan_kotor' => 0.0,
-        'persen_operasional' => 5.0,
+        'persen_operasional' => $persenAlokasiOperasional,
         'alokasi_operasional' => 0.0,
         'dasar_bersih' => 0.0,
         'items' => [],
+        'snapshot_tersimpan' => false,
     ];
     $transaksiKasList = [];
 } else {
@@ -1127,10 +1136,10 @@ $exportQuery = http_build_query([
             box-shadow: 0 4px 12px rgba(52, 152, 219, .25);
         }
 
-        /* 7 FINANCIAL STAT CARDS */
-        .stats-cards-7 {
+        /* Ringkasan kas: tiga angka utama agar fokus dan seimbang */
+        .stats-cards-3 {
             display: grid;
-            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+            grid-template-columns: repeat(3, minmax(0, 1fr));
             gap: 12px;
             margin-bottom: 24px;
         }
@@ -1173,6 +1182,12 @@ $exportQuery = http_build_query([
             color: var(--gray);
             line-height: 1.25;
             text-align: center;
+        }
+        @media (max-width: 900px) {
+            .stats-cards-3 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+        }
+        @media (max-width: 560px) {
+            .stats-cards-3 { grid-template-columns: 1fr; }
         }
 
         /* BREAKDOWN CARDS */
@@ -1498,7 +1513,7 @@ $exportQuery = http_build_query([
                         <div class="period-selects">
                             <select id="bulan_awal" name="bulan_awal" aria-label="Pilih bulan awal">
                                 <?php foreach ($bulanOptions as $bulanValue => $bulanName): ?>
-                                    <option value="<?= $bulanValue; ?>" <?= $selectedBulanAwal === $bulanValue ? 'selected' : ''; ?>><?= htmlspecialchars($bulanName); ?></option>
+                                    <option value="<?= sprintf('%02d', (int) $bulanValue); ?>" <?= (int) $selectedBulanAwal === (int) $bulanValue ? 'selected' : ''; ?>><?= htmlspecialchars($bulanName); ?></option>
                                 <?php endforeach; ?>
                             </select>
                             <input type="number" id="tahun_awal" name="tahun_awal" aria-label="Pilih tahun awal" min="1000" max="9998" step="1" value="<?= (int) $selectedTahunAwal; ?>">
@@ -1509,7 +1524,7 @@ $exportQuery = http_build_query([
                         <div class="period-selects">
                             <select id="bulan_akhir" name="bulan_akhir" aria-label="Pilih bulan akhir">
                                 <?php foreach ($bulanOptions as $bulanValue => $bulanName): ?>
-                                    <option value="<?= $bulanValue; ?>" <?= $selectedBulanAkhir === $bulanValue ? 'selected' : ''; ?>><?= htmlspecialchars($bulanName); ?></option>
+                                    <option value="<?= sprintf('%02d', (int) $bulanValue); ?>" <?= (int) $selectedBulanAkhir === (int) $bulanValue ? 'selected' : ''; ?>><?= htmlspecialchars($bulanName); ?></option>
                                 <?php endforeach; ?>
                             </select>
                             <input type="number" id="tahun_akhir" name="tahun_akhir" aria-label="Pilih tahun akhir" min="1000" max="9998" step="1" value="<?= (int) $selectedTahunAkhir; ?>">
@@ -1555,6 +1570,12 @@ $exportQuery = http_build_query([
                 </div>
             </form>
         </div>
+
+        <?php if ($activeTab === 'bagihasil' && $filterMode === 'tanggal_bayar'): ?>
+            <div class="muted" style="margin:-8px 0 16px; font-size:12px; line-height:1.5;">
+                Filter Tanggal Bayar hanya menampilkan simulasi penerimaan pada tanggal tersebut. Untuk menyimpan snapshot atau mencatat pembayaran bagi hasil, pilih <strong>Periode Bulan</strong>.
+            </div>
+        <?php endif; ?>
 
         <?php if ($isRentangTidakValid): ?>
             <div style="background:#fff3cd; color:#856404; border:1px solid #ffeeba; border-left:4px solid #f39c12; padding:14px 18px; border-radius:8px; margin-bottom:20px; display:flex; align-items:center; gap:12px; font-size:14px;">
@@ -1775,37 +1796,32 @@ $exportQuery = http_build_query([
                 </div>
             </div>
 
-            <!-- 7 STAT CARDS -->
-            <div class="stats-cards-7">
+            <!-- 3 RINGKASAN KAS -->
+            <div class="stats-cards-3">
                 <div class="stat-card-sm border-success">
                     <h4><?= salamRupiah($ringkasanKeuangan['pemasukan']['total_aktual']); ?></h4>
-                    <p>1. Total Pemasukan Aktual</p>
+                    <p>Total Pemasukan</p>
                 </div>
                 <div class="stat-card-sm border-danger">
                     <h4><?= salamRupiah($ringkasanKeuangan['pengeluaran']['total_aktual']); ?></h4>
-                    <p>2. Total Pengeluaran Aktual</p>
+                    <p>Total Pengeluaran</p>
                 </div>
                 <div class="stat-card-sm border-primary">
                     <h4><?= salamRupiah($ringkasanKeuangan['saldo_kas']); ?></h4>
-                    <p>3. Saldo Kas / Total Penyetoran</p>
-                </div>
-                <div class="stat-card-sm border-purple">
-                    <h4><?= salamRupiah($ringkasanKeuangan['bagi_hasil']['alokasi_operasional_nominal']); ?></h4>
-                    <p>4. Alokasi Biaya Op (5%)</p>
-                </div>
-                <div class="stat-card-sm border-warning">
-                    <h4><?= salamRupiah($ringkasanKeuangan['bagi_hasil']['total_alokasi']); ?></h4>
-                    <p>5. Total Alokasi Bagi Hasil</p>
-                </div>
-                <div class="stat-card-sm border-success">
-                    <h4><?= salamRupiah($ringkasanKeuangan['bagi_hasil']['total_dibayar']); ?></h4>
-                    <p>6. Bagi Hasil Sudah Dibayar</p>
-                </div>
-                <div class="stat-card-sm border-danger">
-                    <h4><?= salamRupiah($ringkasanKeuangan['bagi_hasil']['total_belum_dibayar']); ?></h4>
-                    <p>7. Bagi Hasil Belum Dibayar</p>
+                    <p>Saldo Kas Aktual</p>
                 </div>
             </div>
+            <div class="muted" style="margin:8px 2px 14px; font-size:12px;">
+                <strong>Total Penyetoran menurut rumus Excel:</strong>
+                <?= salamRupiah($ringkasanKeuangan['total_penyetoran_excel'] ?? 0); ?>
+                <span>(Pendapatan Internet + Setoran Instalasi + WiFi Koin - Bagi Hasil Penarik - Operasional - Freelance; berbeda dari Saldo Kas Aktual.)</span>
+            </div>
+            <?php if (($ringkasanKeuangan['pemasukan']['instalasi_pelanggan_tercatat'] ?? 0) > 0
+                && ($ringkasanKeuangan['pemasukan']['setoran_instalasi_kas'] ?? 0) > 0): ?>
+                <div style="margin:0 0 14px; padding:10px 12px; border:1px solid #fcd34d; border-radius:8px; background:#fffbeb; color:#92400e; font-size:12px;">
+                    Pembayaran instalasi pelanggan dan setoran instalasi di jurnal kas belum memiliki tautan transaksi yang memastikan keduanya berbeda atau merupakan setoran yang sama. Keduanya tetap ditampilkan; cocokkan sebelum memakai total ini sebagai saldo final.
+                </div>
+            <?php endif; ?>
 
             <!-- BREAKDOWN GRID -->
             <div class="breakdown-grid">
@@ -1820,7 +1836,7 @@ $exportQuery = http_build_query([
                             <span class="breakdown-val"><?= salamRupiah($ringkasanKeuangan['pemasukan']['internet']); ?></span>
                         </li>
                         <li class="breakdown-item">
-                            <span class="breakdown-label"><i class="fas fa-tools" style="color:var(--warning);"></i> Penyetoran Biaya Instalasi</span>
+                            <span class="breakdown-label"><i class="fas fa-tools" style="color:var(--warning);"></i> Pembayaran + Setoran Biaya Instalasi (gabungan)</span>
                             <span class="breakdown-val"><?= salamRupiah($ringkasanKeuangan['pemasukan']['instalasi']); ?></span>
                         </li>
                         <li class="breakdown-item">
@@ -1845,15 +1861,15 @@ $exportQuery = http_build_query([
                     </div>
                     <ul class="breakdown-list">
                         <li class="breakdown-item">
-                            <span class="breakdown-label"><i class="fas fa-cogs" style="color:var(--purple);"></i> 5% Operasional (Biaya Operasional)</span>
+                            <span class="breakdown-label"><i class="fas fa-cogs" style="color:var(--purple);"></i> Biaya Operasional Tercatat</span>
                             <span class="breakdown-val"><?= salamRupiah($ringkasanKeuangan['pengeluaran']['operasional']); ?></span>
                         </li>
                         <li class="breakdown-item">
-                            <span class="breakdown-label"><i class="fas fa-handshake" style="color:var(--warning);"></i> Bagi Hasil Penarik / Kolektor</span>
+                            <span class="breakdown-label"><i class="fas fa-handshake" style="color:var(--warning);"></i> Pembayaran Bagi Hasil (Penarik + Internal)</span>
                             <span class="breakdown-val"><?= salamRupiah($ringkasanKeuangan['pengeluaran']['bagi_hasil']); ?></span>
                         </li>
                         <li class="breakdown-item">
-                            <span class="breakdown-label"><i class="fas fa-user-ninja" style="color:var(--primary);"></i> Upah Tenaga Freelance / Teknisi (Eksan)</span>
+                            <span class="breakdown-label"><i class="fas fa-user-ninja" style="color:var(--primary);"></i> Upah Tenaga Freelance / Teknisi</span>
                             <span class="breakdown-val"><?= salamRupiah($ringkasanKeuangan['pengeluaran']['freelance']); ?></span>
                         </li>
                         <li class="breakdown-item">
@@ -1943,23 +1959,37 @@ $exportQuery = http_build_query([
             <div class="section-bar">
                 <div>
                     <h2><i class="fas fa-hand-holding-usd" style="color:var(--warning);"></i> Perhitungan & Pembagian Hasil Internal</h2>
-                    <p style="margin:4px 0 0; color:var(--gray); font-size:13px;">
-                        Simulasi perhitungan hak penerimaan, pemotongan biaya operasional 5%, dan pencatatan pembayaran bagi hasil periode: <strong><?= htmlspecialchars($periodeLabel); ?></strong>
-                    </p>
                 </div>
                 <div class="section-bar-actions">
                     <button type="button" class="btn btn-muted" onclick="bukaModalKonfigurasiBagiHasil()">
                         <i class="fas fa-cog"></i> Pengaturan Persentase
                     </button>
-                    <button type="button" class="btn btn-primary" onclick="simpanSnapshotBagiHasil()">
-                        <i class="fas fa-lock"></i> Kunci / Simpan Snapshot Periode
-                    </button>
+                    <?php if (!empty($hitungBagiHasil['snapshot_tersimpan'])): ?>
+                        <?php if (!empty($hitungBagiHasil['snapshot_has_payment'])): ?>
+                            <button type="button" class="btn btn-muted" disabled title="Snapshot tidak dapat dibuka karena sudah ada transaksi pembayaran.">
+                                <i class="fas fa-lock"></i> Snapshot Terkunci (Sudah Dibayar)
+                            </button>
+                        <?php else: ?>
+                            <button type="button" class="btn btn-primary" style="background:#d97706;color:#fff;" onclick="bukaKembaliSnapshotBagiHasil()" <?= $filterMode !== 'periode' ? 'disabled title="Pilih filter Periode Bulan untuk membuka snapshot."' : ''; ?>>
+                                <i class="fas fa-lock-open"></i> Buka Kembali Snapshot
+                            </button>
+                        <?php endif; ?>
+                    <?php else: ?>
+                        <button type="button" class="btn btn-primary" onclick="simpanSnapshotBagiHasil()" <?= ($filterMode !== 'periode' || !empty($hitungBagiHasil['snapshot_conflict'])) ? 'disabled title="Pilih Periode Bulan tanpa rentang snapshot yang beririsan."' : ''; ?>>
+                            <i class="fas fa-lock"></i> <?= !empty($hitungBagiHasil['snapshot_draft']) ? 'Simpan Ulang Snapshot' : 'Kunci / Simpan Snapshot Periode'; ?>
+                        </button>
+                    <?php endif; ?>
                     <a class="btn btn-excel" href="export_laporan_salam.php?format=excel&type=bagihasil&<?= htmlspecialchars($exportQuery); ?>">
                         <i class="fas fa-file-excel"></i> Excel Bagi Hasil
                     </a>
                     <a class="btn btn-pdf" target="_blank" href="export_laporan_salam.php?format=pdf&type=bagihasil&<?= htmlspecialchars($exportQuery); ?>">
                         <i class="fas fa-file-pdf"></i> PDF Bagi Hasil
                     </a>
+                    <?php if (empty($hitungBagiHasil['snapshot_tersimpan']) && !empty($hitungBagiHasil['snapshot_draft']) && empty($hitungBagiHasil['snapshot_has_payment'])): ?>
+                        <button type="button" class="btn btn-muted" style="color:#b42318;border:1px solid #fecaca;" onclick="batalkanDraftSnapshotBagiHasil()" <?= $filterMode !== 'periode' ? 'disabled title="Pilih Periode Bulan untuk membatalkan Draft."' : ''; ?>>
+                            <i class="fas fa-ban"></i> Batalkan Draft
+                        </button>
+                    <?php endif; ?>
                 </div>
             </div>
 
@@ -1971,7 +2001,7 @@ $exportQuery = http_build_query([
                 </div>
                 <div class="flow-arrow"><i class="fas fa-minus"></i></div>
                 <div class="flow-step-box">
-                    <div class="flow-step-title">2. Alokasi Biaya Operasional (5%)</div>
+                    <div class="flow-step-title">2. Alokasi Biaya Operasional (<?= rtrim(rtrim(number_format((float)$hitungBagiHasil['persen_operasional'], 2, ',', '.'), '0'), ','); ?>%)</div>
                     <div class="flow-step-val" style="color:var(--purple);">- <?= salamRupiah($hitungBagiHasil['alokasi_operasional']); ?></div>
                 </div>
                 <div class="flow-arrow"><i class="fas fa-equals"></i></div>
@@ -1980,6 +2010,21 @@ $exportQuery = http_build_query([
                     <div class="flow-step-val"><?= salamRupiah($hitungBagiHasil['dasar_bersih']); ?></div>
                 </div>
             </div>
+            <?php if (!empty($hitungBagiHasil['snapshot_tersimpan'])): ?>
+                <div class="muted" style="margin:-8px 0 18px; font-size:12px;">
+                    Snapshot tersimpan: periode ini memakai konfigurasi operasional <?= rtrim(rtrim(number_format((float)$hitungBagiHasil['persen_operasional'], 2, ',', '.'), '0'), ','); ?>%. Perubahan terbaru berlaku untuk periode yang belum disimpan.
+                </div>
+            <?php endif; ?>
+            <?php if (!empty($hitungBagiHasil['snapshot_draft'])): ?>
+                <div style="background:#eff6ff;border:1px solid #bfdbfe;color:#1e40af;padding:10px 14px;border-radius:8px;margin:0 0 18px;font-size:12px;">
+                    Snapshot dibuka kembali. Perhitungan di bawah mengikuti konfigurasi terbaru dan belum dikunci; simpan ulang setelah koreksi selesai.
+                </div>
+            <?php endif; ?>
+            <?php if (!empty($hitungBagiHasil['snapshot_conflict'])): ?>
+                <div style="background:#fff7ed;border:1px solid #fed7aa;color:#9a3412;padding:10px 14px;border-radius:8px;margin:0 0 18px;font-size:12px;">
+                    Rentang ini beririsan dengan snapshot <?= htmlspecialchars($hitungBagiHasil['snapshot_conflict_period']['periode_awal']); ?> sampai <?= htmlspecialchars($hitungBagiHasil['snapshot_conflict_period']['periode_akhir']); ?>. Simpan snapshot atau catat pembayaran pada rentang ini tidak tersedia agar kewajiban yang sama tidak tercatat dua kali.
+                </div>
+            <?php endif; ?>
 
             <!-- 3 SUMMARY STAT CARDS -->
             <div class="stats-cards" style="grid-template-columns: repeat(3, 1fr); margin-bottom:24px;">
@@ -2069,10 +2114,12 @@ $exportQuery = http_build_query([
                                             <?php endif; ?>
                                         </td>
                                         <td style="text-align:center;">
-                                            <?php if ($item['sisa_kewajiban'] > 0): ?>
-                                                <button type="button" class="btn btn-primary" style="padding:5px 10px; font-size:12px; min-height:auto;" onclick="bukaModalBayarBagiHasil(<?= (int)$item['konfigurasi_id']; ?>, '<?= htmlspecialchars(addslashes($item['nama_penerima'])); ?>', <?= (float)$item['nominal_bagi_hasil']; ?>, <?= (float)$item['sisa_kewajiban']; ?>)">
+                                            <?php if ($item['sisa_kewajiban'] > 0 && $filterMode === 'periode' && empty($hitungBagiHasil['snapshot_conflict'])): ?>
+                                                <button type="button" class="btn btn-primary" style="padding:5px 10px; font-size:12px; min-height:auto;" onclick="bukaModalBayarBagiHasil(<?= (int)$item['id']; ?>, <?= (int)$item['konfigurasi_id']; ?>, '<?= htmlspecialchars(addslashes($item['nama_penerima'])); ?>', <?= (float)$item['nominal_bagi_hasil']; ?>, <?= (float)$item['sisa_kewajiban']; ?>)">
                                                     <i class="fas fa-money-bill-wave"></i> Bayar
                                                 </button>
+                                            <?php elseif ($item['sisa_kewajiban'] > 0): ?>
+                                                <span class="muted" title="Pilih Periode Bulan tanpa rentang snapshot yang beririsan.">Pilih Periode</span>
                                             <?php else: ?>
                                                 <span style="color:var(--success); font-weight:700; font-size:12px;"><i class="fas fa-check"></i> Lunas</span>
                                             <?php endif; ?>
@@ -2084,6 +2131,76 @@ $exportQuery = http_build_query([
                     </table>
                 </div>
             </div>
+
+            <?php if (!empty($riwayatSnapshotBagiHasil)): ?>
+                <div class="table-section">
+                    <div class="table-header">
+                        <div>
+                            <h2><i class="fas fa-history"></i> Riwayat Perubahan Snapshot</h2>
+                                    <p class="muted">Catatan penguncian, pembukaan kembali, pembatalan Draft, dan penyimpanan ulang untuk periode ini.</p>
+                        </div>
+                    </div>
+                    <div class="table-wrap">
+                        <table class="modern-table">
+                            <thead>
+                                <tr>
+                                    <th>Waktu</th>
+                                    <th>Perubahan</th>
+                                    <th>Konfigurasi</th>
+                                    <th>Total Hak</th>
+                                    <th>Rincian</th>
+                                    <th>Admin</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                <?php foreach ($riwayatSnapshotBagiHasil as $event): ?>
+                                    <?php
+                                    $detailSnapshot = $event['detail_snapshot'] ?? [];
+                                    $barisVersi = $detailSnapshot['snapshot_baru']
+                                        ?? $detailSnapshot['snapshot_sebelum_dibuka']
+                                        ?? $detailSnapshot['snapshot_sebelum_dibatalkan']
+                                        ?? $detailSnapshot['snapshot_sebelumnya_draft']
+                                        ?? [];
+                                    $barisVersiLama = $detailSnapshot['snapshot_sebelumnya_draft'] ?? [];
+                                    $persenVersi = $barisVersi ? (float) ($barisVersi[0]['persen_operasional'] ?? 0) : 0;
+                                    $totalHakVersi = array_sum(array_map(static function (array $row): float {
+                                        return (float) ($row['nominal_bagi_hasil'] ?? 0);
+                                    }, $barisVersi));
+                                    $labelAksiSnapshot = [
+                                        'DIKUNCI' => 'Snapshot dikunci',
+                                        'DIBUKA_KEMBALI' => 'Snapshot dibuka kembali',
+                                        'DIKUNCI_ULANG' => 'Snapshot dikunci ulang',
+                                        'DRAFT_DIBATALKAN' => 'Draft Snapshot dibatalkan',
+                                    ][$event['aksi']] ?? $event['aksi'];
+                                    ?>
+                                    <tr>
+                                        <td><?= htmlspecialchars((string) $event['created_at']); ?></td>
+                                        <td><strong><?= htmlspecialchars($labelAksiSnapshot); ?></strong></td>
+                                        <td><?= number_format($persenVersi, 2, ',', '.'); ?>% operasional · <?= count($barisVersi); ?> penerima</td>
+                                        <td style="text-align:right;"><?= salamRupiah($totalHakVersi); ?></td>
+                                        <td>
+                                            <details>
+                                                <summary style="cursor:pointer;color:var(--primary);font-weight:700;">Lihat rincian</summary>
+                                                <?php if ($barisVersiLama): ?>
+                                                    <div style="margin-top:8px;font-size:12px;"><strong>Sebelum disimpan ulang</strong></div>
+                                                    <?php foreach ($barisVersiLama as $barisLama): ?>
+                                                        <div style="font-size:12px;"><?= htmlspecialchars((string) ($barisLama['nama_penerima'] ?? '-')); ?> — <?= (float) ($barisLama['persentase_bagi_hasil'] ?? 0); ?>% · <?= salamRupiah((float) ($barisLama['nominal_bagi_hasil'] ?? 0)); ?></div>
+                                                    <?php endforeach; ?>
+                                                    <div style="margin-top:8px;font-size:12px;"><strong>Hasil yang dikunci ulang</strong></div>
+                                                <?php endif; ?>
+                                                <?php foreach ($barisVersi as $barisPenerima): ?>
+                                                    <div style="font-size:12px;"><?= htmlspecialchars((string) ($barisPenerima['nama_penerima'] ?? '-')); ?> — <?= (float) ($barisPenerima['persentase_bagi_hasil'] ?? 0); ?>% · <?= salamRupiah((float) ($barisPenerima['nominal_bagi_hasil'] ?? 0)); ?></div>
+                                                <?php endforeach; ?>
+                                            </details>
+                                        </td>
+                                        <td><?= htmlspecialchars((string) ($event['admin_nama'] ?: '-')); ?></td>
+                                    </tr>
+                                <?php endforeach; ?>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            <?php endif; ?>
 
             <!-- TABEL RIWAYAT PEMBAYARAN BAGI HASIL -->
             <div class="table-section">
@@ -2211,6 +2328,9 @@ $exportQuery = http_build_query([
                         <label for="kas_keterangan">Keterangan / Rincian</label>
                         <textarea id="kas_keterangan" name="keterangan" placeholder="Keterangan transaksi..."></textarea>
                     </div>
+                    <div style="padding:9px 11px; border:1px solid #bfdbfe; border-radius:8px; background:#eff6ff; color:#1e40af; font-size:12px;">
+                        Pembayaran bagi hasil yang dicatat lewat tombol <strong>Bayar</strong> sudah otomatis masuk ke jurnal kas. Jangan catat pembayaran yang sama sekali lagi di sini.
+                    </div>
                 </div>
                 <div class="modal-card-foot">
                     <button type="button" class="btn btn-muted" onclick="tutupModal('modalCatatKas')">Batal</button>
@@ -2228,9 +2348,11 @@ $exportQuery = http_build_query([
                 <button type="button" class="modal-card-close" onclick="tutupModal('modalBayarBagiHasil')">&times;</button>
             </div>
             <form id="formBayarBagiHasil" enctype="multipart/form-data" onsubmit="submitBayarBagiHasil(event)">
+                <input type="hidden" id="bayar_bagi_hasil_id" name="bagi_hasil_id" value="">
                 <input type="hidden" id="bayar_konfig_id" name="konfigurasi_id" value="">
                 <input type="hidden" name="periode_awal" value="<?= htmlspecialchars($periodeAwal); ?>">
                 <input type="hidden" name="periode_akhir" value="<?= htmlspecialchars($periodeAkhir); ?>">
+                <input type="hidden" name="filter_mode" value="<?= htmlspecialchars($filterMode); ?>">
                 <div class="modal-card-body">
                     <div class="form-row">
                         <label>Nama Penerima</label>
@@ -2307,12 +2429,12 @@ $exportQuery = http_build_query([
             <form id="formKonfigurasiBagiHasil" onsubmit="submitKonfigurasiBagiHasil(event)">
                 <div class="modal-card-body">
                     <div style="background:#eff6ff; border:1px solid #bfdbfe; padding:10px 14px; border-radius:8px; font-size:12px; color:#1e40af; margin-bottom:16px;">
-                        <i class="fas fa-info-circle"></i> Aturan: Alokasi Biaya Operasional (default 5%) dipotong terlebih dahulu dari penerimaan kotor internet. Sisa pendapatan bersih kemudian dibagi kepada pihak-pihak di bawah ini (total persentase penerima harus tepat 100%).
+                        <i class="fas fa-info-circle"></i> Aturan: Alokasi Biaya Operasional (<?= rtrim(rtrim(number_format($persenAlokasiOperasional, 2, ',', '.'), '0'), ','); ?>%) dipotong terlebih dahulu dari penerimaan kotor internet. Sisa pendapatan bersih kemudian dibagi kepada pihak-pihak di bawah ini (total persentase penerima harus tepat 100%).
                     </div>
 
                     <div class="form-row">
                         <label for="cfg_operasional">Alokasi Biaya Operasional (%)</label>
-                        <input type="number" id="cfg_operasional" name="alokasi_operasional_persen" value="5.00" min="0" max="100" step="0.1" required>
+                        <input type="number" id="cfg_operasional" name="alokasi_operasional_persen" value="<?= number_format($persenAlokasiOperasional, 2, '.', ''); ?>" min="0" max="100" step="0.1" required>
                     </div>
 
                     <div style="font-weight:700; font-size:13px; color:#334155; margin:16px 0 8px;">Daftar Pihak Penerima Bagi Hasil:</div>
@@ -2390,6 +2512,7 @@ $exportQuery = http_build_query([
             { val: 'biaya_operasional', text: 'Biaya Operasional (Perangkat / Listrik / dll)' },
             { val: 'tenaga_freelance', text: 'Upah Tenaga Freelance / Teknisi' },
             { val: 'bagi_hasil_penarik', text: 'Pembayaran Bagi Hasil Penarik / Kolektor' },
+            { val: 'bagi_hasil_internal', text: 'Pembayaran Bagi Hasil Internal' },
             { val: 'pengeluaran_lain', text: 'Pengeluaran Operasional Lainnya' }
         ];
 
@@ -2490,7 +2613,15 @@ $exportQuery = http_build_query([
             }
         }
 
-        function bukaModalBayarBagiHasil(konfigId, namaPenerima, hak, sisa) {
+        function bukaModalBayarBagiHasil(snapshotId, konfigId, namaPenerima, hak, sisa) {
+            const formBayar = document.getElementById('formBayarBagiHasil');
+            if (formBayar) {
+                formBayar.dataset.requestToken = window.crypto && typeof window.crypto.randomUUID === 'function'
+                    ? window.crypto.randomUUID()
+                    : 'pay-' + Date.now() + '-' + Math.random().toString(36).slice(2, 18);
+                delete formBayar.dataset.submitting;
+            }
+            document.getElementById('bayar_bagi_hasil_id').value = snapshotId;
             document.getElementById('bayar_konfig_id').value = konfigId;
             document.getElementById('bayar_penerima_nama').value = namaPenerima;
             document.getElementById('bayar_hak_nominal').value = formatRupiahJS(hak);
@@ -2542,7 +2673,14 @@ $exportQuery = http_build_query([
         async function submitBayarBagiHasil(e) {
             e.preventDefault();
             const form = document.getElementById('formBayarBagiHasil');
+            if (form.dataset.submitting === '1') return;
+            form.dataset.submitting = '1';
             const formData = new FormData(form);
+            const requestToken = form.dataset.requestToken || ('pay-' + Date.now() + '-' + Math.random().toString(36).slice(2, 18));
+            form.dataset.requestToken = requestToken;
+            formData.set('request_token', requestToken);
+            const tombolSubmit = form.querySelector('button[type="submit"]');
+            if (tombolSubmit) tombolSubmit.disabled = true;
 
             Swal.fire({
                 title: 'Mencatat pembayaran...',
@@ -2569,6 +2707,9 @@ $exportQuery = http_build_query([
                 }
             } catch (err) {
                 Swal.fire('Error', 'Gagal menghubungi server.', 'error');
+            } finally {
+                delete form.dataset.submitting;
+                if (tombolSubmit) tombolSubmit.disabled = false;
             }
         }
 
@@ -2620,14 +2761,28 @@ $exportQuery = http_build_query([
         }
 
         async function simpanSnapshotBagiHasil() {
+            if ('<?= htmlspecialchars($filterMode, ENT_QUOTES); ?>' !== 'periode') {
+                Swal.fire('Pilih Periode Bulan', 'Snapshot disimpan berdasarkan periode tagihan, bukan tanggal pembayaran.', 'info');
+                return;
+            }
             const conf = await Swal.fire({
-                title: 'Kunci / Simpan Snapshot?',
-                text: 'Perhitungan bagi hasil periode ini akan disimpan sebagai catatan resmi dalam sistem.',
-                icon: 'question',
+                title: <?= !empty($hitungBagiHasil['snapshot_draft']) ? "'Simpan Ulang Snapshot?'" : "'Konfirmasi Snapshot'"; ?>,
+                text: <?= json_encode(
+                    'Periode: ' . $periodeLabel . "\n"
+                    . 'Pendapatan internet lunas: ' . salamRupiah((float) $hitungBagiHasil['pemasukan_kotor']) . "\n"
+                    . 'Operasional (' . rtrim(rtrim(number_format((float) $hitungBagiHasil['persen_operasional'], 2, ',', '.'), '0'), ',') . '%): ' . salamRupiah((float) $hitungBagiHasil['alokasi_operasional']) . "\n"
+                    . 'Dasar bersih bagi hasil: ' . salamRupiah((float) $hitungBagiHasil['dasar_bersih']) . "\n"
+                    . 'Rincian hak penerima:' . "\n"
+                    . implode("\n", array_map(static function (array $item): string {
+                        return '- ' . $item['nama_penerima'] . ' (' . $item['persentase'] . '%): ' . salamRupiah((float) $item['nominal_bagi_hasil']);
+                    }, $hitungBagiHasil['items'])),
+                    JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP
+                ); ?>,
+                icon: 'info',
                 showCancelButton: true,
                 confirmButtonColor: '#3498db',
                 cancelButtonColor: '#718096',
-                confirmButtonText: 'Ya, Simpan',
+                confirmButtonText: 'Kunci Snapshot',
                 cancelButtonText: 'Batal'
             });
 
@@ -2645,7 +2800,8 @@ $exportQuery = http_build_query([
                     headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
                     body: new URLSearchParams({
                         periode_awal: '<?= htmlspecialchars($periodeAwal); ?>',
-                        periode_akhir: '<?= htmlspecialchars($periodeAkhir); ?>'
+                        periode_akhir: '<?= htmlspecialchars($periodeAkhir); ?>',
+                        filter_mode: '<?= htmlspecialchars($filterMode); ?>'
                     })
                 });
                 const data = await res.json();
@@ -2653,12 +2809,110 @@ $exportQuery = http_build_query([
                     Swal.fire({
                         icon: 'success',
                         title: 'Snapshot Tersimpan',
-                        text: 'Data bagi hasil periode ini berhasil disimpan!',
+                        text: 'Perhitungan periode ini berhasil dikunci. Perubahan konfigurasi tidak mengubah snapshot ini.',
                         timer: 1500,
                         showConfirmButton: false
                     }).then(() => location.reload());
                 } else {
                     Swal.fire('Gagal', data.message || 'Gagal menyimpan snapshot.', 'error');
+                }
+            } catch (err) {
+                Swal.fire('Error', 'Gagal menghubungi server.', 'error');
+            }
+        }
+
+        async function bukaKembaliSnapshotBagiHasil() {
+            if ('<?= htmlspecialchars($filterMode, ENT_QUOTES); ?>' !== 'periode') {
+                Swal.fire('Pilih Periode Bulan', 'Snapshot hanya dapat dibuka kembali melalui filter Periode Bulan.', 'info');
+                return;
+            }
+            const conf = await Swal.fire({
+                title: 'Buka kembali snapshot?',
+                text: 'Periode <?= htmlspecialchars($periodeLabel, ENT_QUOTES); ?> akan menjadi Draft dan dihitung ulang memakai konfigurasi terbaru. Tindakan ini hanya tersedia jika belum ada pembayaran bagi hasil.',
+                icon: 'warning',
+                showCancelButton: true,
+                confirmButtonColor: '#d97706',
+                cancelButtonColor: '#718096',
+                confirmButtonText: 'Buka Kembali',
+                cancelButtonText: 'Batal'
+            });
+            if (!conf.isConfirmed) return;
+
+            Swal.fire({
+                title: 'Memeriksa pembayaran...',
+                allowOutsideClick: false,
+                didOpen: () => Swal.showLoading()
+            });
+            try {
+                const res = await fetch('api_keuangan_bagihasil.php?action=buka_kembali_snapshot', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+                    body: new URLSearchParams({
+                        periode_awal: '<?= htmlspecialchars($periodeAwal); ?>',
+                        periode_akhir: '<?= htmlspecialchars($periodeAkhir); ?>',
+                        filter_mode: '<?= htmlspecialchars($filterMode); ?>'
+                    })
+                });
+                const data = await res.json();
+                if (data.success) {
+                    Swal.fire({
+                        icon: 'success',
+                        title: 'Snapshot Dibuka Kembali',
+                        text: data.message,
+                        timer: 1500,
+                        showConfirmButton: false
+                    }).then(() => location.reload());
+                } else {
+                    Swal.fire('Tidak dapat dibuka', data.message || 'Snapshot tidak dapat dibuka kembali.', 'warning');
+                }
+            } catch (err) {
+                Swal.fire('Error', 'Gagal menghubungi server.', 'error');
+            }
+        }
+
+        async function batalkanDraftSnapshotBagiHasil() {
+            if ('<?= htmlspecialchars($filterMode, ENT_QUOTES); ?>' !== 'periode') {
+                Swal.fire('Pilih Periode Bulan', 'Draft Snapshot hanya dapat dibatalkan melalui filter Periode Bulan.', 'info');
+                return;
+            }
+            const conf = await Swal.fire({
+                title: 'Batalkan Draft Snapshot?',
+                text: 'Draft periode <?= htmlspecialchars($periodeLabel, ENT_QUOTES); ?> akan dikeluarkan dari daftar Snapshot aktif. Detail Draft tetap tersimpan di riwayat, dan rentangnya bisa dipakai untuk Snapshot baru.',
+                icon: 'warning',
+                showCancelButton: true,
+                confirmButtonColor: '#b42318',
+                cancelButtonColor: '#718096',
+                confirmButtonText: 'Ya, Batalkan Draft',
+                cancelButtonText: 'Kembali'
+            });
+            if (!conf.isConfirmed) return;
+
+            Swal.fire({
+                title: 'Membatalkan Draft...',
+                allowOutsideClick: false,
+                didOpen: () => Swal.showLoading()
+            });
+            try {
+                const res = await fetch('api_keuangan_bagihasil.php?action=batalkan_draft_snapshot', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+                    body: new URLSearchParams({
+                        periode_awal: '<?= htmlspecialchars($periodeAwal); ?>',
+                        periode_akhir: '<?= htmlspecialchars($periodeAkhir); ?>',
+                        filter_mode: '<?= htmlspecialchars($filterMode); ?>'
+                    })
+                });
+                const data = await res.json();
+                if (data.success) {
+                    Swal.fire({
+                        icon: 'success',
+                        title: 'Draft Dibatalkan',
+                        text: data.message,
+                        timer: 1500,
+                        showConfirmButton: false
+                    }).then(() => location.reload());
+                } else {
+                    Swal.fire('Tidak dapat dibatalkan', data.message || 'Draft Snapshot tidak dapat dibatalkan.', 'warning');
                 }
             } catch (err) {
                 Swal.fire('Error', 'Gagal menghubungi server.', 'error');

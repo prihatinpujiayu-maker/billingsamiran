@@ -254,7 +254,10 @@ $maxOutstanding = max(1, ...array_map(fn($r)=>(float)$r['value'], $outstanding ?
         .column-chart-fit{width:100%;min-width:0!important}
         .detail-table-wrap{width:100%;max-width:100%;overscroll-behavior:contain}
         .modal{min-width:0;max-width:calc(100vw - 36px)}
-        .modal-body{min-width:0;overscroll-behavior:contain}
+        .modal-body{flex:1 1 auto;min-width:0;min-height:0;overflow-y:auto;overscroll-behavior-y:contain}
+        /* Hindari nested scroll container: wheel/two-finger scroll harus naik ke modal-body. */
+        .detail-table-wrap{overflow:visible;overscroll-behavior:auto}
+        body.modal-open{touch-action:auto}
         .detail-summary{display:grid;grid-template-columns:repeat(auto-fit,minmax(145px,1fr));gap:8px;width:100%}
         .summary-pill{min-width:0;margin:0}
         .summary-pill b{overflow-wrap:anywhere}
@@ -556,7 +559,7 @@ $maxOutstanding = max(1, ...array_map(fn($r)=>(float)$r['value'], $outstanding ?
                         <label>Dari Periode</label>
                         <div class="period-selects">
                             <select name="bulan_awal" aria-label="Pilih bulan awal">
-                                <?php foreach ($bulanOptions as $bulanValue => $bulanName): ?><option value="<?= $bulanValue ?>" <?= $range['bulan_awal'] === $bulanValue ? 'selected' : '' ?>><?= htmlspecialchars($bulanName) ?></option><?php endforeach; ?>
+                                <?php foreach ($bulanOptions as $bulanValue => $bulanName): ?><option value="<?= sprintf('%02d', (int) $bulanValue) ?>" <?= (int) $range['bulan_awal'] === (int) $bulanValue ? 'selected' : '' ?>><?= htmlspecialchars($bulanName) ?></option><?php endforeach; ?>
                             </select>
                             <input type="number" name="tahun_awal" aria-label="Pilih tahun awal" min="1000" max="9998" step="1" value="<?= (int) $range['tahun_awal'] ?>">
                         </div>
@@ -571,7 +574,7 @@ $maxOutstanding = max(1, ...array_map(fn($r)=>(float)$r['value'], $outstanding ?
                         <label>Sampai Periode</label>
                         <div class="period-selects">
                             <select name="bulan_akhir" aria-label="Pilih bulan akhir">
-                                <?php foreach ($bulanOptions as $bulanValue => $bulanName): ?><option value="<?= $bulanValue ?>" <?= $range['bulan_akhir'] === $bulanValue ? 'selected' : '' ?>><?= htmlspecialchars($bulanName) ?></option><?php endforeach; ?>
+                                <?php foreach ($bulanOptions as $bulanValue => $bulanName): ?><option value="<?= sprintf('%02d', (int) $bulanValue) ?>" <?= (int) $range['bulan_akhir'] === (int) $bulanValue ? 'selected' : '' ?>><?= htmlspecialchars($bulanName) ?></option><?php endforeach; ?>
                             </select>
                             <input type="number" name="tahun_akhir" aria-label="Pilih tahun akhir" min="1000" max="9998" step="1" value="<?= (int) $range['tahun_akhir'] ?>">
                         </div>
@@ -597,7 +600,7 @@ $maxOutstanding = max(1, ...array_map(fn($r)=>(float)$r['value'], $outstanding ?
                     <a class="btn btn-reset" href="analitik_salam.php"><i class="fas fa-rotate-left" style="margin-right:6px"></i> Reset</a>
                     <button class="btn btn-export-all" type="button" data-export-all title="Unduh semua hasil analitik beserta rinciannya dalam satu file Excel"><i class="fas fa-file-excel"></i> Export Semua Analitik</button>
                 </div>
-                <div class="date-filter-note <?= $range['filter_tipe']==='tanggal'?'':'filter-field-hidden' ?>" data-filter-tanggal-note>Rentang tanggal mengikuti tanggal pembayaran yang dipilih. Pembayaran di luar rentang tidak dihitung sebagai pembayaran pada hasil analitik.</div>
+                <div class="date-filter-note <?= $range['filter_tipe']==='tanggal'?'':'filter-field-hidden' ?>" data-filter-tanggal-note>Rentang tanggal memakai tanggal pembayaran aktual. Tagihan yang dibayar dalam rentang tetap muncul meski periode tagihannya berbeda; grafik dikelompokkan menurut periode tagihan.</div>
             </div>
         </form>
     </div>
@@ -623,7 +626,7 @@ $maxOutstanding = max(1, ...array_map(fn($r)=>(float)$r['value'], $outstanding ?
 
     <div class="analytics-grid">
         <section class="panel">
-            <div class="panel-head"><div><h3>Perkembangan Pembayaran</h3></div><i class="fas fa-chart-line" style="color:#3498db"></i></div>
+            <div class="panel-head"><div><h3>Perkembangan Pembayaran</h3><?php if ($range['filter_tipe'] === 'tanggal'): ?><div class="panel-sub">Grafik dikelompokkan berdasarkan periode tagihan.</div><?php endif; ?></div><i class="fas fa-chart-line" style="color:#3498db"></i></div>
             <div class="chart-area trend-scroll">
                 <?php if (!$points): ?><div class="empty">Belum ada data pada rentang ini.</div><?php else: ?>
                 <svg class="trend-svg" viewBox="0 0 <?= $trendWidth ?> <?= $trendHeight ?>" <?= $trendRenderMinWidth > 0 ? 'style="min-width:' . (int)$trendRenderMinWidth . 'px"' : '' ?> aria-label="Perkembangan pembayaran">
@@ -897,8 +900,18 @@ $maxOutstanding = max(1, ...array_map(fn($r)=>(float)$r['value'], $outstanding ?
 
     const map = L.map(mapNode, {
         zoomControl: true,
-        scrollWheelZoom: false
+        scrollWheelZoom: true,
+        touchZoom: true
     }).setView([-7.50462, 110.46855], 14);
+
+    // Touchpad pinch usually arrives in Chrome as Ctrl+wheel. Let Leaflet
+    // zoom only for that gesture, while ordinary two-finger scroll continues
+    // scrolling the page instead of zooming the map.
+    mapNode.addEventListener('wheel', event => {
+        if (!event.ctrlKey && !event.metaKey) {
+            event.stopImmediatePropagation();
+        }
+    }, {capture: true});
 
     L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
         maxZoom: 19,

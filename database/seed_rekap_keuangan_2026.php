@@ -1,5 +1,17 @@
 <?php
-require 'db_salam.php';
+$seedDatabase = (string) getenv('BILLING_SAMIRAN_DB_NAME');
+if (!preg_match('/^billing_samiran_rekap_test(?:_[a-z0-9]+)+$/i', $seedDatabase)) {
+    http_response_code(403);
+    exit("Seed keuangan diblokir. Atur BILLING_SAMIRAN_DB_NAME ke database khusus billing_samiran_rekap_test sebelum menjalankan script.\n");
+}
+
+require_once __DIR__ . '/../db_salam.php';
+$databaseResult = $koneksi->query('SELECT DATABASE() AS db_name');
+$connectedDatabase = $databaseResult ? (string) ($databaseResult->fetch_assoc()['db_name'] ?? '') : '';
+if ($connectedDatabase !== $seedDatabase) {
+    http_response_code(403);
+    exit("Seed keuangan diblokir karena database aktif tidak cocok dengan database testing yang diizinkan.\n");
+}
 
 $transactions = [
     // JANUARI 2026

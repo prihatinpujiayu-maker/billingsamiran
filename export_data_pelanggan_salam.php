@@ -489,10 +489,10 @@ if ($ids) {
     $statusBayarSql = in_array($statusBayar, ['Lunas', 'Belum Lunas'], true)
         ? ' AND x.status_bayar = ?' : '';
     $currentRangeSql = $filterMode === 'tanggal_bayar'
-        ? 'p.tanggal_bayar BETWEEN ? AND ?'
+        ? 'p.tanggal_bayar >= ? AND p.tanggal_bayar < DATE_ADD(?, INTERVAL 1 DAY)'
         : "DATE_FORMAT(p.waktu,'%Y-%m') BETWEEN ? AND ?";
     $historyRangeSql = $filterMode === 'tanggal_bayar'
-        ? 't.tanggal_bayar BETWEEN ? AND ?'
+        ? 't.tanggal_bayar >= ? AND t.tanggal_bayar < DATE_ADD(?, INTERVAL 1 DAY)'
         : "DATE_FORMAT(t.periode,'%Y-%m') BETWEEN ? AND ?";
     $sql = "SELECT * FROM (
         SELECT p.id pelanggan_id, p.id_pelanggan, p.nama, p.alamat, p.waktu periode,
