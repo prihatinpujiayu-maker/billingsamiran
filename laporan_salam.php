@@ -13,6 +13,11 @@ $bulanOptions = [
     '09' => 'September', '10' => 'Oktober', '11' => 'November', '12' => 'Desember',
 ];
 
+$activeTab = trim((string) ($_GET['tab'] ?? 'billing'));
+if (!in_array($activeTab, ['billing', 'keuangan', 'bagihasil'], true)) {
+    $activeTab = 'billing';
+}
+
 if (!function_exists('salamBindParams')) {
     function salamBindParams(mysqli_stmt $stmt, string $types, array &$params): void {
         $refs = [];
@@ -30,25 +35,31 @@ if (!function_exists('numberPlain')) {
     }
 }
 
-$filterMode = trim((string) ($_GET['filter_mode'] ?? 'periode'));
+$filterSudahDiterapkan = isset($_GET['filter_diterapkan']) && (string) $_GET['filter_diterapkan'] === '1';
+$filterMode = $activeTab === 'bagihasil' && !$filterSudahDiterapkan
+    ? 'periode'
+    : trim((string) ($_GET['filter_mode'] ?? 'periode'));
 if (!in_array($filterMode, ['periode', 'tanggal_bayar'], true)) {
     $filterMode = 'periode';
 }
 
 $defaultPeriodeAkhir = date('Y-m');
-$defaultPeriodeAwal = substr($defaultPeriodeAkhir, 0, 4) . '-01';
+$defaultPeriodeAwal = $activeTab === 'bagihasil'
+    ? $defaultPeriodeAkhir
+    : substr($defaultPeriodeAkhir, 0, 4) . '-01';
 
-$rawBulanAwal = trim($_GET['bulan_awal'] ?? substr($defaultPeriodeAwal, 5, 2));
-$rawTahunAwal = trim($_GET['tahun_awal'] ?? substr($defaultPeriodeAwal, 0, 4));
-$rawBulanAkhir = trim($_GET['bulan_akhir'] ?? substr($defaultPeriodeAkhir, 5, 2));
-$rawTahunAkhir = trim($_GET['tahun_akhir'] ?? substr($defaultPeriodeAkhir, 0, 4));
+$gunakanFilterPeriodeRequest = $activeTab !== 'bagihasil' || $filterSudahDiterapkan;
+$rawBulanAwal = trim(($gunakanFilterPeriodeRequest ? ($_GET['bulan_awal'] ?? null) : null) ?? substr($defaultPeriodeAwal, 5, 2));
+$rawTahunAwal = trim(($gunakanFilterPeriodeRequest ? ($_GET['tahun_awal'] ?? null) : null) ?? substr($defaultPeriodeAwal, 0, 4));
+$rawBulanAkhir = trim(($gunakanFilterPeriodeRequest ? ($_GET['bulan_akhir'] ?? null) : null) ?? substr($defaultPeriodeAkhir, 5, 2));
+$rawTahunAkhir = trim(($gunakanFilterPeriodeRequest ? ($_GET['tahun_akhir'] ?? null) : null) ?? substr($defaultPeriodeAkhir, 0, 4));
 
-if (!array_key_exists('bulan_awal', $_GET) && !array_key_exists('tahun_awal', $_GET)
+if ($gunakanFilterPeriodeRequest && !array_key_exists('bulan_awal', $_GET) && !array_key_exists('tahun_awal', $_GET)
     && preg_match('/^(\d{4})-(0[1-9]|1[0-2])$/', trim((string) ($_GET['periode_awal'] ?? '')), $periodeParts)) {
     $rawTahunAwal = $periodeParts[1];
     $rawBulanAwal = $periodeParts[2];
 }
-if (!array_key_exists('bulan_akhir', $_GET) && !array_key_exists('tahun_akhir', $_GET)
+if ($gunakanFilterPeriodeRequest && !array_key_exists('bulan_akhir', $_GET) && !array_key_exists('tahun_akhir', $_GET)
     && preg_match('/^(\d{4})-(0[1-9]|1[0-2])$/', trim((string) ($_GET['periode_akhir'] ?? '')), $periodeParts)) {
     $rawTahunAkhir = $periodeParts[1];
     $rawBulanAkhir = $periodeParts[2];
@@ -353,11 +364,6 @@ if ($perPage === 'all') {
     $showingTo = min($offset + $perPage, $totalRows);
 }
 
-$activeTab = trim((string) ($_GET['tab'] ?? 'billing'));
-if (!in_array($activeTab, ['billing', 'keuangan', 'bagihasil'], true)) {
-    $activeTab = 'billing';
-}
-
 $filterParams = [
     'tab' => $activeTab,
     'filter_mode' => $filterMode,
@@ -373,12 +379,26 @@ $filterParams = [
     'search' => $search,
     'per_page' => $perPage,
 ];
+if ($activeTab === 'bagihasil' && $filterSudahDiterapkan) {
+    $filterParams['filter_diterapkan'] = '1';
+}
 $pageUrl = function (int $page) use ($filterParams): string {
     return 'laporan_salam.php?' . http_build_query(array_merge($filterParams, ['page' => $page]));
 };
 
-$tabUrl = function (string $tabName) use ($filterParams): string {
-    return 'laporan_salam.php?' . http_build_query(array_merge($filterParams, ['tab' => $tabName, 'page' => 1]));
+$tabUrl = function (string $tabName) use ($filterParams, $activeTab): string {
+    $params = array_merge($filterParams, ['tab' => $tabName, 'page' => 1]);
+    if ($tabName === 'bagihasil' && $activeTab !== 'bagihasil') {
+        $periodeBerjalan = date('Y-m');
+        $bulanBerjalan = substr($periodeBerjalan, 5, 2);
+        $tahunBerjalan = substr($periodeBerjalan, 0, 4);
+        $params['filter_mode'] = 'periode';
+        $params['bulan_awal'] = $bulanBerjalan;
+        $params['tahun_awal'] = $tahunBerjalan;
+        $params['bulan_akhir'] = $bulanBerjalan;
+        $params['tahun_akhir'] = $tahunBerjalan;
+    }
+    return 'laporan_salam.php?' . http_build_query($params);
 };
 
 // Data Rekapitulasi Keuangan & Bagi Hasil Internal
@@ -813,6 +833,18 @@ $exportQuery = http_build_query([
 
         .modern-table tbody tr:nth-child(even) td { background: #fbfdff; }
         .modern-table tbody tr:hover td { background: #f3f8fe; }
+
+        .snapshot-history-details { max-width: 340px; font-size: 11px; }
+        .snapshot-history-details summary { cursor: pointer; color: var(--primary); font-weight: 700; }
+        .snapshot-detail-section { margin-top: 8px; }
+        .snapshot-detail-section + .snapshot-detail-section { padding-top: 7px; border-top: 1px solid var(--light-gray); }
+        .snapshot-detail-section-title { margin-bottom: 5px; color: var(--gray); font-size: 10px; font-weight: 700; }
+        .snapshot-detail-list { display: grid; gap: 5px; }
+        .snapshot-detail-row { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 2px 10px; }
+        .snapshot-detail-person { display: flex; flex: 1 1 140px; min-width: 0; justify-content: space-between; gap: 8px; }
+        .snapshot-detail-name { min-width: 0; overflow-wrap: anywhere; }
+        .snapshot-detail-share { flex: 0 0 auto; color: var(--gray); white-space: nowrap; }
+        .snapshot-detail-amount { flex: 0 0 auto; color: var(--dark); text-align: right; white-space: nowrap; }
 
         .id-pill {
             display: inline-block;
@@ -1500,6 +1532,9 @@ $exportQuery = http_build_query([
             <form method="get" id="filterForm">
                 <input type="hidden" name="tab" value="<?= htmlspecialchars($activeTab); ?>">
                 <input type="hidden" name="page" value="1">
+                <?php if ($activeTab === 'bagihasil'): ?>
+                    <input type="hidden" name="filter_diterapkan" value="1">
+                <?php endif; ?>
                 <div class="filter-grid" style="<?= $activeTab !== 'billing' ? 'grid-template-columns: 1fr 1.3fr 1.3fr auto;' : ''; ?>">
                     <div>
                         <label for="filter_mode">Filter Berdasarkan</label>
@@ -1976,7 +2011,7 @@ $exportQuery = http_build_query([
                         <?php endif; ?>
                     <?php else: ?>
                         <button type="button" class="btn btn-primary" onclick="simpanSnapshotBagiHasil()" <?= ($filterMode !== 'periode' || !empty($hitungBagiHasil['snapshot_conflict'])) ? 'disabled title="Pilih Periode Bulan tanpa rentang snapshot yang beririsan."' : ''; ?>>
-                            <i class="fas fa-lock"></i> <?= !empty($hitungBagiHasil['snapshot_draft']) ? 'Simpan Ulang Snapshot' : 'Kunci / Simpan Snapshot Periode'; ?>
+                            <i class="fas fa-lock"></i> <?= !empty($hitungBagiHasil['snapshot_draft']) ? 'Simpan Ulang Perhitungan' : 'Simpan Perhitungan Bulanan'; ?>
                         </button>
                     <?php endif; ?>
                     <a class="btn btn-excel" href="export_laporan_salam.php?format=excel&type=bagihasil&<?= htmlspecialchars($exportQuery); ?>">
@@ -2179,18 +2214,40 @@ $exportQuery = http_build_query([
                                         <td><?= number_format($persenVersi, 2, ',', '.'); ?>% operasional · <?= count($barisVersi); ?> penerima</td>
                                         <td style="text-align:right;"><?= salamRupiah($totalHakVersi); ?></td>
                                         <td>
-                                            <details>
-                                                <summary style="cursor:pointer;color:var(--primary);font-weight:700;">Lihat rincian</summary>
+                                            <details class="snapshot-history-details">
+                                                <summary>Detail</summary>
                                                 <?php if ($barisVersiLama): ?>
-                                                    <div style="margin-top:8px;font-size:12px;"><strong>Sebelum disimpan ulang</strong></div>
-                                                    <?php foreach ($barisVersiLama as $barisLama): ?>
-                                                        <div style="font-size:12px;"><?= htmlspecialchars((string) ($barisLama['nama_penerima'] ?? '-')); ?> — <?= (float) ($barisLama['persentase_bagi_hasil'] ?? 0); ?>% · <?= salamRupiah((float) ($barisLama['nominal_bagi_hasil'] ?? 0)); ?></div>
-                                                    <?php endforeach; ?>
-                                                    <div style="margin-top:8px;font-size:12px;"><strong>Hasil yang dikunci ulang</strong></div>
+                                                    <div class="snapshot-detail-section">
+                                                        <div class="snapshot-detail-section-title">Sebelum simpan ulang</div>
+                                                        <div class="snapshot-detail-list">
+                                                            <?php foreach ($barisVersiLama as $barisLama): ?>
+                                                                <div class="snapshot-detail-row">
+                                                                    <span class="snapshot-detail-person">
+                                                                        <span class="snapshot-detail-name"><?= htmlspecialchars((string) ($barisLama['nama_penerima'] ?? '-')); ?></span>
+                                                                        <span class="snapshot-detail-share"><?= (float) ($barisLama['persentase_bagi_hasil'] ?? 0); ?>%</span>
+                                                                    </span>
+                                                                    <strong class="snapshot-detail-amount"><?= salamRupiah((float) ($barisLama['nominal_bagi_hasil'] ?? 0)); ?></strong>
+                                                                </div>
+                                                            <?php endforeach; ?>
+                                                        </div>
+                                                    </div>
+                                                    <div class="snapshot-detail-section">
+                                                        <div class="snapshot-detail-section-title">Setelah simpan ulang</div>
+                                                        <div class="snapshot-detail-list">
                                                 <?php endif; ?>
                                                 <?php foreach ($barisVersi as $barisPenerima): ?>
-                                                    <div style="font-size:12px;"><?= htmlspecialchars((string) ($barisPenerima['nama_penerima'] ?? '-')); ?> — <?= (float) ($barisPenerima['persentase_bagi_hasil'] ?? 0); ?>% · <?= salamRupiah((float) ($barisPenerima['nominal_bagi_hasil'] ?? 0)); ?></div>
+                                                    <div class="snapshot-detail-row">
+                                                        <span class="snapshot-detail-person">
+                                                            <span class="snapshot-detail-name"><?= htmlspecialchars((string) ($barisPenerima['nama_penerima'] ?? '-')); ?></span>
+                                                            <span class="snapshot-detail-share"><?= (float) ($barisPenerima['persentase_bagi_hasil'] ?? 0); ?>%</span>
+                                                        </span>
+                                                        <strong class="snapshot-detail-amount"><?= salamRupiah((float) ($barisPenerima['nominal_bagi_hasil'] ?? 0)); ?></strong>
+                                                    </div>
                                                 <?php endforeach; ?>
+                                                <?php if ($barisVersiLama): ?>
+                                                        </div>
+                                                    </div>
+                                                <?php endif; ?>
                                             </details>
                                         </td>
                                         <td><?= htmlspecialchars((string) ($event['admin_nama'] ?: '-')); ?></td>

@@ -1116,7 +1116,7 @@ function salamGetRiwayatPembayaranBagiHasil(mysqli $koneksi): array
                    b.nama_penerima, b.peran, b.periode_awal, b.periode_akhir, b.persentase_bagi_hasil
             FROM pembayaran_bagi_hasil_salam p
             LEFT JOIN bagi_hasil_periode_salam b ON b.id = p.bagi_hasil_id
-            ORDER BY p.tanggal_bayar DESC, p.id DESC";
+            ORDER BY p.tanggal_bayar ASC, p.id ASC";
     
     $stmt = $koneksi->prepare($sql);
     if ($stmt) {
