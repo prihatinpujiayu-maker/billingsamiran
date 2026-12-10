@@ -1,6 +1,6 @@
 <?php
 
-require_once __DIR__ . '/salam_bootstrap.php';
+require_once __DIR__ . '/samiran_bootstrap.php';
 
 function salamBiayaInstalasiTersedia(mysqli $koneksi): bool
 {

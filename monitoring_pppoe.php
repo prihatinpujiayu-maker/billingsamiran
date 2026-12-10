@@ -1,6 +1,6 @@
 <?php
 session_start();
-require_once __DIR__ . '/helpers_salam.php';
+require_once __DIR__ . '/helpers_samiran.php';
 salamRequireLogin();
 $pppoeManualCsrf = $_SESSION['pppoe_manual_csrf'] ?? bin2hex(random_bytes(24));
 $_SESSION['pppoe_manual_csrf'] = $pppoeManualCsrf;
@@ -33,7 +33,7 @@ $_SESSION['pppoe_manual_csrf'] = $pppoeManualCsrf;
     <h1><i class="fas fa-map-location-dot"></i> Monitoring PPPoE <span class="readonly"><i class="fas fa-eye"></i> READ ONLY</span></h1>
     <div class="header-actions">
         <span class="chip"><i class="fas fa-user-circle"></i> <?= htmlspecialchars((string) ($_SESSION['username'] ?? '')); ?></span>
-        <a class="btn" href="dashboard_salam.php"><i class="fas fa-arrow-left"></i> Dashboard Billing</a>
+        <a class="btn" href="dashboard_billing_samiran.php"><i class="fas fa-arrow-left"></i> Dashboard Billing</a>
     </div>
 </div>
 <div class="page">

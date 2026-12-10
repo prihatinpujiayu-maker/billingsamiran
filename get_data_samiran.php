@@ -2,9 +2,9 @@
 if (session_status() === PHP_SESSION_NONE) {
     session_start();
 }
-require_once __DIR__ . '/db_salam.php';
-require_once __DIR__ . '/salam_bootstrap.php';
-require_once __DIR__ . '/config_salam.php';
+require_once __DIR__ . '/db_samiran.php';
+require_once __DIR__ . '/samiran_bootstrap.php';
+require_once __DIR__ . '/config_samiran.php';
 require_once __DIR__ . '/tagihan_periode_helper.php';
 require_once __DIR__ . '/riwayat_paket_helper.php';
 require_once __DIR__ . '/diskon_helper.php';
@@ -59,7 +59,7 @@ $sourceSql = "
         p.nomor_invoice,
         NULL AS history_id,
         'berjalan' AS sumber_data
-    FROM pelanggan_salam p
+    FROM pelanggan_samiran p
     WHERE " . ($isCustomerDirectoryFilter ? "1=1" : ($isYear2025 ? "1=0" : "p.waktu >= '{$periodeMulai}' AND p.waktu < '{$periodeSelesai}'")) . "
 
     UNION ALL
@@ -87,10 +87,10 @@ $sourceSql = "
         t.nomor_invoice,
         t.id AS history_id,
         'riwayat' AS sumber_data
-    FROM tagihan_salam t
-    LEFT JOIN pelanggan_salam p ON p.id=t.pelanggan_id
+    FROM tagihan_samiran t
+    LEFT JOIN pelanggan_samiran p ON p.id=t.pelanggan_id
     WHERE " . ($isCustomerDirectoryFilter ? "1=0" : ($isYear2025 ? "YEAR(t.periode) = 2025" : "t.periode >= '{$periodeMulai}' AND t.periode < '{$periodeSelesai}' AND NOT EXISTS (
-          SELECT 1 FROM pelanggan_salam p2
+          SELECT 1 FROM pelanggan_samiran p2
           WHERE p2.id=t.pelanggan_id
             AND DATE_FORMAT(p2.waktu,'%Y-%m')=DATE_FORMAT(t.periode,'%Y-%m')
       )")) . "
@@ -116,13 +116,13 @@ if ($targetCustomer > 0) {
         OR q.alamat LIKE '%{$escaped}%'
         OR q.detail_alamat LIKE '%{$escaped}%'
         OR EXISTS (
-            SELECT 1 FROM diskon_pelanggan_salam dps 
+            SELECT 1 FROM diskon_pelanggan_samiran dps 
             WHERE dps.pelanggan_id = q.pelanggan_id 
               AND " . ($isYearFilter ? "dps.periode LIKE '{$periodeYear}%'" : "dps.periode = '{$periodeEsc}'") . "
               AND (dps.keterangan LIKE '%{$escaped}%' OR 'diskon' LIKE '%{$escaped}%' OR 'disk' LIKE '%{$escaped}%')
         )
         OR EXISTS (
-            SELECT 1 FROM riwayat_paket_salam rps 
+            SELECT 1 FROM riwayat_paket_samiran rps 
             WHERE rps.pelanggan_id = q.pelanggan_id 
               AND {$riwayatValid}
               AND (rps.jenis_perubahan LIKE '%{$escaped}%' OR rps.alasan LIKE '%{$escaped}%' OR 'upgrade' LIKE '%{$escaped}%' OR 'downgrade' LIKE '%{$escaped}%')
@@ -136,15 +136,15 @@ if ($filter === 'lunas') {
 } elseif ($filter === 'aktif') {
     $conditions[] = "LOWER(TRIM(COALESCE(q.status_pelanggan,'')))='aktif'";
 } elseif ($filter === 'tidak aktif') {
-    // Kartu status menghitung semua pelanggan dari tabel pelanggan_salam,
+    // Kartu status menghitung semua pelanggan dari tabel pelanggan_samiran,
     // jadi daftar ini juga harus lintas periode dan menormalkan spasi/huruf.
     $conditions[] = "LOWER(TRIM(COALESCE(q.status_pelanggan,'')))='tidak aktif'";
 } elseif ($filter === 'diskon') {
-    $conditions[] = "EXISTS (SELECT 1 FROM diskon_pelanggan_salam dps WHERE dps.pelanggan_id = q.pelanggan_id AND " . ($isYearFilter ? "dps.periode LIKE '{$periodeYear}%'" : "dps.periode = '{$periodeEsc}'") . ")";
+    $conditions[] = "EXISTS (SELECT 1 FROM diskon_pelanggan_samiran dps WHERE dps.pelanggan_id = q.pelanggan_id AND " . ($isYearFilter ? "dps.periode LIKE '{$periodeYear}%'" : "dps.periode = '{$periodeEsc}'") . ")";
 } elseif ($filter === 'upgrade') {
-    $conditions[] = "EXISTS (SELECT 1 FROM riwayat_paket_salam rps WHERE rps.pelanggan_id = q.pelanggan_id AND rps.tarif_baru > rps.tarif_lama)";
+    $conditions[] = "EXISTS (SELECT 1 FROM riwayat_paket_samiran rps WHERE rps.pelanggan_id = q.pelanggan_id AND rps.tarif_baru > rps.tarif_lama)";
 } elseif ($filter === 'downgrade') {
-    $conditions[] = "EXISTS (SELECT 1 FROM riwayat_paket_salam rps WHERE rps.pelanggan_id = q.pelanggan_id AND rps.tarif_baru < rps.tarif_lama)";
+    $conditions[] = "EXISTS (SELECT 1 FROM riwayat_paket_samiran rps WHERE rps.pelanggan_id = q.pelanggan_id AND rps.tarif_baru < rps.tarif_lama)";
 }
 $where = ' WHERE ' . implode(' AND ', $conditions);
 
@@ -396,7 +396,7 @@ ob_start();
 <button type="button" class="action-btn btn-tagihan" onclick="Swal.fire({icon:'warning',title:'Nomor WhatsApp belum valid',text:'Isi nomor pelanggan dengan format 08..., +62..., atau 62... terlebih dahulu.'})">Kirim Tagihan</button>
 <?php endif; ?>
 <button class="action-btn btn-resi" onclick="sendReceipt(<?= $pelangganId; ?>, '<?= esc($wa); ?>', '<?= $statusBayar; ?>', '<?= esc($rowPeriode); ?>', <?= $historyId; ?>)">Kirim Resi</button>
-<button class="action-btn btn-print" onclick="window.open('nota_salam.php?id=<?= $pelangganId; ?>&periode=<?= esc($rowPeriode); ?>&history_id=<?= $historyId; ?>', '_blank')">Print Nota</button>
+<button class="action-btn btn-print" onclick="window.open('nota_samiran.php?id=<?= $pelangganId; ?>&periode=<?= esc($rowPeriode); ?>&history_id=<?= $historyId; ?>', '_blank')">Print Nota</button>
 <button class="action-btn btn-edit icon-only" onclick="openEditModal(<?= $pelangganId; ?>, '<?= esc($rowPeriode); ?>', <?= $historyId; ?>)" title="Edit"><i class="fas fa-edit"></i></button>
 <?php if (salamIsSuperAdmin() && $statusBayar === 'Belum Lunas'): ?>
 <button class="action-btn btn-delete icon-only" onclick="confirmDelete(<?= $pelangganId; ?>, '<?= esc($rowPeriode); ?>', '<?= $row['sumber_data'] === 'riwayat' ? 'riwayat' : 'pelanggan'; ?>')" title="Hapus"><i class="fas fa-trash-alt"></i></button>

@@ -5,7 +5,7 @@ declare(strict_types=1);
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
-require_once dirname(__DIR__) . '/helpers_salam.php';
+require_once dirname(__DIR__) . '/helpers_samiran.php';
 
 final class AddressParsingTest extends TestCase
 {

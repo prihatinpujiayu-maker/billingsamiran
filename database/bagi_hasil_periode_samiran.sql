@@ -18,16 +18,16 @@ SET time_zone = "+00:00";
 /*!40101 SET NAMES utf8mb4 */;
 
 --
--- Database: `billingpppoe`
+-- Database: `billingsamiran`
 --
 
 -- --------------------------------------------------------
 
 --
--- Table structure for table `bagi_hasil_periode_salam`
+-- Table structure for table `bagi_hasil_periode_samiran`
 --
 
-CREATE TABLE `bagi_hasil_periode_salam` (
+CREATE TABLE `bagi_hasil_periode_samiran` (
   `id` bigint UNSIGNED NOT NULL,
   `periode_awal` varchar(10) COLLATE utf8mb4_unicode_ci NOT NULL,
   `periode_akhir` varchar(10) COLLATE utf8mb4_unicode_ci NOT NULL,
@@ -51,10 +51,10 @@ CREATE TABLE `bagi_hasil_periode_salam` (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 --
--- Dumping data for table `bagi_hasil_periode_salam`
+-- Dumping data for table `bagi_hasil_periode_samiran`
 --
 
-INSERT INTO `bagi_hasil_periode_salam` (`id`, `periode_awal`, `periode_akhir`, `konfigurasi_id`, `nama_penerima`, `peran`, `dasar_pendapatan_label`, `nominal_pemasukan_kotor`, `persen_operasional`, `nominal_alokasi_operasional`, `nominal_dasar_bersih`, `persentase_bagi_hasil`, `nominal_bagi_hasil`, `nominal_dibayar`, `sisa_kewajiban`, `status_bayar`, `status_persetujuan`, `catatan`, `created_at`, `updated_at`) VALUES
+INSERT INTO `bagi_hasil_periode_samiran` (`id`, `periode_awal`, `periode_akhir`, `konfigurasi_id`, `nama_penerima`, `peran`, `dasar_pendapatan_label`, `nominal_pemasukan_kotor`, `persen_operasional`, `nominal_alokasi_operasional`, `nominal_dasar_bersih`, `persentase_bagi_hasil`, `nominal_bagi_hasil`, `nominal_dibayar`, `sisa_kewajiban`, `status_bayar`, `status_persetujuan`, `catatan`, `created_at`, `updated_at`) VALUES
 (1, '2026-02', '2026-03', 1, 'Bagi Hasil Penarik / Kolektor', 'Penarik Lapangan', 'Penerimaan Internet Bersih (Setelah Op 5%)', '75291500.00', '5.00', '3764575.00', '71526925.00', '20.00', '14305385.00', '14305385.00', '0.00', 'Sudah Dibayar', 'Disetujui', NULL, '2026-11-30 07:18:08', '2026-11-30 07:18:08'),
 (2, '2026-02', '2026-03', 2, 'Kas Pengelola SAMIRAN / UKOOMED', 'Pengelola Inti', 'Penerimaan Internet Bersih (Setelah Op 5%)', '75291500.00', '5.00', '3764575.00', '71526925.00', '80.00', '57221540.00', '0.00', '57221540.00', 'Belum Dibayar', 'Disetujui', NULL, '2026-11-30 07:18:08', '2026-11-30 07:18:08');
 
@@ -63,9 +63,9 @@ INSERT INTO `bagi_hasil_periode_salam` (`id`, `periode_awal`, `periode_akhir`, `
 --
 
 --
--- Indexes for table `bagi_hasil_periode_salam`
+-- Indexes for table `bagi_hasil_periode_samiran`
 --
-ALTER TABLE `bagi_hasil_periode_salam`
+ALTER TABLE `bagi_hasil_periode_samiran`
   ADD PRIMARY KEY (`id`),
   ADD KEY `idx_periode` (`periode_awal`,`periode_akhir`);
 
@@ -74,9 +74,9 @@ ALTER TABLE `bagi_hasil_periode_salam`
 --
 
 --
--- AUTO_INCREMENT for table `bagi_hasil_periode_salam`
+-- AUTO_INCREMENT for table `bagi_hasil_periode_samiran`
 --
-ALTER TABLE `bagi_hasil_periode_salam`
+ALTER TABLE `bagi_hasil_periode_samiran`
   MODIFY `id` bigint UNSIGNED NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=3;
 COMMIT;
 

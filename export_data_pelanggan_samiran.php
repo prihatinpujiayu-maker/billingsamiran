@@ -1,7 +1,7 @@
 <?php
 session_start();
-require_once __DIR__ . '/db_salam.php';
-require_once __DIR__ . '/helpers_salam.php';
+require_once __DIR__ . '/db_samiran.php';
+require_once __DIR__ . '/helpers_samiran.php';
 require_once __DIR__ . '/config_monitoring_pppoe.php';
 require_once __DIR__ . '/pppoe_manual_helper.php';
 salamRequireSuperAdmin();
@@ -30,8 +30,8 @@ function arsipKoordinatPppoePerPelanggan(mysqli $koneksi): array
                 COALESCE(d.nama_ktp, '') AS nama_ktp,
                 COALESCE(d.pppoe_user, '') AS pppoe_user,
                 d.koordinat_x, d.koordinat_y
-         FROM pelanggan_salam p
-         LEFT JOIN pelanggan_detail_salam d ON d.pelanggan_id = p.id
+         FROM pelanggan_samiran p
+         LEFT JOIN pelanggan_detail_samiran d ON d.pelanggan_id = p.id
          ORDER BY p.id"
     );
     if (!$result) return [];
@@ -461,7 +461,7 @@ $pelangganSql = 'SELECT p.id, p.id_pelanggan, COALESCE(p.kode_pelanggan,\'\') ko
     p.paket, p.tarif_langganan, p.status_pelanggan, p.tanggal_daftar,
     COALESCE(d.nama_ktp,\'\') nama_ktp, COALESCE(d.nik,\'\') nik,
     d.koordinat_x, d.koordinat_y
-    FROM pelanggan_salam p LEFT JOIN pelanggan_detail_salam d ON d.pelanggan_id=p.id
+    FROM pelanggan_samiran p LEFT JOIN pelanggan_detail_samiran d ON d.pelanggan_id=p.id
     WHERE ' . implode(' AND ', $conditions) . ' ORDER BY p.alamat, p.nama, p.id';
 $stmt = $koneksi->prepare($pelangganSql);
 if (!$stmt) { http_response_code(500); exit('Query data pelanggan gagal disiapkan.'); }
@@ -498,13 +498,13 @@ if ($ids) {
         SELECT p.id pelanggan_id, p.id_pelanggan, p.nama, p.alamat, p.waktu periode,
             " . salamSqlNominalTagihanBerjalan() . " AS nominal_tagihan, p.status_bayar, p.langganan_selesai tanggal_jatuh_tempo,
             p.tanggal_bayar, p.nominal_dibayar, p.nomor_invoice
-        FROM pelanggan_salam p
+        FROM pelanggan_samiran p
         WHERE {$currentRangeSql}
         UNION ALL
         SELECT t.pelanggan_id, t.id_pelanggan_snapshot, t.nama_snapshot, t.alamat_snapshot,
             t.periode, t.nominal_tagihan, t.status_bayar, t.tanggal_jatuh_tempo,
             t.tanggal_bayar, t.nominal_dibayar, t.nomor_invoice
-        FROM tagihan_salam t
+        FROM tagihan_samiran t
         WHERE {$historyRangeSql}
           AND " . salamSqlRiwayatTanpaDuplikat() . "
     ) x WHERE x.pelanggan_id IN ($placeholders)$statusBayarSql ORDER BY x.periode, x.alamat, x.nama, x.pelanggan_id";

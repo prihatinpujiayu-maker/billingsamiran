@@ -5,7 +5,7 @@ if (!preg_match('/^billing_samiran_rekap_test(?:_[a-z0-9]+)+$/i', $seedDatabase)
     exit("Seed keuangan diblokir. Atur BILLING_SAMIRAN_DB_NAME ke database khusus billing_samiran_rekap_test sebelum menjalankan script.\n");
 }
 
-require_once __DIR__ . '/../db_salam.php';
+require_once __DIR__ . '/../db_samiran.php';
 $databaseResult = $koneksi->query('SELECT DATABASE() AS db_name');
 $connectedDatabase = $databaseResult ? (string) ($databaseResult->fetch_assoc()['db_name'] ?? '') : '';
 if ($connectedDatabase !== $seedDatabase) {
@@ -353,9 +353,9 @@ $transactions = [
 ];
 
 // Clean table first to avoid duplicate seeds
-$koneksi->query("TRUNCATE TABLE transaksi_keuangan_salam");
+$koneksi->query("TRUNCATE TABLE transaksi_keuangan_samiran");
 
-$stmt = $koneksi->prepare("INSERT INTO transaksi_keuangan_salam 
+$stmt = $koneksi->prepare("INSERT INTO transaksi_keuangan_samiran
     (tanggal, jenis, kategori, nominal, sumber_transaksi, referensi_id, pihak_terkait, keterangan, created_by, created_at, updated_at)
     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, NOW(), NOW())");
 
@@ -381,4 +381,4 @@ foreach ($transactions as $tx) {
 }
 $stmt->close();
 
-echo "Successfully seeded $count transactions into transaksi_keuangan_salam." . PHP_EOL;
+echo "Successfully seeded $count transactions into transaksi_keuangan_samiran." . PHP_EOL;

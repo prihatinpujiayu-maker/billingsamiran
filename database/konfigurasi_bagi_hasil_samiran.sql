@@ -18,16 +18,16 @@ SET time_zone = "+00:00";
 /*!40101 SET NAMES utf8mb4 */;
 
 --
--- Database: `billingpppoe`
+-- Database: `billingsamiran`
 --
 
 -- --------------------------------------------------------
 
 --
--- Table structure for table `konfigurasi_bagi_hasil_salam`
+-- Table structure for table `konfigurasi_bagi_hasil_samiran`
 --
 
-CREATE TABLE `konfigurasi_bagi_hasil_salam` (
+CREATE TABLE `konfigurasi_bagi_hasil_samiran` (
   `id` int UNSIGNED NOT NULL,
   `nama_pihak` varchar(120) COLLATE utf8mb4_unicode_ci NOT NULL,
   `peran` varchar(60) COLLATE utf8mb4_unicode_ci NOT NULL,
@@ -42,10 +42,10 @@ CREATE TABLE `konfigurasi_bagi_hasil_salam` (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 --
--- Dumping data for table `konfigurasi_bagi_hasil_salam`
+-- Dumping data for table `konfigurasi_bagi_hasil_samiran`
 --
 
-INSERT INTO `konfigurasi_bagi_hasil_salam` (`id`, `nama_pihak`, `peran`, `persentase`, `dasar_pendapatan`, `potongan_operasional_persen`, `status`, `tanggal_efektif`, `keterangan`, `created_at`, `updated_at`) VALUES
+INSERT INTO `konfigurasi_bagi_hasil_samiran` (`id`, `nama_pihak`, `peran`, `persentase`, `dasar_pendapatan`, `potongan_operasional_persen`, `status`, `tanggal_efektif`, `keterangan`, `created_at`, `updated_at`) VALUES
 (1, 'Bagi Hasil Penarik / Kolektor', 'Penarik Lapangan', '20.00', 'internet_bersih', '5.00', 'aktif', NULL, 'Alokasi bagi hasil penarik setelah dipotong alokasi operasional 5%', '2026-11-30 02:58:14', '2026-11-30 02:58:14'),
 (2, 'Kas Pengelola SAMIRAN / UKOOMED', 'Pengelola Inti', '80.00', 'internet_bersih', '5.00', 'aktif', NULL, 'Alokasi pengelola internal setelah dipotong operasional 5%', '2026-11-30 02:58:14', '2026-11-30 02:58:14');
 
@@ -54,9 +54,9 @@ INSERT INTO `konfigurasi_bagi_hasil_salam` (`id`, `nama_pihak`, `peran`, `persen
 --
 
 --
--- Indexes for table `konfigurasi_bagi_hasil_salam`
+-- Indexes for table `konfigurasi_bagi_hasil_samiran`
 --
-ALTER TABLE `konfigurasi_bagi_hasil_salam`
+ALTER TABLE `konfigurasi_bagi_hasil_samiran`
   ADD PRIMARY KEY (`id`);
 
 --
@@ -64,9 +64,9 @@ ALTER TABLE `konfigurasi_bagi_hasil_salam`
 --
 
 --
--- AUTO_INCREMENT for table `konfigurasi_bagi_hasil_salam`
+-- AUTO_INCREMENT for table `konfigurasi_bagi_hasil_samiran`
 --
-ALTER TABLE `konfigurasi_bagi_hasil_salam`
+ALTER TABLE `konfigurasi_bagi_hasil_samiran`
   MODIFY `id` int UNSIGNED NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=3;
 COMMIT;
 

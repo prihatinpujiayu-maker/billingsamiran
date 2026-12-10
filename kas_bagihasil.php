@@ -12,5 +12,5 @@ if (!empty($_GET['periode']) && preg_match('/^(\d{4})-(\d{2})$/', $_GET['periode
     $params['bulan_akhir'] = $matches[2];
 }
 
-header("Location: laporan_salam.php?" . http_build_query($params));
+header("Location: laporan_samiran.php?" . http_build_query($params));
 exit;

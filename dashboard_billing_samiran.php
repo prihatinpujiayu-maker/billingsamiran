@@ -1,7 +1,7 @@
 <?php
 session_start();
-require_once __DIR__ . '/db_salam.php';
-require_once __DIR__ . '/salam_bootstrap.php';
+require_once __DIR__ . '/db_samiran.php';
+require_once __DIR__ . '/samiran_bootstrap.php';
 require_once __DIR__ . '/pelanggan_detail_helper.php';
 salamRequireLogin();
 header('Cache-Control: no-store, no-cache, must-revalidate, max-age=0');
@@ -2870,7 +2870,7 @@ body.mode-biaya-instalasi #biaya-instalasi {
             <i  class="fas fa-screwdriver-wrench"></i> Biaya Instalasi
            </a>
             <?php if ($canAccessAnalitikSalam): ?>
-                <a href="analitik_salam.php" class="analytics-btn">
+                <a href="analitik_samiran.php" class="analytics-btn">
                     <i class="fas fa-chart-column"></i> Ringkasan Analitik
                 </a>
             <?php endif; ?>
@@ -2878,7 +2878,7 @@ body.mode-biaya-instalasi #biaya-instalasi {
                 <a href="kelola_admin.php" class="manage-btn">
                     <i class="fas fa-users-cog"></i> Kelola Admin
                 </a>
-                <a href="laporan_salam.php" class="report-btn">
+                <a href="laporan_samiran.php" class="report-btn">
                     <i class="fas fa-file-export"></i> Laporan
                 </a>
             <?php endif; ?>
@@ -3380,7 +3380,7 @@ body.mode-biaya-instalasi #biaya-instalasi {
             if (instalasi) params.set('instalasi', '1');
             const modal = document.getElementById('edit-modal');
             modal.querySelector('.modal-title').textContent = instalasi ? 'Edit Biaya Instalasi' : 'Edit Tagihan';
-            modal.querySelector('.modal-iframe').src = `edit_salam.php?${params}`;
+            modal.querySelector('.modal-iframe').src = `edit_samiran.php?${params}`;
             modal.classList.add('open');
         }
         function closeEditModal() { const modal = document.getElementById('edit-modal'); if (!modal) return; modal.classList.remove('open'); setTimeout(() => { document.getElementById('edit-iframe').src = 'about:blank'; loadData(currentPage, currentSearch, currentFilter); loadStats(); }, 320); }
@@ -3695,7 +3695,7 @@ window.pulihkanBiayaInstalasi = async function(id) {
 
         function loadStats() {
             // Statistik lama tetap memakai endpoint lama.
-            fetch(`get_stats_salam.php?wilayah=${encodeURIComponent(currentWilayah)}&periode=${encodeURIComponent(currentPeriode)}`)
+            fetch(`get_stats_samiran.php?wilayah=${encodeURIComponent(currentWilayah)}&periode=${encodeURIComponent(currentPeriode)}`)
                 .then(response => response.json())
                 .then(data => {
                     document.getElementById('total-pelanggan').innerText = data.total_pelanggan;
@@ -3706,8 +3706,8 @@ window.pulihkanBiayaInstalasi = async function(id) {
                 })
                 .catch(err => console.error('Error loading payment stats:', err));
 
-            // Statistik Aktif/Tidak Aktif dipisahkan agar get_stats_salam.php lama tidak perlu diganti.
-            fetch(`get_status_pelanggan_stats_salam.php?wilayah=${encodeURIComponent(currentWilayah)}`)
+            // Statistik Aktif/Tidak Aktif dipisahkan agar get_stats_samiran.php lama tidak perlu diganti.
+            fetch(`get_status_pelanggan_stats_samiran.php?wilayah=${encodeURIComponent(currentWilayah)}`)
                 .then(response => response.json())
                 .then(data => {
                     if (!data.success) {
@@ -3736,7 +3736,7 @@ window.pulihkanBiayaInstalasi = async function(id) {
             document.getElementById('table-container').innerHTML = `<div style="padding: 40px; text-align: center; color: var(--gray);"><i class="fas fa-spinner fa-spin fa-2x"></i></div>`;
             
             // Tambahkan parameter &filter= ke URL fetch
-            const fetchUrl = `get_data_salam.php?page=${page}&limit=${itemsPerPage}&search=${encodeURIComponent(search)}&filter=${encodeURIComponent(filter)}&wilayah=${encodeURIComponent(currentWilayah)}&periode=${encodeURIComponent(currentPeriode)}`;
+            const fetchUrl = `get_data_samiran.php?page=${page}&limit=${itemsPerPage}&search=${encodeURIComponent(search)}&filter=${encodeURIComponent(filter)}&wilayah=${encodeURIComponent(currentWilayah)}&periode=${encodeURIComponent(currentPeriode)}`;
 
             const exact = arrearsTarget
                 ? `&pelanggan_id=${encodeURIComponent(arrearsTarget.customer)}&history_id=${encodeURIComponent(arrearsTarget.history)}`
@@ -3771,7 +3771,7 @@ window.pulihkanBiayaInstalasi = async function(id) {
                 confirmButtonColor: '#3085d6', cancelButtonColor: '#d33', confirmButtonText: 'Ya, ubah!', cancelButtonText: 'Batal'
             }).then((result) => {
                 if (result.isConfirmed) {
-                    fetch('update_status_salam.php', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id: id, status: newStatus, periode: periode, history_id: historyId }) })
+                    fetch('update_status_samiran.php', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id: id, status: newStatus, periode: periode, history_id: historyId }) })
                     .then(response => response.json())
                     .then(data => {
                         if (data.success) {
@@ -3801,7 +3801,7 @@ window.pulihkanBiayaInstalasi = async function(id) {
                 confirmButtonText: 'Ya, ubah', cancelButtonText: 'Batal'
             }).then((result) => {
                 if (!result.isConfirmed) return;
-                fetch('update_pelanggan_status_salam.php', {
+                fetch('update_pelanggan_status_samiran.php', {
                     method: 'POST', headers: { 'Content-Type': 'application/json' },
                     body: JSON.stringify({ id: id, status_pelanggan: newStatus })
                 })
@@ -4057,7 +4057,7 @@ window.pulihkanBiayaInstalasi = async function(id) {
                     whatsappWindow.document.write('<!doctype html><html><head><title>Membuka WhatsApp</title></head><body style="font-family:Arial,sans-serif;padding:24px">Membuka chat WhatsApp pelanggan...</body></html>');
                     whatsappWindow.document.close();
                 }
-                fetch('update_status_salam.php', {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({id:id,status:'Lunas',periode:periode,history_id:historyId})})
+                fetch('update_status_samiran.php', {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({id:id,status:'Lunas',periode:periode,history_id:historyId})})
                     .then(r => r.json())
                     .then(data => {
                         if (!data.success) throw new Error(data.message || 'Status gagal diperbarui.');
@@ -4170,7 +4170,7 @@ window.pulihkanBiayaInstalasi = async function(id) {
                 reverseButtons: true
             }).then((result) => {
                 if (result.isConfirmed) {
-                    fetch('delete_salam.php', {
+                    fetch('delete_samiran.php', {
                         method: 'POST',
                         credentials: 'same-origin',
                         cache: 'no-store',
@@ -4242,7 +4242,7 @@ window.pulihkanBiayaInstalasi = async function(id) {
 
         function loadAlamatSuggestions() {
             renderAlamatOptions(ALAMAT_SALAM_DEFAULTS);
-            fetch('get_alamat_salam.php')
+            fetch('get_alamat_samiran.php')
                 .then(response => response.json())
                 .then(data => {
                     const items = Array.isArray(data.alamat) ? data.alamat : [];
@@ -4255,7 +4255,7 @@ window.pulihkanBiayaInstalasi = async function(id) {
             const select = document.getElementById('wilayah-filter');
             if (!select) return Promise.resolve();
             const previous = currentWilayah;
-            return fetch('get_alamat_salam.php')
+            return fetch('get_alamat_samiran.php')
                 .then(response => response.json())
                 .then(data => {
                     const items = Array.isArray(data.alamat) ? data.alamat : [];
@@ -4548,7 +4548,7 @@ window.pulihkanBiayaInstalasi = async function(id) {
             submitButton.disabled = true;
             submitButton.innerHTML = 'Menyimpan...';
 
-            fetch('add_data_salam.php', {
+            fetch('add_data_samiran.php', {
                 method: 'POST',
                 body: formData
             })
@@ -4604,7 +4604,7 @@ window.pulihkanBiayaInstalasi = async function(id) {
 
                 const formData = new FormData(this);
 
-                fetch('import_pelanggan_salam.php', {
+                fetch('import_pelanggan_samiran.php', {
                     method: 'POST',
                     body: formData
                 })

@@ -47,7 +47,7 @@ mysqli_query($conn, "CREATE TABLE tagihan_samiran (
 
 $file_excel = __DIR__ . '/data billing samiran.xlsx';
 if (!file_exists($file_excel)) {
-    die("Error: File 'data billing samiran.xlsx' tidak ditemukan di folder C:\\laragon\\www\\billing_samiran\\\n");
+    die("Error: File 'data billing samiran.xlsx' tidak ditemukan di folder C:\\laragon\\www\\billingsamiran\\\n");
 }
 
 // Fungsi konversi huruf kolom Excel (A, B, ..., AG) ke index 0-based

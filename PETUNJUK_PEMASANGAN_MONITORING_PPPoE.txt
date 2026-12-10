@@ -8,12 +8,12 @@ TUJUAN
 - Saat marker diklik, popup dapat menampilkan data pelanggan Billing + foto rumah jika Username PPPoE sudah dipasangkan.
 
 FILE LAMA YANG DIGANTI
-1. dashboard_salam.php
+1. dashboard_billing_samiran.php
    - tambah tombol Monitoring PPPoE untuk Super Admin
    - tambah field profil pelanggan pada form Tambah Pelanggan
-2. add_data_salam.php
+2. add_data_samiran.php
    - simpan data identitas/lokasi/foto ke tabel detail baru
-3. edit_salam.php
+3. edit_samiran.php
    - edit data identitas/lokasi/foto dan Username PPPoE
 
 FILE BARU
@@ -25,24 +25,24 @@ FILE BARU
 - uploads/foto_rumah/.htaccess
 
 YANG TIDAK DIUBAH
-- db_salam.php
-- get_data_salam.php
-- get_stats_salam.php
-- get_status_pelanggan_stats_salam.php
-- update_status_salam.php
-- update_pelanggan_status_salam.php
-- laporan_salam.php
-- export_laporan_salam.php
-- nota_salam.php
+- db_samiran.php
+- get_data_samiran.php
+- get_stats_samiran.php
+- get_status_pelanggan_stats_samiran.php
+- update_status_samiran.php
+- update_pelanggan_status_samiran.php
+- laporan_samiran.php
+- export_laporan_samiran.php
+- nota_samiran.php
 - kelola_admin.php
-- tagihan_salam
-- pelanggan_salam (struktur tabel lama tetap)
+- tagihan_samiran
+- pelanggan_samiran (struktur tabel lama tetap)
 - trigger/procedure/event tagihan bulanan
 - source code PPPoE
 
 DATABASE
-SQL hanya MENAMBAH tabel pelanggan_detail_salam.
-Tabel pelanggan_salam tidak diubah supaya fitur Billing lama tetap aman.
+SQL hanya MENAMBAH tabel pelanggan_detail_samiran.
+Tabel pelanggan_samiran tidak diubah supaya fitur Billing lama tetap aman.
 Kolom tambahan disimpan di tabel baru:
 - nama_ktp
 - nik
@@ -58,9 +58,9 @@ URUTAN PEMASANGAN
 4. Ekstrak ZIP paket.
 5. Salin semua file/folder dari ZIP ke folder aplikasi Billing.
 6. Saat ditanya Replace, yang tertimpa hanya:
-   - dashboard_salam.php
-   - add_data_salam.php
-   - edit_salam.php
+   - dashboard_billing_samiran.php
+   - add_data_samiran.php
+   - edit_samiran.php
    File lain pada project tidak perlu dihapus.
 7. Pastikan folder uploads/foto_rumah bisa ditulis oleh web server.
 8. Logout lalu login kembali sebagai Super Admin.

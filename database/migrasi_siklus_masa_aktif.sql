@@ -1,12 +1,12 @@
 -- Terapkan siklus tagihan bulanan berdasarkan tanggal pendaftaran.
--- Data pada tagihan_salam sengaja tidak disentuh.
+-- Data pada tagihan_samiran sengaja tidak disentuh.
 
-DROP EVENT IF EXISTS evt_reset_tagihan_salam;
+DROP EVENT IF EXISTS evt_reset_tagihan_samiran;
 DROP PROCEDURE IF EXISTS sp_reset_tagihan_bulanan_salam;
 
 -- Sesuaikan masa aktif pada tagihan master yang sedang berjalan.
 -- DATE daftar menjadi tanggal acuan; jika kosong, tanggal periode dipakai.
-UPDATE pelanggan_salam p
+UPDATE pelanggan_samiran p
 SET langganan_selesai = DATE_SUB(
     DATE_ADD(
         DATE_FORMAT(DATE_ADD(p.waktu, INTERVAL 1 MONTH), '%Y-%m-01'),
@@ -21,11 +21,11 @@ SET langganan_selesai = DATE_SUB(
 )
 WHERE p.waktu IS NOT NULL;
 
-DROP TRIGGER IF EXISTS trg_bi_pelanggan_salam;
+DROP TRIGGER IF EXISTS trg_bi_pelanggan_samiran;
 
 DELIMITER $$
-CREATE TRIGGER trg_bi_pelanggan_salam
-BEFORE INSERT ON pelanggan_salam
+CREATE TRIGGER trg_bi_pelanggan_samiran
+BEFORE INSERT ON pelanggan_samiran
 FOR EACH ROW
 BEGIN
     SET NEW.tanggal_daftar = COALESCE(NEW.tanggal_daftar, CURDATE());

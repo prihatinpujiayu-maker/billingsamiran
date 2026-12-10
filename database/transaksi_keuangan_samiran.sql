@@ -18,16 +18,16 @@ SET time_zone = "+00:00";
 /*!40101 SET NAMES utf8mb4 */;
 
 --
--- Database: `billingpppoe`
+-- Database: `billingsamiran`
 --
 
 -- --------------------------------------------------------
 
 --
--- Table structure for table `transaksi_keuangan_salam`
+-- Table structure for table `transaksi_keuangan_samiran`
 --
 
-CREATE TABLE `transaksi_keuangan_salam` (
+CREATE TABLE `transaksi_keuangan_samiran` (
   `id` bigint UNSIGNED NOT NULL,
   `tanggal` date NOT NULL,
   `jenis` enum('pemasukan','pengeluaran') COLLATE utf8mb4_unicode_ci NOT NULL,
@@ -43,10 +43,10 @@ CREATE TABLE `transaksi_keuangan_salam` (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 --
--- Dumping data for table `transaksi_keuangan_salam`
+-- Dumping data for table `transaksi_keuangan_samiran`
 --
 
-INSERT INTO `transaksi_keuangan_salam` (`id`, `tanggal`, `jenis`, `kategori`, `nominal`, `sumber_transaksi`, `referensi_id`, `pihak_terkait`, `keterangan`, `created_by`, `created_at`, `updated_at`) VALUES
+INSERT INTO `transaksi_keuangan_samiran` (`id`, `tanggal`, `jenis`, `kategori`, `nominal`, `sumber_transaksi`, `referensi_id`, `pihak_terkait`, `keterangan`, `created_by`, `created_at`, `updated_at`) VALUES
 (1, '2026-01-25', 'pemasukan', 'setoran_instalasi', '1100000.00', 'instalasi', 'INST-2026-01', 'Pelanggan Baru (Setoran Instalasi)', 'Penyetoran Instalasi (8 Pelanggan: Selamet, Dewi, Tujianto, Darmanto, Anisa, Gimar, Sri Sumarni, Tukiyem)', 'admin_salam', '2026-11-30 08:07:29', '2026-11-30 08:07:29'),
 (2, '2026-01-26', 'pengeluaran', 'bagi_hasil_penarik', '2787890.00', 'bagi_hasil', 'BH-2026-01', 'Penarik / Kolektor Lapangan', 'Bagi hasil penarik periode Januari 2026', 'admin_salam', '2026-11-30 08:07:29', '2026-11-30 08:07:29'),
 (3, '2026-01-27', 'pengeluaran', 'biaya_operasional', '1500000.00', 'operasional', 'OP-2026-01', 'Operasional Jaringan & Sistem', '5% operasional periode Januari 2026', 'admin_salam', '2026-11-30 08:07:29', '2026-11-30 08:07:29'),
@@ -82,9 +82,9 @@ INSERT INTO `transaksi_keuangan_salam` (`id`, `tanggal`, `jenis`, `kategori`, `n
 --
 
 --
--- Indexes for table `transaksi_keuangan_salam`
+-- Indexes for table `transaksi_keuangan_samiran`
 --
-ALTER TABLE `transaksi_keuangan_salam`
+ALTER TABLE `transaksi_keuangan_samiran`
   ADD PRIMARY KEY (`id`),
   ADD KEY `idx_tanggal` (`tanggal`),
   ADD KEY `idx_jenis_kategori` (`jenis`,`kategori`),
@@ -95,9 +95,9 @@ ALTER TABLE `transaksi_keuangan_salam`
 --
 
 --
--- AUTO_INCREMENT for table `transaksi_keuangan_salam`
+-- AUTO_INCREMENT for table `transaksi_keuangan_samiran`
 --
-ALTER TABLE `transaksi_keuangan_salam`
+ALTER TABLE `transaksi_keuangan_samiran`
   MODIFY `id` bigint UNSIGNED NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=30;
 COMMIT;
 

@@ -1,10 +1,10 @@
 <?php
 session_start();
 
-require_once __DIR__ . '/salam_bootstrap.php';
+require_once __DIR__ . '/samiran_bootstrap.php';
 require_once __DIR__ . '/tagihan_periode_helper.php';
 require_once __DIR__ . '/pelanggan_detail_helper.php';
-require_once __DIR__ . '/salam_xlsx_import_helper.php';
+require_once __DIR__ . '/samiran_xlsx_import_helper.php';
 
 header('Content-Type: application/json; charset=utf-8');
 
@@ -192,7 +192,7 @@ function salamImportQuery(mysqli $db, string $sql, array $params): mysqli_stmt
 
 function salamImportFindCustomers(mysqli $db, string $nomor): array
 {
-    $stmt = salamImportQuery($db, 'SELECT * FROM pelanggan_salam WHERE LOWER(TRIM(id_pelanggan)) = LOWER(?) LIMIT 2', [$nomor]);
+    $stmt = salamImportQuery($db, 'SELECT * FROM pelanggan_samiran WHERE LOWER(TRIM(id_pelanggan)) = LOWER(?) LIMIT 2', [$nomor]);
     $rows = $stmt->get_result()->fetch_all(MYSQLI_ASSOC);
     $stmt->close();
     return $rows;
@@ -628,7 +628,7 @@ if ($customerRowsUsed + $historyRowsUsed === 0) {
     salamImportExcelResponse(false, 'File belum berisi data pelanggan atau riwayat tagihan.', 0, 0, [], 0, 0, 400);
 }
 
-require_once __DIR__ . '/db_salam.php';
+require_once __DIR__ . '/db_samiran.php';
 if (!salamDetailPelangganTableReady($koneksi)) {
     salamImportExcelResponse(false, 'Penyimpanan profil pelanggan belum tersedia.', 0, 0, [], 0, 0, 500);
 }
@@ -690,7 +690,7 @@ try {
             }
 
             if ($kode !== '') {
-                $stmt = salamImportQuery($koneksi, 'SELECT nama, alamat FROM pelanggan_salam WHERE kode_pelanggan = ? AND alamat = ? LIMIT 2', [$kode, $alamat]);
+                $stmt = salamImportQuery($koneksi, 'SELECT nama, alamat FROM pelanggan_samiran WHERE kode_pelanggan = ? AND alamat = ? LIMIT 2', [$kode, $alamat]);
                 $matches = $stmt->get_result()->fetch_all(MYSQLI_ASSOC);
                 $stmt->close();
                 if ($matches) {
@@ -731,7 +731,7 @@ try {
             if ($idPelanggan !== '') {
                 salamPastikanNomorPelangganUnik($koneksi, $idPelanggan);
             }
-            $stmt = salamImportQuery($koneksi, 'INSERT INTO pelanggan_salam
+            $stmt = salamImportQuery($koneksi, 'INSERT INTO pelanggan_samiran
                 (id_pelanggan, kode_pelanggan, nama, nomor_pelanggan, alamat, paket, tarif_langganan, tagihan, status_pelanggan, tanggal_daftar, tanggal_pasang)
                 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)', [
                 $idPelanggan, $kode, $nama, $nomor, $alamat, $paket, $tarif, $tarif, $status, $tanggalMulai, '-',
@@ -744,7 +744,7 @@ try {
             if ($idPelanggan === '') {
                 salamPastikanNomorPelangganUnik($koneksi, $nomorBaru, $id);
             }
-            salamImportQuery($koneksi, 'UPDATE pelanggan_salam SET id_pelanggan = ?, nomor_invoice = ? WHERE id = ?',
+            salamImportQuery($koneksi, 'UPDATE pelanggan_samiran SET id_pelanggan = ?, nomor_invoice = ? WHERE id = ?',
                 [$nomorBaru, $kodeWilayah . '/INV/' . $idPad . '/' . date('m/Y'), $id])->close();
             if ($detailAlamat !== '') {
                 salamSimpanDetailAlamat($koneksi, $id, $detailAlamat);
@@ -754,7 +754,7 @@ try {
                 salamSimpanCatatanPelanggan($koneksi, $id, $merek, $keterangan);
             }
             if ($usernamePppoe !== '') {
-                salamImportQuery($koneksi, 'UPDATE pelanggan_detail_salam SET username_pppoe_referensi = ? WHERE pelanggan_id = ?',
+                salamImportQuery($koneksi, 'UPDATE pelanggan_detail_samiran SET username_pppoe_referensi = ? WHERE pelanggan_id = ?',
                     [$usernamePppoe, $id])->close();
             }
             if ($x !== null && $y !== null) {
@@ -811,18 +811,18 @@ try {
                 throw new RuntimeException('Penyimpanan riwayat belum dapat dimulai.');
             }
             $transaction = true;
-            $stmt = salamImportQuery($koneksi, 'SELECT * FROM pelanggan_salam WHERE id = ? FOR UPDATE', [$id]);
+            $stmt = salamImportQuery($koneksi, 'SELECT * FROM pelanggan_samiran WHERE id = ? FOR UPDATE', [$id]);
             $customer = $stmt->get_result()->fetch_assoc();
             $stmt->close();
             if (!$customer || salamImportCustomerKey((string) $customer['id_pelanggan']) !== $key) {
                 throw new DomainException('Data pelanggan berubah. Periksa kembali ID pelanggan.');
             }
-            $stmt = salamImportQuery($koneksi, "SELECT * FROM tagihan_salam WHERE pelanggan_id = ?
+            $stmt = salamImportQuery($koneksi, "SELECT * FROM tagihan_samiran WHERE pelanggan_id = ?
                 AND DATE_FORMAT(periode, '%Y-%m') = ? LIMIT 2 FOR UPDATE", [$id, $periodeYm]);
             $records = $stmt->get_result()->fetch_all(MYSQLI_ASSOC);
             $stmt->close();
             if (str_starts_with($periodeYm, '2025-')) {
-                $stmt = salamImportQuery($koneksi, "SELECT id FROM tagihan_salam WHERE pelanggan_id = ?
+                $stmt = salamImportQuery($koneksi, "SELECT id FROM tagihan_samiran WHERE pelanggan_id = ?
                     AND periode >= '2025-01-01' AND periode < '2026-01-01'
                     AND DATE_FORMAT(periode, '%Y-%m') <> ? LIMIT 1 FOR UPDATE", [$id, $periodeYm]);
                 $periode2025Lain = $stmt->get_result()->num_rows > 0;
@@ -858,12 +858,12 @@ try {
                 . str_pad((string) $id, 5, '0', STR_PAD_LEFT) . '/' . date('m/Y', strtotime($periode));
             if ($masterPeriode) {
                 // Pelanggan baru sudah mendapat baris berjalan dari trigger. Isi hanya master untuk periode yang sama.
-                salamImportQuery($koneksi, 'UPDATE pelanggan_salam SET langganan_selesai = ?, status_bayar = ?,
+                salamImportQuery($koneksi, 'UPDATE pelanggan_samiran SET langganan_selesai = ?, status_bayar = ?,
                     tagihan = ?, tanggal_bayar = ?, nominal_dibayar = ?, nomor_invoice = ? WHERE id = ?', [
                     $jatuhTempo, $status, $nominal, $tanggalBayar, $dibayar, $invoice, $id,
                 ])->close();
             } else {
-                salamImportQuery($koneksi, 'INSERT INTO tagihan_salam
+                salamImportQuery($koneksi, 'INSERT INTO tagihan_samiran
                     (pelanggan_id, periode, id_pelanggan_snapshot, nama_snapshot, alamat_snapshot, paket_snapshot, tarif_snapshot,
                      nominal_tagihan, status_bayar, tanggal_jatuh_tempo, tanggal_bayar, nominal_dibayar, nomor_invoice)
                     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)', [

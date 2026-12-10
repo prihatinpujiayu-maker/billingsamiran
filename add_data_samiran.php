@@ -1,6 +1,6 @@
 <?php
 session_start();
-require_once __DIR__ . '/salam_bootstrap.php';
+require_once __DIR__ . '/samiran_bootstrap.php';
 require_once __DIR__ . '/pelanggan_detail_helper.php';
 require_once __DIR__ . '/diskon_helper.php';
 require_once __DIR__ . '/biaya_instalasi_helper.php';
@@ -63,7 +63,7 @@ if ($tarif === false || $tarif < 0 || $nominalDiskonInput === false || $nominalD
 }
 
 $tagihanAwal = max(0, $tarif - $nominalDiskonInput);
-require_once __DIR__ . '/db_salam.php';
+require_once __DIR__ . '/db_samiran.php';
 if (!salamDetailPelangganTableReady($koneksi)) {
     echo json_encode(['success'=>false,'message'=>'Database fitur profil pelanggan belum dipasang. Import database_update_billing_pppoe_FINAL.sql terlebih dahulu.']);
     exit;
@@ -88,7 +88,7 @@ try {
         salamPastikanNomorPelangganUnik($koneksi, $idPelanggan);
     }
 
-    $stmt = $koneksi->prepare('INSERT INTO pelanggan_salam (id_pelanggan, kode_pelanggan, nama, nomor_pelanggan, alamat, tanggal_pasang, waktu, paket, tarif_langganan, tagihan) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)');
+    $stmt = $koneksi->prepare('INSERT INTO pelanggan_samiran (id_pelanggan, kode_pelanggan, nama, nomor_pelanggan, alamat, tanggal_pasang, waktu, paket, tarif_langganan, tagihan) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)');
     $stmt->bind_param('ssssssssdd', $idPelanggan, $kodePelanggan, $nama, $nomor, $alamat, $tanggalPasang, $waktu, $paket, $tarif, $tagihanAwal);
     if (!$stmt->execute()) {
         throw new RuntimeException('Gagal menyimpan pelanggan: ' . $stmt->error);
@@ -110,7 +110,7 @@ try {
     }
     $invoice = $kodeWilayah . '/INV/' . str_pad((string) $id, 5, '0', STR_PAD_LEFT) . '/' . date('m/Y');
     // Trigger BEFORE INSERT dapat mengisi ulang nominal awal dengan tarif normal.
-    $fix = $koneksi->prepare('UPDATE pelanggan_salam SET id_pelanggan = ?, nomor_invoice = ?, tagihan = ? WHERE id = ?');
+    $fix = $koneksi->prepare('UPDATE pelanggan_samiran SET id_pelanggan = ?, nomor_invoice = ?, tagihan = ? WHERE id = ?');
     $fix->bind_param('ssdi', $generatedId, $invoice, $tagihanAwal, $id);
     if (!$fix->execute()) {
         throw new RuntimeException('Gagal melengkapi ID pelanggan: ' . $fix->error);

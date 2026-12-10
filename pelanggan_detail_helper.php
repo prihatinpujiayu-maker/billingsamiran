@@ -6,7 +6,7 @@
  */
 function salamDetailPelangganTableReady(mysqli $koneksi): bool
 {
-    $result = $koneksi->query("SHOW TABLES LIKE 'pelanggan_detail_salam'");
+    $result = $koneksi->query("SHOW TABLES LIKE 'pelanggan_detail_samiran'");
     return $result instanceof mysqli_result && $result->num_rows > 0;
 }
 
@@ -29,7 +29,7 @@ function salamGetPelangganDetail(mysqli $koneksi, int $pelangganId): array
 
     $stmt = $koneksi->prepare(
         'SELECT *
-         FROM pelanggan_detail_salam
+         FROM pelanggan_detail_samiran
          WHERE pelanggan_id = ?
          LIMIT 1'
     );
@@ -66,7 +66,7 @@ function salamValidasiCatatanPelanggan(array $input): array
 
 function salamSimpanCatatanPelanggan(mysqli $koneksi, int $id, string $merek, string $keterangan): void
 {
-    $stmt = $koneksi->prepare("UPDATE pelanggan_detail_salam
+    $stmt = $koneksi->prepare("UPDATE pelanggan_detail_samiran
         SET merek_router = NULLIF(?, ''), keterangan_pelanggan = NULLIF(?, '')
         WHERE pelanggan_id = ?");
     if (!$stmt || !$stmt->execute([$merek, $keterangan, $id])) {
@@ -154,7 +154,7 @@ function salamUpsertPelangganDetailBilling(
 ): void {
     if (!salamDetailPelangganTableReady($koneksi)) {
         throw new RuntimeException(
-            'Tabel pelanggan_detail_salam belum tersedia. Import database_update_billing_pppoe_FINAL.sql terlebih dahulu.'
+            'Tabel pelanggan_detail_samiran belum tersedia. Import database_update_billing_pppoe_FINAL.sql terlebih dahulu.'
         );
     }
 
@@ -167,7 +167,7 @@ function salamUpsertPelangganDetailBilling(
     }
 
     $exists = $koneksi->prepare(
-        'SELECT id FROM pelanggan_detail_salam WHERE pelanggan_id = ? LIMIT 1'
+        'SELECT id FROM pelanggan_detail_samiran WHERE pelanggan_id = ? LIMIT 1'
     );
     if (!$exists) {
         throw new RuntimeException('Gagal mengecek profil pelanggan: ' . $koneksi->error);
@@ -180,7 +180,7 @@ function salamUpsertPelangganDetailBilling(
 
     if ($hasRow) {
         $stmt = $koneksi->prepare(
-            "UPDATE pelanggan_detail_salam
+            "UPDATE pelanggan_detail_samiran
              SET nama_ktp = ?,
                  nik = ?,
                  foto_rumah = NULLIF(?, '')
@@ -192,7 +192,7 @@ function salamUpsertPelangganDetailBilling(
         $stmt->bind_param('sssi', $namaKtp, $nik, $fotoRumah, $pelangganId);
     } else {
         $stmt = $koneksi->prepare(
-            "INSERT INTO pelanggan_detail_salam
+            "INSERT INTO pelanggan_detail_samiran
                 (pelanggan_id, nama_ktp, nik, foto_rumah)
              VALUES (?, ?, ?, NULLIF(?, ''))"
         );
@@ -228,7 +228,7 @@ function salamUpdatePelangganKoordinatBilling(
     }
 
     $stmt = $koneksi->prepare(
-        'UPDATE pelanggan_detail_salam SET koordinat_x = ?, koordinat_y = ? WHERE pelanggan_id = ?'
+        'UPDATE pelanggan_detail_samiran SET koordinat_x = ?, koordinat_y = ? WHERE pelanggan_id = ?'
     );
     if (!$stmt) {
         throw new RuntimeException('Gagal menyiapkan koordinat pelanggan: ' . $koneksi->error);

@@ -1,7 +1,7 @@
 <?php
 session_start();
-require_once __DIR__ . '/db_salam.php';
-require_once __DIR__ . '/helpers_salam.php';
+require_once __DIR__ . '/db_samiran.php';
+require_once __DIR__ . '/helpers_samiran.php';
 require_once __DIR__ . '/analitik_helper.php';
 require_once __DIR__ . '/analitik_export_xlsx_helper.php';
 
@@ -861,5 +861,5 @@ try {
     $message = htmlspecialchars($e->getMessage(), ENT_QUOTES, 'UTF-8');
     echo '<!DOCTYPE html><html lang="id"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Export Analitik</title>';
     echo '<style>body{font-family:Segoe UI,Tahoma,sans-serif;background:#f4f7fb;color:#243244;padding:30px}.box{max-width:680px;margin:auto;background:#fff;border:1px solid #e6ebf1;border-radius:14px;padding:22px}.box h2{margin-top:0;color:#c0392b}.box a{display:inline-block;margin-top:14px;background:#3498db;color:#fff;text-decoration:none;padding:9px 13px;border-radius:8px;font-weight:700}</style></head><body>';
-    echo '<div class="box"><h2>Export Excel belum dapat dibuat</h2><p>' . $message . '</p><a href="analitik_salam.php">Kembali ke Ringkasan Analitik</a></div></body></html>';
+    echo '<div class="box"><h2>Export Excel belum dapat dibuat</h2><p>' . $message . '</p><a href="analitik_samiran.php">Kembali ke Ringkasan Analitik</a></div></body></html>';
 }

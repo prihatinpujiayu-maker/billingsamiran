@@ -4,8 +4,8 @@
  * Sistem Billing SAMIRAN / UKOOMED
  */
 
-require_once __DIR__ . '/db_salam.php';
-require_once __DIR__ . '/helpers_salam.php';
+require_once __DIR__ . '/db_samiran.php';
+require_once __DIR__ . '/helpers_samiran.php';
 require_once __DIR__ . '/tagihan_nominal_helper.php';
 
 /** Kunci lintas-request untuk perubahan snapshot dan pembayaran bagi hasil. */
@@ -35,7 +35,7 @@ function salamCatatRiwayatSnapshotBagiHasil(
     array $detail
 ): void {
     $json = json_encode($detail, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR);
-    $stmt = $koneksi->prepare("INSERT INTO bagi_hasil_snapshot_riwayat_salam
+    $stmt = $koneksi->prepare("INSERT INTO bagi_hasil_snapshot_riwayat_samiran
         (periode_awal, periode_akhir, aksi, admin_nama, detail_snapshot)
         VALUES (?, ?, ?, ?, ?)");
     if (!$stmt) throw new RuntimeException('Tabel riwayat snapshot belum tersedia. Jalankan migrasi database bagi hasil terbaru.');
@@ -50,8 +50,8 @@ function salamCatatRiwayatSnapshotBagiHasil(
 function salamAdaPembayaranBagiHasilPeriode(mysqli $koneksi, string $periodeAwal, string $periodeAkhir): bool
 {
     $stmt = $koneksi->prepare("SELECT 1
-        FROM pembayaran_bagi_hasil_salam p
-        INNER JOIN bagi_hasil_periode_salam b ON b.id = p.bagi_hasil_id
+        FROM pembayaran_bagi_hasil_samiran p
+        INNER JOIN bagi_hasil_periode_samiran b ON b.id = p.bagi_hasil_id
         WHERE b.periode_awal = ? AND b.periode_akhir = ?
         LIMIT 1");
     // Jika status pembayaran tidak bisa diverifikasi, perlakukan sebagai ada
@@ -67,7 +67,7 @@ function salamAdaPembayaranBagiHasilPeriode(mysqli $koneksi, string $periodeAwal
 function salamAmbilPembayaranDenganToken(mysqli $koneksi, string $requestToken): ?array
 {
     $stmt = $koneksi->prepare("SELECT id, bagi_hasil_id, nominal_bayar
-        FROM pembayaran_bagi_hasil_salam WHERE request_token = ? LIMIT 1");
+        FROM pembayaran_bagi_hasil_samiran WHERE request_token = ? LIMIT 1");
     if (!$stmt) return null;
     $stmt->bind_param('s', $requestToken);
     $stmt->execute();
@@ -80,7 +80,7 @@ function salamGetRiwayatSnapshotBagiHasil(mysqli $koneksi, string $periodeAwal, 
 {
     $riwayat = [];
     $stmt = $koneksi->prepare("SELECT id, aksi, admin_nama, detail_snapshot, created_at
-        FROM bagi_hasil_snapshot_riwayat_salam
+        FROM bagi_hasil_snapshot_riwayat_samiran
         WHERE periode_awal = ? AND periode_akhir = ?
         ORDER BY id DESC");
     if (!$stmt) return $riwayat;
@@ -155,10 +155,10 @@ function salamGetPemasukanBillingPeriode(mysqli $koneksi, string $periodeAwal, s
     $stmt = $koneksi->prepare("SELECT COALESCE(SUM(q.nominal_dibayar), 0) AS total
         FROM (
             SELECT p.nominal_dibayar, p.tanggal_bayar, DATE_FORMAT(p.waktu, '%Y-%m') AS periode
-            FROM pelanggan_salam p WHERE p.status_bayar='Lunas'
+            FROM pelanggan_samiran p WHERE p.status_bayar='Lunas'
             UNION ALL
             SELECT t.nominal_dibayar, t.tanggal_bayar, DATE_FORMAT(t.periode, '%Y-%m') AS periode
-            FROM tagihan_salam t WHERE t.status_bayar='Lunas' AND {$arsipUnik}
+            FROM tagihan_samiran t WHERE t.status_bayar='Lunas' AND {$arsipUnik}
         ) q WHERE {$kriteria}");
     $stmt->execute([$awal, $akhir]);
     $total = (float) $stmt->get_result()->fetch_assoc()['total'];
@@ -181,7 +181,7 @@ function salamGetPemasukanInstalasiPeriode(mysqli $koneksi, string $periodeAwal,
           AND tanggal_bayar >= ?
           AND tanggal_bayar < DATE_ADD(?, INTERVAL 1 DAY)
           AND deleted_at IS NULL");
-    
+
     if ($stmt) {
         $stmt->bind_param('ss', $tglAwal, $tglAkhir);
         $stmt->execute();
@@ -198,7 +198,7 @@ function salamGetPemasukanInstalasiPeriode(mysqli $koneksi, string $periodeAwal,
 function salamGetRekapTransaksiKasPeriode(mysqli $koneksi, string $periodeAwal, string $periodeAkhir): array
 {
     [$tglAwal, $tglAkhir] = salamNormalisasiRentangTanggal($periodeAwal, $periodeAkhir);
-    
+
     $result = [
         'pemasukan' => [
             'setoran_instalasi' => 0.0,
@@ -216,12 +216,12 @@ function salamGetRekapTransaksiKasPeriode(mysqli $koneksi, string $periodeAwal, 
         ]
     ];
 
-    $stmt = $koneksi->prepare("SELECT jenis, kategori, SUM(nominal) as total 
-        FROM transaksi_keuangan_salam 
+    $stmt = $koneksi->prepare("SELECT jenis, kategori, SUM(nominal) as total
+        FROM transaksi_keuangan_samiran
         WHERE tanggal >= ?
           AND tanggal < DATE_ADD(?, INTERVAL 1 DAY)
         GROUP BY jenis, kategori");
-    
+
     if ($stmt) {
         $stmt->bind_param('ss', $tglAwal, $tglAkhir);
         $stmt->execute();
@@ -261,9 +261,9 @@ function salamGetRekapTransaksiKasPeriode(mysqli $koneksi, string $periodeAwal, 
  * Ringkasan Keuangan Lengkap Berdasarkan Periode
  */
 function salamGetRingkasanKeuanganLengkap(
-    mysqli $koneksi, 
-    string $periodeAwal, 
-    string $periodeAkhir, 
+    mysqli $koneksi,
+    string $periodeAwal,
+    string $periodeAkhir,
     ?string $filterMode = 'periode',
     ?string $tanggalAwal = null,
     ?string $tanggalAkhir = null
@@ -312,10 +312,10 @@ function salamGetRingkasanKeuanganLengkap(
     $ymAwal = substr($periodeAwal, 0, 7);
     $ymAkhir = substr($periodeAkhir, 0, 7);
     $stmtBH = $filterMode === 'tanggal_bayar' ? false : $koneksi->prepare("SELECT *
-        FROM bagi_hasil_periode_salam
+        FROM bagi_hasil_periode_samiran
         WHERE periode_awal = ? AND periode_akhir = ? AND status_persetujuan <> 'Dibatalkan'
         ORDER BY id ASC");
-    
+
     $totalAlokasiBagiHasil = 0.0;
     $totalBagiHasilDibayar = 0.0;
     $totalBagiHasilBelumDibayar = 0.0;
@@ -407,7 +407,7 @@ function salamGetKonfigurasiBagiHasil(mysqli $koneksi, bool $aktifSaja = false):
 {
     $rows = [];
     $whereAktif = $aktifSaja ? " WHERE status = 'aktif'" : '';
-    $res = $koneksi->query("SELECT * FROM konfigurasi_bagi_hasil_salam{$whereAktif} ORDER BY id ASC");
+    $res = $koneksi->query("SELECT * FROM konfigurasi_bagi_hasil_samiran{$whereAktif} ORDER BY id ASC");
     if ($res instanceof mysqli_result) {
         while ($r = $res->fetch_assoc()) {
             $rows[] = $r;
@@ -549,7 +549,7 @@ function salamCariSnapshotBagiHasilTumpangTindih(mysqli $koneksi, string $period
     }
 
     $stmt = $koneksi->prepare("SELECT id, periode_awal, periode_akhir
-        FROM bagi_hasil_periode_salam
+        FROM bagi_hasil_periode_samiran
         WHERE periode_awal <= ? AND periode_akhir >= ? AND status_persetujuan <> 'Dibatalkan'
         ORDER BY periode_awal ASC, periode_akhir ASC, id ASC LIMIT 1");
     if (!$stmt) return null;
@@ -564,9 +564,9 @@ function salamCariSnapshotBagiHasilTumpangTindih(mysqli $koneksi, string $period
  * Menghitung Rincian Bagi Hasil per Pihak untuk Periode Tertentu
  */
 function salamHitungBagiHasilPeriode(
-    mysqli $koneksi, 
-    string $periodeAwal, 
-    string $periodeAkhir, 
+    mysqli $koneksi,
+    string $periodeAwal,
+    string $periodeAkhir,
     ?string $filterMode = 'periode',
     ?string $tanggalAwal = null,
     ?string $tanggalAkhir = null
@@ -597,7 +597,7 @@ function salamHitungBagiHasilPeriode(
     if ($filterMode === 'periode') {
         $snapshotOverlap = salamCariSnapshotBagiHasilTumpangTindih($koneksi, $periodeAwal, $periodeAkhir);
     }
-    $stmt = $filterMode === 'tanggal_bayar' ? false : $koneksi->prepare("SELECT * FROM bagi_hasil_periode_salam
+    $stmt = $filterMode === 'tanggal_bayar' ? false : $koneksi->prepare("SELECT * FROM bagi_hasil_periode_samiran
         WHERE periode_awal = ? AND periode_akhir = ? AND status_persetujuan <> 'Dibatalkan' ORDER BY id ASC");
     if ($stmt) {
         $stmt->bind_param('ss', $ymAwal, $ymAkhir);
@@ -719,7 +719,7 @@ function salamSimpanPerhitunganBagiHasil(mysqli $koneksi, string $periodeAwal, s
 
         // Periksa seluruh rentang dan kunci barisnya agar snapshot bertumpuk
         // tetap ditolak, termasuk ketika dua request berjalan berdekatan.
-        $stmtExisting = $koneksi->prepare("SELECT * FROM bagi_hasil_periode_salam
+        $stmtExisting = $koneksi->prepare("SELECT * FROM bagi_hasil_periode_samiran
             WHERE periode_awal <= ? AND periode_akhir >= ? AND status_persetujuan <> 'Dibatalkan'
             ORDER BY id ASC FOR UPDATE");
         if (!$stmtExisting) {
@@ -779,7 +779,7 @@ function salamSimpanPerhitunganBagiHasil(mysqli $koneksi, string $periodeAwal, s
         );
 
         if ($exactRows) {
-            $stmtDelete = $koneksi->prepare("DELETE FROM bagi_hasil_periode_salam
+            $stmtDelete = $koneksi->prepare("DELETE FROM bagi_hasil_periode_samiran
                 WHERE periode_awal = ? AND periode_akhir = ? AND status_persetujuan = 'Draft'");
             if (!$stmtDelete) throw new RuntimeException('Gagal menyiapkan pembaruan snapshot draft.');
             $stmtDelete->bind_param('ss', $ymAwal, $ymAkhir);
@@ -791,9 +791,9 @@ function salamSimpanPerhitunganBagiHasil(mysqli $koneksi, string $periodeAwal, s
         }
 
         foreach ($calc['items'] as $item) {
-            $stmt = $koneksi->prepare("INSERT INTO bagi_hasil_periode_salam 
-                (periode_awal, periode_akhir, konfigurasi_id, nama_penerima, peran, dasar_pendapatan_label, 
-                 nominal_pemasukan_kotor, persen_operasional, nominal_alokasi_operasional, nominal_dasar_bersih, 
+            $stmt = $koneksi->prepare("INSERT INTO bagi_hasil_periode_samiran
+                (periode_awal, periode_akhir, konfigurasi_id, nama_penerima, peran, dasar_pendapatan_label,
+                 nominal_pemasukan_kotor, persen_operasional, nominal_alokasi_operasional, nominal_dasar_bersih,
                  persentase_bagi_hasil, nominal_bagi_hasil, nominal_dibayar, sisa_kewajiban, status_bayar, status_persetujuan)
                 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0.00, ?, 'Belum Dibayar', 'Disetujui')");
             if (!$stmt) {
@@ -854,7 +854,7 @@ function salamBukaKembaliSnapshotBagiHasil(
     try {
         if (!$koneksi->begin_transaction()) throw new RuntimeException('Transaksi pembukaan snapshot tidak dapat dimulai.');
         $transaksiAktif = true;
-        $stmt = $koneksi->prepare("SELECT * FROM bagi_hasil_periode_salam
+        $stmt = $koneksi->prepare("SELECT * FROM bagi_hasil_periode_samiran
             WHERE periode_awal = ? AND periode_akhir = ? AND status_persetujuan <> 'Dibatalkan'
             ORDER BY id ASC FOR UPDATE");
         if (!$stmt) throw new RuntimeException('Gagal memeriksa snapshot periode.');
@@ -882,7 +882,7 @@ function salamBukaKembaliSnapshotBagiHasil(
             $adminNama,
             ['snapshot_sebelum_dibuka' => $rows]
         );
-        $stmtUpdate = $koneksi->prepare("UPDATE bagi_hasil_periode_salam
+        $stmtUpdate = $koneksi->prepare("UPDATE bagi_hasil_periode_samiran
             SET status_persetujuan = 'Draft'
             WHERE periode_awal = ? AND periode_akhir = ? AND status_persetujuan <> 'Dibatalkan'");
         if (!$stmtUpdate) throw new RuntimeException('Gagal menyiapkan perubahan status snapshot.');
@@ -925,7 +925,7 @@ function salamBatalkanDraftSnapshotBagiHasil(
     try {
         if (!$koneksi->begin_transaction()) throw new RuntimeException('Transaksi pembatalan Draft tidak dapat dimulai.');
         $transaksiAktif = true;
-        $stmt = $koneksi->prepare("SELECT * FROM bagi_hasil_periode_salam
+        $stmt = $koneksi->prepare("SELECT * FROM bagi_hasil_periode_samiran
             WHERE periode_awal = ? AND periode_akhir = ? AND status_persetujuan <> 'Dibatalkan'
             ORDER BY id ASC FOR UPDATE");
         if (!$stmt) throw new RuntimeException('Gagal memeriksa Draft Snapshot.');
@@ -958,7 +958,7 @@ function salamBatalkanDraftSnapshotBagiHasil(
             ]
         );
 
-        $stmtUpdate = $koneksi->prepare("UPDATE bagi_hasil_periode_salam
+        $stmtUpdate = $koneksi->prepare("UPDATE bagi_hasil_periode_samiran
             SET status_persetujuan = 'Dibatalkan'
             WHERE periode_awal = ? AND periode_akhir = ? AND status_persetujuan = 'Draft'");
         if (!$stmtUpdate) throw new RuntimeException('Gagal menyiapkan pembatalan Draft Snapshot.');
@@ -984,12 +984,12 @@ function salamBatalkanDraftSnapshotBagiHasil(
  * Mencatat Pembayaran Bagi Hasil
  */
 function salamCatatPembayaranBagiHasil(
-    mysqli $koneksi, 
-    int $bagiHasilId, 
-    float $nominal, 
-    string $tanggalBayar, 
-    string $metodeBayar = 'Kas Tunai', 
-    string $catatan = '', 
+    mysqli $koneksi,
+    int $bagiHasilId,
+    float $nominal,
+    string $tanggalBayar,
+    string $metodeBayar = 'Kas Tunai',
+    string $catatan = '',
     string $adminNama = 'admin',
     string $referensiBukti = '',
     ?string $buktiPembayaran = null,
@@ -1026,7 +1026,7 @@ function salamCatatPembayaranBagiHasil(
 
         // Kunci baris hak bagi hasil sampai riwayat pembayaran, sisa kewajiban,
         // dan transaksi kas selesai dicatat secara atomik.
-        $stmt = $koneksi->prepare("SELECT * FROM bagi_hasil_periode_salam WHERE id = ? FOR UPDATE");
+        $stmt = $koneksi->prepare("SELECT * FROM bagi_hasil_periode_samiran WHERE id = ? FOR UPDATE");
         if (!$stmt) throw new RuntimeException('Gagal mengunci data bagi hasil.');
         $stmt->bind_param('i', $bagiHasilId);
         if (!$stmt->execute()) throw new RuntimeException('Gagal membaca data bagi hasil.');
@@ -1048,8 +1048,8 @@ function salamCatatPembayaranBagiHasil(
             return ['success' => false, 'message' => 'Nominal pembayaran melebihi sisa kewajiban (' . salamRupiah($sisa) . ').'];
         }
 
-        // 1. Simpan ke tabel pembayaran_bagi_hasil_salam
-        $stmtPay = $koneksi->prepare("INSERT INTO pembayaran_bagi_hasil_salam 
+        // 1. Simpan ke tabel pembayaran_bagi_hasil_samiran
+        $stmtPay = $koneksi->prepare("INSERT INTO pembayaran_bagi_hasil_samiran
             (bagi_hasil_id, tanggal_bayar, nominal_bayar, metode_bayar, referensi_bukti, bukti_pembayaran, catatan, admin_nama, request_token)
             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)");
         if (!$stmtPay) throw new RuntimeException('Gagal menyiapkan pencatatan pembayaran.');
@@ -1058,22 +1058,22 @@ function salamCatatPembayaranBagiHasil(
         $pembayaranId = $koneksi->insert_id;
         $stmtPay->close();
 
-        // 2. Update bagi_hasil_periode_salam
+        // 2. Update bagi_hasil_periode_samiran
         $dibayarBaru = (float)$row['nominal_dibayar'] + $nominal;
         $sisaBaru = max(0.0, (float)$row['nominal_bagi_hasil'] - $dibayarBaru);
         $statusBaru = $sisaBaru <= 0 ? 'Sudah Dibayar' : 'Dibayar Sebagian';
 
-        $stmtUp = $koneksi->prepare("UPDATE bagi_hasil_periode_salam SET 
-            nominal_dibayar = ?, 
-            sisa_kewajiban = ?, 
-            status_bayar = ? 
+        $stmtUp = $koneksi->prepare("UPDATE bagi_hasil_periode_samiran SET
+            nominal_dibayar = ?,
+            sisa_kewajiban = ?,
+            status_bayar = ?
             WHERE id = ?");
         if (!$stmtUp) throw new RuntimeException('Gagal memperbarui sisa kewajiban.');
         $stmtUp->bind_param('ddsi', $dibayarBaru, $sisaBaru, $statusBaru, $bagiHasilId);
         if (!$stmtUp->execute()) throw new RuntimeException('Sisa kewajiban gagal diperbarui.');
         $stmtUp->close();
 
-        // 3. Catat otomatis ke transaksi_keuangan_salam sebagai pengeluaran kas aktual
+        // 3. Catat otomatis ke transaksi_keuangan_samiran sebagai pengeluaran kas aktual
         $ketKas = "Bagi hasil {$row['nama_penerima']} ({$row['peran']}) periode {$row['periode_awal']} s/d {$row['periode_akhir']}";
         if ($referensiBukti !== '') {
             $ketKas .= " - Ref: {$referensiBukti}";
@@ -1085,7 +1085,7 @@ function salamCatatPembayaranBagiHasil(
         $kategoriBagiHasil = (str_contains($peranPenerima, 'penarik') || str_contains($peranPenerima, 'kolektor'))
             ? 'bagi_hasil_penarik'
             : 'bagi_hasil_internal';
-        $stmtKas = $koneksi->prepare("INSERT INTO transaksi_keuangan_salam 
+        $stmtKas = $koneksi->prepare("INSERT INTO transaksi_keuangan_samiran
             (tanggal, jenis, kategori, nominal, sumber_transaksi, referensi_id, pihak_terkait, keterangan, created_by)
             VALUES (?, 'pengeluaran', ?, ?, 'bagi_hasil', ?, ?, ?, ?)");
         if (!$stmtKas) throw new RuntimeException('Gagal menyiapkan transaksi kas pembayaran.');
@@ -1114,10 +1114,10 @@ function salamGetRiwayatPembayaranBagiHasil(mysqli $koneksi): array
 
     $sql = "SELECT p.*, p.metode_bayar AS metode_pembayaran, p.admin_nama AS dicatat_oleh,
                    b.nama_penerima, b.peran, b.periode_awal, b.periode_akhir, b.persentase_bagi_hasil
-            FROM pembayaran_bagi_hasil_salam p
-            LEFT JOIN bagi_hasil_periode_salam b ON b.id = p.bagi_hasil_id
+            FROM pembayaran_bagi_hasil_samiran p
+            LEFT JOIN bagi_hasil_periode_samiran b ON b.id = p.bagi_hasil_id
             ORDER BY p.tanggal_bayar ASC, p.id ASC";
-    
+
     $stmt = $koneksi->prepare($sql);
     if ($stmt) {
         $stmt->execute();
@@ -1162,11 +1162,11 @@ function salamGetDaftarTransaksiKas(mysqli $koneksi, $arg1 = null, $arg2 = null,
     }
 
     $rows = [];
-    $stmt = $koneksi->prepare("SELECT id, tanggal AS tanggal_transaksi, jenis AS jenis_transaksi, kategori, nominal, sumber_transaksi, referensi_id AS referensi_transaksi, pihak_terkait AS penerima_pembayar, keterangan, created_by 
-        FROM transaksi_keuangan_salam 
+    $stmt = $koneksi->prepare("SELECT id, tanggal AS tanggal_transaksi, jenis AS jenis_transaksi, kategori, nominal, sumber_transaksi, referensi_id AS referensi_transaksi, pihak_terkait AS penerima_pembayar, keterangan, created_by
+        FROM transaksi_keuangan_samiran
         WHERE tanggal >= ?
           AND tanggal < DATE_ADD(?, INTERVAL 1 DAY)
-        ORDER BY tanggal DESC, id DESC 
+        ORDER BY tanggal DESC, id DESC
         LIMIT ? OFFSET ?");
     if ($stmt) {
         $stmt->bind_param('ssii', $tglAwal, $tglAkhir, $limit, $offset);
@@ -1203,7 +1203,7 @@ function salamCatatTransaksiKas(mysqli $koneksi, array $data): int
         && in_array($kategori, ['bagi_hasil_penarik', 'bagi_hasil_internal'], true)
         && trim((string) $pihak) !== '') {
         $stmtDuplikat = $koneksi->prepare("SELECT id
-            FROM transaksi_keuangan_salam
+            FROM transaksi_keuangan_samiran
             WHERE tanggal = ?
               AND jenis = 'pengeluaran'
               AND kategori = ?
@@ -1223,7 +1223,7 @@ function salamCatatTransaksiKas(mysqli $koneksi, array $data): int
         }
     }
 
-    $stmt = $koneksi->prepare("INSERT INTO transaksi_keuangan_salam 
+    $stmt = $koneksi->prepare("INSERT INTO transaksi_keuangan_samiran
         (tanggal, jenis, kategori, nominal, sumber_transaksi, referensi_id, pihak_terkait, keterangan, created_by)
         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)");
     if (!$stmt) {
@@ -1241,7 +1241,7 @@ function salamCatatTransaksiKas(mysqli $koneksi, array $data): int
  */
 function salamHapusTransaksiKas(mysqli $koneksi, int $id): bool
 {
-    $stmt = $koneksi->prepare("DELETE FROM transaksi_keuangan_salam WHERE id = ?");
+    $stmt = $koneksi->prepare("DELETE FROM transaksi_keuangan_samiran WHERE id = ?");
     if (!$stmt) return false;
     $stmt->bind_param('i', $id);
     $ok = $stmt->execute();

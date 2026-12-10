@@ -7,10 +7,10 @@
  * dengan kasus Perubahan Paket (Upgrade / Downgrade yang bersifat permanen pada paket langganan).
  */
 
-require_once __DIR__ . '/helpers_salam.php';
+require_once __DIR__ . '/helpers_samiran.php';
 
 /**
- * Memastikan tabel diskon_pelanggan_salam siap digunakan.
+ * Memastikan tabel diskon_pelanggan_samiran siap digunakan.
  */
 function salamDiskonTableReady(mysqli $koneksi): bool
 {
@@ -19,15 +19,15 @@ function salamDiskonTableReady(mysqli $koneksi): bool
         return $ready;
     }
 
-    $check = $koneksi->query("SHOW TABLES LIKE 'diskon_pelanggan_salam'");
+    $check = $koneksi->query("SHOW TABLES LIKE 'diskon_pelanggan_samiran'");
     if ($check instanceof mysqli_result && $check->num_rows > 0) {
         $ready = true;
         return true;
     }
 
-    $createSql = "CREATE TABLE IF NOT EXISTS `diskon_pelanggan_salam` (
+    $createSql = "CREATE TABLE IF NOT EXISTS `diskon_pelanggan_samiran` (
         `id` BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
-        `pelanggan_id` INT UNSIGNED NOT NULL COMMENT 'Mengacu ke pelanggan_salam.id',
+        `pelanggan_id` INT UNSIGNED NOT NULL COMMENT 'Mengacu ke pelanggan_samiran.id',
         `id_pelanggan` VARCHAR(60) NOT NULL DEFAULT '',
         `nama_pelanggan` VARCHAR(120) NOT NULL DEFAULT '',
         `periode` VARCHAR(7) NOT NULL COMMENT 'Format YYYY-MM (misal: 2026-05)',
@@ -48,7 +48,7 @@ function salamDiskonTableReady(mysqli $koneksi): bool
         return true;
     }
 
-    error_log('Gagal membuat tabel diskon_pelanggan_salam: ' . $koneksi->error);
+    error_log('Gagal membuat tabel diskon_pelanggan_samiran: ' . $koneksi->error);
     $ready = false;
     return false;
 }
@@ -83,7 +83,7 @@ function salamCatatDiskonPelanggan(mysqli $koneksi, array $data): bool
     $tanggalMulai = $data['tanggal_mulai'] ?? null;
 
     // Cek apakah sudah ada catatan untuk pelanggan & periode ini
-    $checkStmt = $koneksi->prepare("SELECT id FROM diskon_pelanggan_salam WHERE pelanggan_id = ? AND periode = ? LIMIT 1");
+    $checkStmt = $koneksi->prepare("SELECT id FROM diskon_pelanggan_samiran WHERE pelanggan_id = ? AND periode = ? LIMIT 1");
     if ($checkStmt) {
         $checkStmt->bind_param('is', $pelangganId, $periode);
         $checkStmt->execute();
@@ -92,7 +92,7 @@ function salamCatatDiskonPelanggan(mysqli $koneksi, array $data): bool
 
         if ($existing) {
             $updateStmt = $koneksi->prepare(
-                "UPDATE diskon_pelanggan_salam 
+                "UPDATE diskon_pelanggan_samiran
                  SET created_at = CASE WHEN nominal_diskon <= 0 AND ? > 0 THEN CURRENT_TIMESTAMP ELSE created_at END,
                      nominal_diskon = ?, keterangan = ?, tarif_normal = ?, tarif_setelah_diskon = ?, admin_nama = ?, sumber = ?
                  WHERE id = ?"
@@ -106,7 +106,7 @@ function salamCatatDiskonPelanggan(mysqli $koneksi, array $data): bool
     }
 
     $stmt = $koneksi->prepare(
-        "INSERT INTO `diskon_pelanggan_salam`
+        "INSERT INTO `diskon_pelanggan_samiran`
         (`pelanggan_id`, `id_pelanggan`, `nama_pelanggan`, `periode`, `nominal_diskon`, `keterangan`, `tarif_normal`, `tarif_setelah_diskon`, `admin_nama`, `sumber`, `created_at`)
         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, COALESCE(?, CURRENT_TIMESTAMP))"
     );
@@ -146,7 +146,7 @@ function salamTeruskanDiskonTagihan(
     $pelangganId = (int) $pelanggan['id'];
     $bulanLama = substr($periodeLama, 0, 7);
     $bulanBaru = substr($periodeBaru, 0, 7);
-    $stmt = $koneksi->prepare('SELECT * FROM diskon_pelanggan_salam
+    $stmt = $koneksi->prepare('SELECT * FROM diskon_pelanggan_samiran
         WHERE pelanggan_id=? AND periode IN (?, ?) FOR UPDATE');
     $stmt->execute([$pelangganId, $bulanLama, $bulanBaru]);
     $rows = $stmt->get_result()->fetch_all(MYSQLI_ASSOC);
@@ -207,8 +207,8 @@ function salamGetDiskonPeriodeMap(mysqli $koneksi, array $pelangganIds, string $
     $escapedPeriode = $koneksi->real_escape_string($periodeYm);
 
     $sql = "
-        SELECT * 
-        FROM `diskon_pelanggan_salam`
+        SELECT *
+        FROM `diskon_pelanggan_samiran`
         WHERE `pelanggan_id` IN ({$idList})
           AND `periode` = '{$escapedPeriode}'
     ";
@@ -235,7 +235,7 @@ function salamGetSemuaDiskonPelanggan(mysqli $koneksi, int $pelangganId): array
     }
 
     $stmt = $koneksi->prepare(
-        "SELECT * FROM `diskon_pelanggan_salam`
+        "SELECT * FROM `diskon_pelanggan_samiran`
          WHERE `pelanggan_id` = ?
          ORDER BY `periode` DESC, `id` DESC"
     );
@@ -267,7 +267,7 @@ function salamGetRingkasanDiskonPelanggan(mysqli $koneksi, int $pelangganId): ar
 
     $stmt = $koneksi->prepare(
         "SELECT COUNT(*) AS total_kali, SUM(nominal_diskon) AS total_nominal
-         FROM `diskon_pelanggan_salam`
+         FROM `diskon_pelanggan_samiran`
          WHERE `pelanggan_id` = ?"
     );
 
@@ -299,7 +299,7 @@ function salamHapusDiskonPelangganById(mysqli $koneksi, int $id): bool
         return false;
     }
 
-    $stmt = $koneksi->prepare("DELETE FROM `diskon_pelanggan_salam` WHERE `id` = ?");
+    $stmt = $koneksi->prepare("DELETE FROM `diskon_pelanggan_samiran` WHERE `id` = ?");
     if (!$stmt) {
         return false;
     }

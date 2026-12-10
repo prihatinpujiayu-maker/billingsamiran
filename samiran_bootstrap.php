@@ -2,12 +2,12 @@
 /*
  * Bootstrap endpoint Billing multiwilayah.
  */
-require_once __DIR__ . '/helpers_salam.php';
+require_once __DIR__ . '/helpers_samiran.php';
 
 function salamTableHasColumn(mysqli $koneksi, string $column): bool
 {
     $column = $koneksi->real_escape_string($column);
-    $result = $koneksi->query("SHOW COLUMNS FROM pelanggan_salam LIKE '{$column}'");
+    $result = $koneksi->query("SHOW COLUMNS FROM pelanggan_samiran LIKE '{$column}'");
     return $result instanceof mysqli_result && $result->num_rows > 0;
 }
 
@@ -30,7 +30,7 @@ function salamSimpanDetailAlamat(mysqli $koneksi, int $pelangganId, mixed $input
     }
 
     $detailAlamat = trim($input);
-    $stmt = $koneksi->prepare("UPDATE pelanggan_salam SET detail_alamat = NULLIF(?, '') WHERE id = ?");
+    $stmt = $koneksi->prepare("UPDATE pelanggan_samiran SET detail_alamat = NULLIF(?, '') WHERE id = ?");
     if (!$stmt) {
         throw new RuntimeException('Gagal menyiapkan penyimpanan detail alamat.');
     }
@@ -87,7 +87,7 @@ function salamPastikanNomorPelangganUnik(mysqli $koneksi, string $nomor, int $id
         throw new InvalidArgumentException('Isi nomor pelanggan yang valid.');
     }
 
-    $stmt = $koneksi->prepare('SELECT id FROM pelanggan_salam WHERE LOWER(TRIM(id_pelanggan)) = LOWER(?) AND id <> ? LIMIT 1');
+    $stmt = $koneksi->prepare('SELECT id FROM pelanggan_samiran WHERE LOWER(TRIM(id_pelanggan)) = LOWER(?) AND id <> ? LIMIT 1');
     if (!$stmt || !$stmt->execute([$nomor, $id])) {
         throw new RuntimeException('Nomor pelanggan gagal diperiksa.');
     }

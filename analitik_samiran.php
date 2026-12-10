@@ -1,7 +1,7 @@
 <?php
 session_start();
-require_once __DIR__ . '/db_salam.php';
-require_once __DIR__ . '/helpers_salam.php';
+require_once __DIR__ . '/db_samiran.php';
+require_once __DIR__ . '/helpers_samiran.php';
 require_once __DIR__ . '/analitik_helper.php';
 
 analitikRequireAccess();
@@ -523,9 +523,9 @@ $maxOutstanding = max(1, ...array_map(fn($r)=>(float)$r['value'], $outstanding ?
 <div class="header">
     <h1><i class="fas fa-chart-column"></i> Ringkasan Analitik Billing</h1>
     <div class="header-actions">
-        <a class="nav-btn back" href="dashboard_salam.php"><i class="fas fa-arrow-left"></i> Dashboard</a>
+        <a class="nav-btn back" href="dashboard_billing_samiran.php"><i class="fas fa-arrow-left"></i> Dashboard</a>
         <?php if ($isSuperAdminAnalitik): ?>
-            <a class="nav-btn report" href="laporan_salam.php"><i class="fas fa-file-lines"></i> Laporan</a>
+            <a class="nav-btn report" href="laporan_samiran.php"><i class="fas fa-file-lines"></i> Laporan</a>
         <?php endif; ?>
         <a class="nav-btn logout" href="logout.php"><i class="fas fa-sign-out-alt"></i> Logout</a>
     </div>
@@ -597,7 +597,7 @@ $maxOutstanding = max(1, ...array_map(fn($r)=>(float)$r['value'], $outstanding ?
                 </div>
                 <div class="filter-actions">
                     <button class="btn btn-primary" type="submit"><i class="fas fa-filter"></i> Tampilkan</button>
-                    <a class="btn btn-reset" href="analitik_salam.php"><i class="fas fa-rotate-left" style="margin-right:6px"></i> Reset</a>
+                    <a class="btn btn-reset" href="analitik_samiran.php"><i class="fas fa-rotate-left" style="margin-right:6px"></i> Reset</a>
                     <button class="btn btn-export-all" type="button" data-export-all title="Unduh semua hasil analitik beserta rinciannya dalam satu file Excel"><i class="fas fa-file-excel"></i> Export Semua Analitik</button>
                 </div>
                 <div class="date-filter-note <?= $range['filter_tipe']==='tanggal'?'':'filter-field-hidden' ?>" data-filter-tanggal-note>Rentang tanggal memakai tanggal pembayaran aktual. Tagihan yang dibayar dalam rentang tetap muncul meski periode tagihannya berbeda; grafik dikelompokkan menurut periode tagihan.</div>
@@ -801,7 +801,7 @@ $maxOutstanding = max(1, ...array_map(fn($r)=>(float)$r['value'], $outstanding ?
         const p = new URLSearchParams(rootParams);
         p.set('mode', mode);
         Object.entries(extra).forEach(([key, value]) => p.set(key, String(value ?? '')));
-        return 'export_analitik_salam.php?' + p.toString();
+        return 'export_analitik_samiran.php?' + p.toString();
     }
 
     function esc(value) {
@@ -825,7 +825,7 @@ $maxOutstanding = max(1, ...array_map(fn($r)=>(float)$r['value'], $outstanding ?
         const p = new URLSearchParams(rootParams);
         p.set('type', type); p.set('key', key);
         try {
-            const response = await fetch('analitik_detail_salam.php?' + p.toString(), {headers:{'Accept':'application/json'}});
+            const response = await fetch('analitik_detail_samiran.php?' + p.toString(), {headers:{'Accept':'application/json'}});
             const data = await response.json();
             if (!response.ok || data.error) throw new Error(data.message || 'Data detail tidak dapat dimuat.');
             title.textContent = data.title || 'Detail Analitik';
@@ -1030,7 +1030,7 @@ $maxOutstanding = max(1, ...array_map(fn($r)=>(float)$r['value'], $outstanding ?
     async function loadMap() {
         setStatus('<i class="fas fa-spinner fa-spin"></i> Memuat area GeoJSON wilayah...');
         try {
-            const response = await fetch('get_analitik_map_salam.php?' + params.toString(), {
+            const response = await fetch('get_analitik_map_samiran.php?' + params.toString(), {
                 headers: {'Accept': 'application/json'},
                 cache: 'no-store'
             });

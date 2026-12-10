@@ -2,8 +2,8 @@
 <?php
 session_start();
 
-require_once __DIR__ . '/db_salam.php';
-require_once __DIR__ . '/helpers_salam.php';
+require_once __DIR__ . '/db_samiran.php';
+require_once __DIR__ . '/helpers_samiran.php';
 
 salamRequireLogin();
 
@@ -50,7 +50,7 @@ if ($method === 'GET') {
                     NOW()
                 ) AS sisa_hari
             FROM biaya_instalasi_samiran b
-            INNER JOIN pelanggan_salam p ON p.id = b.pelanggan_id
+            INNER JOIN pelanggan_samiran p ON p.id = b.pelanggan_id
             WHERE b.deleted_at IS NOT NULL
             ORDER BY b.deleted_at DESC
         ";
@@ -82,7 +82,7 @@ if ($method === 'GET') {
             b.tanggal_bayar,
             b.keterangan
         FROM biaya_instalasi_samiran b
-        INNER JOIN pelanggan_salam p ON p.id = b.pelanggan_id
+        INNER JOIN pelanggan_samiran p ON p.id = b.pelanggan_id
         WHERE b.deleted_at IS NULL AND b.nominal > 0
         ORDER BY p.nama ASC, p.id ASC
     ";
@@ -177,7 +177,7 @@ if ($method === 'POST') {
         }
 
         $cek = $koneksi->prepare(
-            "SELECT id FROM pelanggan_salam WHERE id = ?"
+            "SELECT id FROM pelanggan_samiran WHERE id = ?"
         );
         $cek->bind_param('i', $pelangganId);
         $cek->execute();

@@ -18,16 +18,16 @@ SET time_zone = "+00:00";
 /*!40101 SET NAMES utf8mb4 */;
 
 --
--- Database: `billingpppoe`
+-- Database: `billingsamiran`
 --
 
 -- --------------------------------------------------------
 
 --
--- Table structure for table `pembayaran_bagi_hasil_salam`
+-- Table structure for table `pembayaran_bagi_hasil_samiran`
 --
 
-CREATE TABLE `pembayaran_bagi_hasil_salam` (
+CREATE TABLE `pembayaran_bagi_hasil_samiran` (
   `id` bigint UNSIGNED NOT NULL,
   `bagi_hasil_id` bigint UNSIGNED NOT NULL,
   `tanggal_bayar` date NOT NULL,
@@ -41,10 +41,10 @@ CREATE TABLE `pembayaran_bagi_hasil_salam` (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 --
--- Dumping data for table `pembayaran_bagi_hasil_salam`
+-- Dumping data for table `pembayaran_bagi_hasil_samiran`
 --
 
-INSERT INTO `pembayaran_bagi_hasil_salam` (`id`, `bagi_hasil_id`, `tanggal_bayar`, `nominal_bayar`, `metode_bayar`, `catatan`, `admin_nama`, `created_at`) VALUES
+INSERT INTO `pembayaran_bagi_hasil_samiran` (`id`, `bagi_hasil_id`, `tanggal_bayar`, `nominal_bayar`, `metode_bayar`, `catatan`, `admin_nama`, `created_at`) VALUES
 (1, 1, '2026-11-30', '14305385.00', 'Transfer Bank', '[Ref: TRS-123]', 'superadminsalam', '2026-11-30 07:18:08');
 
 --
@@ -52,9 +52,9 @@ INSERT INTO `pembayaran_bagi_hasil_salam` (`id`, `bagi_hasil_id`, `tanggal_bayar
 --
 
 --
--- Indexes for table `pembayaran_bagi_hasil_salam`
+-- Indexes for table `pembayaran_bagi_hasil_samiran`
 --
-ALTER TABLE `pembayaran_bagi_hasil_salam`
+ALTER TABLE `pembayaran_bagi_hasil_samiran`
   ADD PRIMARY KEY (`id`),
   ADD KEY `idx_bh_id` (`bagi_hasil_id`);
 
@@ -63,9 +63,9 @@ ALTER TABLE `pembayaran_bagi_hasil_salam`
 --
 
 --
--- AUTO_INCREMENT for table `pembayaran_bagi_hasil_salam`
+-- AUTO_INCREMENT for table `pembayaran_bagi_hasil_samiran`
 --
-ALTER TABLE `pembayaran_bagi_hasil_salam`
+ALTER TABLE `pembayaran_bagi_hasil_samiran`
   MODIFY `id` bigint UNSIGNED NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=2;
 COMMIT;
 

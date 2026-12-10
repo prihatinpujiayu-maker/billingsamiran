@@ -1,7 +1,7 @@
 <?php
 session_start();
-require_once __DIR__ . '/db_salam.php';
-require_once __DIR__ . '/helpers_salam.php';
+require_once __DIR__ . '/db_samiran.php';
+require_once __DIR__ . '/helpers_samiran.php';
 require_once __DIR__ . '/keuangan_bagihasil_helper.php';
 salamRequireSuperAdmin();
 
@@ -119,13 +119,13 @@ $alamatResult = $koneksi->query("
     SELECT alamat
     FROM (
         SELECT alamat
-        FROM pelanggan_salam
+        FROM pelanggan_samiran
         WHERE alamat IS NOT NULL AND TRIM(alamat) <> ''
 
         UNION
 
         SELECT alamat_snapshot AS alamat
-        FROM tagihan_salam
+        FROM tagihan_samiran
         WHERE alamat_snapshot IS NOT NULL AND TRIM(alamat_snapshot) <> ''
     ) AS daftar_alamat
     ORDER BY alamat ASC
@@ -213,7 +213,7 @@ $baseLaporanSql = "
         p.nominal_dibayar,
         p.nomor_invoice,
         'berjalan' AS sumber_data
-    FROM pelanggan_salam p
+    FROM pelanggan_samiran p
     WHERE {$currentRangeSql}
 
     UNION ALL
@@ -238,8 +238,8 @@ $baseLaporanSql = "
         t.nominal_dibayar,
         t.nomor_invoice,
         'riwayat' AS sumber_data
-    FROM tagihan_salam t
-    LEFT JOIN pelanggan_salam p ON p.id = t.pelanggan_id
+    FROM tagihan_samiran t
+    LEFT JOIN pelanggan_samiran p ON p.id = t.pelanggan_id
     WHERE {$historyRangeSql}
       AND " . salamSqlRiwayatTanpaDuplikat() . "
 ";
@@ -383,7 +383,7 @@ if ($activeTab === 'bagihasil' && $filterSudahDiterapkan) {
     $filterParams['filter_diterapkan'] = '1';
 }
 $pageUrl = function (int $page) use ($filterParams): string {
-    return 'laporan_salam.php?' . http_build_query(array_merge($filterParams, ['page' => $page]));
+    return 'laporan_samiran.php?' . http_build_query(array_merge($filterParams, ['page' => $page]));
 };
 
 $tabUrl = function (string $tabName) use ($filterParams, $activeTab): string {
@@ -398,7 +398,7 @@ $tabUrl = function (string $tabName) use ($filterParams, $activeTab): string {
         $params['bulan_akhir'] = $bulanBerjalan;
         $params['tahun_akhir'] = $tahunBerjalan;
     }
-    return 'laporan_salam.php?' . http_build_query($params);
+    return 'laporan_samiran.php?' . http_build_query($params);
 };
 
 // Data Rekapitulasi Keuangan & Bagi Hasil Internal
@@ -1503,7 +1503,7 @@ $exportQuery = http_build_query([
     <div class="header">
         <h1><i class="fas fa-file-invoice-dollar"></i> Laporan Billing SAMIRAN</h1>
         <div class="header-actions">
-            <a href="dashboard_salam.php" class="nav-btn btn-dashboard"><i class="fas fa-arrow-left"></i> Dashboard</a>
+            <a href="dashboard_billing_samiran.php" class="nav-btn btn-dashboard"><i class="fas fa-arrow-left"></i> Dashboard</a>
             <a href="logout.php" class="nav-btn btn-logout"><i class="fas fa-sign-out-alt"></i> Logout</a>
         </div>
     </div>
@@ -1600,7 +1600,7 @@ $exportQuery = http_build_query([
 
                     <div class="filter-actions">
                         <button type="submit" class="btn btn-primary"><i class="fas fa-filter"></i> Tampilkan</button>
-                        <a class="btn btn-muted" href="laporan_salam.php?tab=<?= htmlspecialchars($activeTab); ?>"><i class="fas fa-sync-alt"></i> Reset</a>
+                        <a class="btn btn-muted" href="laporan_samiran.php?tab=<?= htmlspecialchars($activeTab); ?>"><i class="fas fa-sync-alt"></i> Reset</a>
                     </div>
                 </div>
             </form>
@@ -1660,10 +1660,10 @@ $exportQuery = http_build_query([
                                 <option value="all" <?= $perPage === 'all' ? 'selected' : ''; ?>>Semua</option>
                             </select>
                         </form>
-                        <a class="btn btn-excel" href="export_laporan_salam.php?format=excel&<?= htmlspecialchars($exportQuery); ?>"><i class="fas fa-file-excel"></i> Excel Keuangan</a>
-                        <a class="btn btn-pdf" target="_blank" href="export_laporan_salam.php?format=pdf&<?= htmlspecialchars($exportQuery); ?>"><i class="fas fa-file-pdf"></i> PDF Keuangan</a>
-                        <a class="btn btn-excel" href="export_data_pelanggan_salam.php?format=excel&<?= htmlspecialchars($exportQuery); ?>"><i class="fas fa-address-book"></i> Excel Data Lengkap</a>
-                        <a class="btn btn-pdf" target="_blank" href="export_data_pelanggan_salam.php?format=pdf&<?= htmlspecialchars($exportQuery); ?>"><i class="fas fa-file-pdf"></i> PDF Data Lengkap</a>
+                        <a class="btn btn-excel" href="export_laporan_samiran.php?format=excel&<?= htmlspecialchars($exportQuery); ?>"><i class="fas fa-file-excel"></i> Excel Keuangan</a>
+                        <a class="btn btn-pdf" target="_blank" href="export_laporan_samiran.php?format=pdf&<?= htmlspecialchars($exportQuery); ?>"><i class="fas fa-file-pdf"></i> PDF Keuangan</a>
+                        <a class="btn btn-excel" href="export_data_pelanggan_samiran.php?format=excel&<?= htmlspecialchars($exportQuery); ?>"><i class="fas fa-address-book"></i> Excel Data Lengkap</a>
+                        <a class="btn btn-pdf" target="_blank" href="export_data_pelanggan_samiran.php?format=pdf&<?= htmlspecialchars($exportQuery); ?>"><i class="fas fa-file-pdf"></i> PDF Data Lengkap</a>
                     </div>
                 </div>
 
@@ -1822,10 +1822,10 @@ $exportQuery = http_build_query([
                     </p>
                 </div>
                 <div class="section-bar-actions">
-                    <a class="btn btn-excel" href="export_laporan_salam.php?format=excel&type=keuangan&<?= htmlspecialchars($exportQuery); ?>">
+                    <a class="btn btn-excel" href="export_laporan_samiran.php?format=excel&type=keuangan&<?= htmlspecialchars($exportQuery); ?>">
                         <i class="fas fa-file-excel"></i> Excel Rekap Keuangan
                     </a>
-                    <a class="btn btn-pdf" target="_blank" href="export_laporan_salam.php?format=pdf&type=keuangan&<?= htmlspecialchars($exportQuery); ?>">
+                    <a class="btn btn-pdf" target="_blank" href="export_laporan_samiran.php?format=pdf&type=keuangan&<?= htmlspecialchars($exportQuery); ?>">
                         <i class="fas fa-file-pdf"></i> PDF Rekap Keuangan
                     </a>
                 </div>
@@ -2014,10 +2014,10 @@ $exportQuery = http_build_query([
                             <i class="fas fa-lock"></i> <?= !empty($hitungBagiHasil['snapshot_draft']) ? 'Simpan Ulang Perhitungan' : 'Simpan Perhitungan Bulanan'; ?>
                         </button>
                     <?php endif; ?>
-                    <a class="btn btn-excel" href="export_laporan_salam.php?format=excel&type=bagihasil&<?= htmlspecialchars($exportQuery); ?>">
+                    <a class="btn btn-excel" href="export_laporan_samiran.php?format=excel&type=bagihasil&<?= htmlspecialchars($exportQuery); ?>">
                         <i class="fas fa-file-excel"></i> Excel Bagi Hasil
                     </a>
-                    <a class="btn btn-pdf" target="_blank" href="export_laporan_salam.php?format=pdf&type=bagihasil&<?= htmlspecialchars($exportQuery); ?>">
+                    <a class="btn btn-pdf" target="_blank" href="export_laporan_samiran.php?format=pdf&type=bagihasil&<?= htmlspecialchars($exportQuery); ?>">
                         <i class="fas fa-file-pdf"></i> PDF Bagi Hasil
                     </a>
                     <?php if (empty($hitungBagiHasil['snapshot_tersimpan']) && !empty($hitungBagiHasil['snapshot_draft']) && empty($hitungBagiHasil['snapshot_has_payment'])): ?>

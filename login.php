@@ -1,6 +1,6 @@
 <?php
 session_start();
-require_once __DIR__ . '/db_salam.php';
+require_once __DIR__ . '/db_samiran.php';
 
 // Variabel username dari form login.
 $form_username = '';
@@ -23,7 +23,7 @@ if ($_SERVER["REQUEST_METHOD"] == "POST") {
             $_SESSION['wilayah'] = $row['wilayah'];
 
             // Admin diarahkan ke dashboard wilayahnya, Super Admin melihat semua wilayah.
-            header("Location: dashboard_salam.php");
+            header("Location: dashboard_billing_samiran.php");
             exit;
         } else {
             $error_message = "Password salah!";

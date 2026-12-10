@@ -2,8 +2,8 @@
 if (session_status() === PHP_SESSION_NONE) {
     session_start();
 }
-require_once __DIR__ . '/db_salam.php';
-require_once __DIR__ . '/helpers_salam.php';
+require_once __DIR__ . '/db_samiran.php';
+require_once __DIR__ . '/helpers_samiran.php';
 require_once __DIR__ . '/keuangan_bagihasil_helper.php';
 require_once __DIR__ . '/keuangan_export_xlsx_helper.php';
 salamRequireSuperAdmin();
@@ -934,13 +934,13 @@ $alamatResult = $koneksi->query("
     SELECT alamat
     FROM (
         SELECT alamat
-        FROM pelanggan_salam
+        FROM pelanggan_samiran
         WHERE alamat IS NOT NULL AND TRIM(alamat) <> ''
 
         UNION
 
         SELECT alamat_snapshot AS alamat
-        FROM tagihan_salam
+        FROM tagihan_samiran
         WHERE alamat_snapshot IS NOT NULL AND TRIM(alamat_snapshot) <> ''
     ) AS daftar_alamat
     ORDER BY alamat ASC
@@ -1022,7 +1022,7 @@ $baseLaporanSql = "
         p.nominal_dibayar,
         p.nomor_invoice,
         'berjalan' AS sumber_data
-    FROM pelanggan_salam p
+    FROM pelanggan_samiran p
     WHERE {$currentRangeSql}
 
     UNION ALL
@@ -1047,8 +1047,8 @@ $baseLaporanSql = "
         t.nominal_dibayar,
         t.nomor_invoice,
         'riwayat' AS sumber_data
-    FROM tagihan_salam t
-    LEFT JOIN pelanggan_salam p ON p.id = t.pelanggan_id
+    FROM tagihan_samiran t
+    LEFT JOIN pelanggan_samiran p ON p.id = t.pelanggan_id
     WHERE {$historyRangeSql}
       AND " . salamSqlRiwayatTanpaDuplikat() . "
 ";

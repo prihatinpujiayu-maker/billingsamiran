@@ -3,9 +3,9 @@
 -- Project: Billing Samiran Multiwilayah
 -- ============================================================================
 
-CREATE TABLE IF NOT EXISTS `riwayat_paket_salam` (
+CREATE TABLE IF NOT EXISTS `riwayat_paket_samiran` (
   `id` BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
-  `pelanggan_id` INT UNSIGNED NOT NULL COMMENT 'Mengacu secara logis ke pelanggan_salam.id',
+  `pelanggan_id` INT UNSIGNED NOT NULL COMMENT 'Mengacu secara logis ke pelanggan_samiran.id',
   `id_pelanggan` VARCHAR(60) NOT NULL DEFAULT '' COMMENT 'Snapshot ID pelanggan',
   `nama_pelanggan` VARCHAR(120) NOT NULL DEFAULT '' COMMENT 'Snapshot Nama pelanggan',
   `paket_lama` VARCHAR(180) NOT NULL COMMENT 'Nama paket sebelumnya',

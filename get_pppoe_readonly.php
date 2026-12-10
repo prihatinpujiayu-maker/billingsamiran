@@ -1,8 +1,8 @@
 <?php
 session_start();
 
-require_once __DIR__ . '/db_salam.php';
-require_once __DIR__ . '/helpers_salam.php';
+require_once __DIR__ . '/db_samiran.php';
+require_once __DIR__ . '/helpers_samiran.php';
 require_once __DIR__ . '/pelanggan_detail_helper.php';
 require_once __DIR__ . '/config_monitoring_pppoe.php';
 require_once __DIR__ . '/pppoe_manual_helper.php';
@@ -412,8 +412,8 @@ try {
                    d.koordinat_x,
                    d.koordinat_y,
                    d.pppoe_user
-            FROM pelanggan_salam p
-            LEFT JOIN pelanggan_detail_salam d
+            FROM pelanggan_samiran p
+            LEFT JOIN pelanggan_detail_samiran d
               ON d.pelanggan_id = p.id
             WHERE {$scope}";
 

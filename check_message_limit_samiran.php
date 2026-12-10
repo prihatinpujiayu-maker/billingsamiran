@@ -1,7 +1,7 @@
 <?php
 session_start();
-require_once __DIR__ . '/db_salam.php';
-require_once __DIR__ . '/helpers_salam.php';
+require_once __DIR__ . '/db_samiran.php';
+require_once __DIR__ . '/helpers_samiran.php';
 header('Content-Type: application/json; charset=utf-8');
 salamRequireLogin();
 $method = $_GET['method'] ?? '';
@@ -11,7 +11,7 @@ $wilayah = salamCanAccessAllWilayah()
     : salamWilayahLogin();
 if ($idPelanggan !== '') {
     $scope = salamScopeCondition($koneksi, 'alamat');
-    $stmtCari = $koneksi->prepare("SELECT alamat FROM pelanggan_salam WHERE id_pelanggan = ? AND {$scope} LIMIT 1");
+    $stmtCari = $koneksi->prepare("SELECT alamat FROM pelanggan_samiran WHERE id_pelanggan = ? AND {$scope} LIMIT 1");
     $stmtCari->bind_param('s', $idPelanggan);
     $stmtCari->execute();
     if ($row = $stmtCari->get_result()->fetch_assoc()) {

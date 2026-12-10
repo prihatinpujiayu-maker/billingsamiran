@@ -5,8 +5,8 @@
  */
 
 session_start();
-require_once __DIR__ . '/db_salam.php';
-require_once __DIR__ . '/helpers_salam.php';
+require_once __DIR__ . '/db_samiran.php';
+require_once __DIR__ . '/helpers_samiran.php';
 require_once __DIR__ . '/diskon_helper.php';
 
 header('Content-Type: application/json; charset=utf-8');
@@ -39,7 +39,7 @@ if (!$pelanggan || !salamDiskonTableReady($koneksi)) {
 $hapus = ($input['action'] ?? '') === 'delete';
 try {
     $koneksi->begin_transaction();
-    $stmt = $koneksi->prepare('SELECT * FROM pelanggan_salam WHERE id=? FOR UPDATE');
+    $stmt = $koneksi->prepare('SELECT * FROM pelanggan_samiran WHERE id=? FOR UPDATE');
     $stmt->execute([$pelangganId]);
     $current = $stmt->get_result()->fetch_assoc();
     $stmt->close();
@@ -50,7 +50,7 @@ try {
         throw new DomainException('Diskon dapat diubah pada tagihan berjalan yang belum menerima pembayaran.');
     }
 
-    $stmt = $koneksi->prepare('SELECT * FROM diskon_pelanggan_salam WHERE pelanggan_id=? AND periode=? FOR UPDATE');
+    $stmt = $koneksi->prepare('SELECT * FROM diskon_pelanggan_samiran WHERE pelanggan_id=? AND periode=? FOR UPDATE');
     $stmt->execute([$pelangganId, $periode]);
     $result = $stmt->get_result();
     $existing = $result->fetch_assoc();
@@ -82,7 +82,7 @@ try {
             'admin_nama' => (string) ($_SESSION['username'] ?? 'Admin'),
             'sumber' => 'manual',
         ]);
-    $stmt = $koneksi->prepare('UPDATE pelanggan_salam SET tagihan=? WHERE id=?');
+    $stmt = $koneksi->prepare('UPDATE pelanggan_samiran SET tagihan=? WHERE id=?');
     if (!$ok || !$stmt->execute([$tagihan, $pelangganId])) {
         throw new RuntimeException('Penyimpanan diskon gagal.');
     }

@@ -1,6 +1,6 @@
 <?php
 session_start();
-require_once __DIR__ . '/salam_bootstrap.php';
+require_once __DIR__ . '/samiran_bootstrap.php';
 require_once __DIR__ . '/pelanggan_detail_helper.php';
 require_once __DIR__ . '/tagihan_periode_helper.php';
 require_once __DIR__ . '/riwayat_paket_helper.php';
@@ -8,7 +8,7 @@ require_once __DIR__ . '/diskon_helper.php';
 require_once __DIR__ . '/biaya_instalasi_helper.php';
 
 salamRequireSuperAdmin();
-require_once __DIR__ . '/db_salam.php';
+require_once __DIR__ . '/db_samiran.php';
 $pppoeManualCsrf = $_SESSION['pppoe_manual_csrf'] ?? bin2hex(random_bytes(24));
 $_SESSION['pppoe_manual_csrf'] = $pppoeManualCsrf;
 $canAccessAllWilayah = salamCanAccessAllWilayah();
@@ -57,7 +57,7 @@ $riwayatPaket = salamGetSemuaRiwayatPaket($koneksi, $id);
 $riwayatDiskon = salamGetSemuaDiskonPelanggan($koneksi, $id);
 
 $requestedYm = salamPeriodeYm($requestedPeriode ?? ($data['waktu'] ?? date('Y-m')));
-$stmtCurDisk = $koneksi->prepare("SELECT * FROM diskon_pelanggan_salam WHERE pelanggan_id = ? AND periode = ?");
+$stmtCurDisk = $koneksi->prepare("SELECT * FROM diskon_pelanggan_samiran WHERE pelanggan_id = ? AND periode = ?");
 $diskonPeriodeIni = null;
 $diskonAmbigu = false;
 if ($stmtCurDisk) {
@@ -77,7 +77,7 @@ $sudahAdaPembayaran = $statusBayarTersimpan !== 'Belum Lunas' || (float) ($data[
 $bolehDiskon = !$profilSaja && !$diskonAmbigu && substr($requestedPeriode, 0, 4) !== '2025'
     && !$sudahAdaPembayaran;
 if ($isHistorical && $bolehDiskon) {
-    $stmt = $koneksi->prepare("SELECT COUNT(*) FROM tagihan_salam WHERE pelanggan_id=? AND DATE_FORMAT(periode,'%Y-%m')=?");
+    $stmt = $koneksi->prepare("SELECT COUNT(*) FROM tagihan_samiran WHERE pelanggan_id=? AND DATE_FORMAT(periode,'%Y-%m')=?");
     $stmt->execute([$id, $requestedPeriode]);
     $bolehDiskon = (int) $stmt->get_result()->fetch_row()[0] === 1;
     $stmt->close();
@@ -171,7 +171,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['update'])) {
             }
             $koneksi->begin_transaction();
             try {
-                $lock = $koneksi->prepare('SELECT nominal_tagihan, status_bayar FROM tagihan_salam WHERE id=? FOR UPDATE');
+                $lock = $koneksi->prepare('SELECT nominal_tagihan, status_bayar FROM tagihan_samiran WHERE id=? FOR UPDATE');
                 $lock->execute([$historyId]);
                 $aktual = $lock->get_result()->fetch_assoc();
                 $lock->close();
@@ -179,7 +179,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['update'])) {
                     || (float) $aktual['nominal_tagihan'] !== (float) $tagihanForm) {
                     throw new RuntimeException('Tagihan sudah berubah. Buka ulang formulir.');
                 }
-                $stmtHistory = $koneksi->prepare("UPDATE tagihan_salam
+                $stmtHistory = $koneksi->prepare("UPDATE tagihan_samiran
                     SET nominal_tagihan = ?, tanggal_jatuh_tempo = ?,
                         tanggal_bayar = CASE WHEN status_bayar = ? THEN tanggal_bayar WHEN ? = 'Lunas' THEN NOW() ELSE NULL END,
                         nominal_dibayar = CASE WHEN status_bayar = ? THEN nominal_dibayar WHEN ? = 'Lunas' THEN ? ELSE NULL END,
@@ -216,7 +216,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['update'])) {
                     <?php
                     exit;
                 }
-                header('Location: dashboard_salam.php');
+                header('Location: dashboard_billing_samiran.php');
                 exit;
             } catch (Throwable $error) {
                 $koneksi->rollback();
@@ -244,8 +244,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['update'])) {
 
         // Urutan SET menjaga status lama tersedia sampai metadata pembayaran selesai diproses.
         $sql = $profilSaja
-            ? 'UPDATE pelanggan_salam SET nama = ?, id_pelanggan = ?, kode_pelanggan = ?, nomor_pelanggan = ?, alamat = ?, paket = ? WHERE id = ?'
-            : "UPDATE pelanggan_salam
+            ? 'UPDATE pelanggan_samiran SET nama = ?, id_pelanggan = ?, kode_pelanggan = ?, nomor_pelanggan = ?, alamat = ?, paket = ? WHERE id = ?'
+            : "UPDATE pelanggan_samiran
                 SET nama = ?, id_pelanggan = ?, kode_pelanggan = ?, nomor_pelanggan = ?,
                     alamat = ?, paket = ?, tarif_langganan = ?, waktu = ?, langganan_selesai = ?,
                     tanggal_bayar = CASE WHEN status_bayar = ? THEN tanggal_bayar WHEN ? = 'Lunas' THEN NOW() ELSE NULL END,
@@ -266,7 +266,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['update'])) {
             if (!$koneksi->begin_transaction()) {
                 throw new RuntimeException('Gagal memulai penyimpanan pelanggan.');
             }
-            $cek = $koneksi->prepare('SELECT id_pelanggan, paket, waktu, tagihan, status_bayar, nominal_dibayar FROM pelanggan_salam WHERE id = ? FOR UPDATE');
+            $cek = $koneksi->prepare('SELECT id_pelanggan, paket, waktu, tagihan, status_bayar, nominal_dibayar FROM pelanggan_samiran WHERE id = ? FOR UPDATE');
             if (!$cek || !$cek->execute([$id])) {
                 throw new RuntimeException('Nomor pelanggan gagal diperiksa.');
             }
@@ -368,7 +368,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['update'])) {
                     throw new RuntimeException('Catatan diskon gagal disimpan.');
                 }
             } elseif ($bolehDiskon && !$adaDiskon && $diskonPeriodeIni && $periodeYmFinal === $requestedYm) {
-                $delDisk = $koneksi->prepare("DELETE FROM diskon_pelanggan_salam WHERE pelanggan_id = ? AND periode = ?");
+                $delDisk = $koneksi->prepare("DELETE FROM diskon_pelanggan_samiran WHERE pelanggan_id = ? AND periode = ?");
                 if (!$delDisk || !$delDisk->execute([$id, $periodeYmFinal])) {
                     throw new RuntimeException('Catatan diskon gagal dihapus.');
                 }
@@ -429,7 +429,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['update'])) {
                 exit;
             }
 
-            header('Location: dashboard_salam.php');
+            header('Location: dashboard_billing_samiran.php');
             exit;
         }
 
@@ -463,7 +463,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['update'])) {
 $opsiAlamatPelanggan = [];
 if ($canAccessAllWilayah && !$isHistorical) {
     $resultAlamat = $koneksi->query("SELECT DISTINCT TRIM(alamat) AS alamat
-        FROM pelanggan_salam
+        FROM pelanggan_samiran
         WHERE TRIM(alamat) NOT IN ('', '-')
         ORDER BY alamat");
     $opsiAlamatPelanggan = array_column($resultAlamat->fetch_all(MYSQLI_ASSOC), 'alamat');
@@ -1017,7 +1017,7 @@ if ($canAccessAllWilayah && !$isHistorical) {
                     <?php if ($isModal): ?>
                         <button type="button" class="btn btn-muted" onclick="window.parent.postMessage(JSON.stringify({action:'close'}),'*')">Batal</button>
                     <?php else: ?>
-                        <a class="btn btn-muted" href="dashboard_salam.php">Batal</a>
+                        <a class="btn btn-muted" href="dashboard_billing_samiran.php">Batal</a>
                     <?php endif; ?>
                     <button type="submit" name="update" class="btn btn-primary">Simpan</button>
                 </div>

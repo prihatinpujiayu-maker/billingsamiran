@@ -18,7 +18,7 @@ SET time_zone = "+00:00";
 /*!40101 SET NAMES utf8mb4 */;
 
 --
--- Database: `billing_samiran`
+-- Database: `billingsamiran`
 --
 
 
@@ -66,12 +66,12 @@ INSERT INTO `biaya_instalasi_samiran` (`id`, `pelanggan_id`, `nominal`, `status_
 -- --------------------------------------------------------
 
 --
--- Struktur dari tabel `diskon_pelanggan_salam`
+-- Struktur dari tabel `diskon_pelanggan_samiran`
 --
 
-CREATE TABLE `diskon_pelanggan_salam` (
+CREATE TABLE `diskon_pelanggan_samiran` (
   `id` bigint(20) UNSIGNED NOT NULL,
-  `pelanggan_id` int(10) UNSIGNED NOT NULL COMMENT 'Mengacu ke pelanggan_salam.id',
+  `pelanggan_id` int(10) UNSIGNED NOT NULL COMMENT 'Mengacu ke pelanggan_samiran.id',
   `id_pelanggan` varchar(60) NOT NULL DEFAULT '',
   `nama_pelanggan` varchar(120) NOT NULL DEFAULT '',
   `periode` varchar(7) NOT NULL COMMENT 'Format YYYY-MM (misal: 2026-05)',
@@ -101,10 +101,10 @@ CREATE TABLE `message_send_log` (
 -- --------------------------------------------------------
 
 --
--- Struktur dari tabel `pelanggan_detail_salam`
+-- Struktur dari tabel `pelanggan_detail_samiran`
 --
 
-CREATE TABLE `pelanggan_detail_salam` (
+CREATE TABLE `pelanggan_detail_samiran` (
   `id` bigint(20) UNSIGNED NOT NULL,
   `pelanggan_id` int(10) UNSIGNED NOT NULL,
   `nama_ktp` varchar(150) DEFAULT NULL,
@@ -118,10 +118,10 @@ CREATE TABLE `pelanggan_detail_salam` (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 --
--- Dumping data untuk tabel `pelanggan_detail_salam`
+-- Dumping data untuk tabel `pelanggan_detail_samiran`
 --
 
-INSERT INTO `pelanggan_detail_salam` (`id`, `pelanggan_id`, `nama_ktp`, `nik`, `koordinat_x`, `koordinat_y`, `foto_rumah`, `pppoe_user`, `created_at`, `updated_at`) VALUES
+INSERT INTO `pelanggan_detail_samiran` (`id`, `pelanggan_id`, `nama_ktp`, `nik`, `koordinat_x`, `koordinat_y`, `foto_rumah`, `pppoe_user`, `created_at`, `updated_at`) VALUES
 (438, 431, 'Tulus', '9999000000000001', NULL, NULL, 'uploads/foto_rumah/SLM-UJI-001-20260927152436-a432f41885.jpg', NULL, '2026-09-27 08:04:42', '2026-09-27 08:24:36'),
 (439, 432, 'Triharyanto', '9999000000000002', NULL, NULL, NULL, NULL, '2026-09-27 08:04:42', '2026-09-27 08:04:42'),
 (440, 433, 'Pakdukuh', '9999000000000003', NULL, NULL, NULL, NULL, '2026-09-27 08:04:42', '2026-09-27 08:04:42'),
@@ -136,10 +136,10 @@ INSERT INTO `pelanggan_detail_salam` (`id`, `pelanggan_id`, `nama_ktp`, `nik`, `
 -- --------------------------------------------------------
 
 --
--- Struktur dari tabel `pelanggan_salam`
+-- Struktur dari tabel `pelanggan_samiran`
 --
 
-CREATE TABLE `pelanggan_salam` (
+CREATE TABLE `pelanggan_samiran` (
   `id` int(10) UNSIGNED NOT NULL,
   `id_pelanggan` varchar(60) NOT NULL DEFAULT '',
   `kode_pelanggan` varchar(60) DEFAULT NULL,
@@ -163,10 +163,10 @@ CREATE TABLE `pelanggan_salam` (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 --
--- Dumping data untuk tabel `pelanggan_salam`
+-- Dumping data untuk tabel `pelanggan_samiran`
 --
 
-INSERT INTO `pelanggan_salam` (`id`, `id_pelanggan`, `kode_pelanggan`, `nama`, `nomor_pelanggan`, `alamat`, `paket`, `tarif_langganan`, `tagihan`, `status_bayar`, `status_pelanggan`, `waktu`, `langganan_selesai`, `tanggal_daftar`, `tanggal_bayar`, `nominal_dibayar`, `nomor_invoice`, `created_at`, `updated_at`, `tanggal_pasang`) VALUES
+INSERT INTO `pelanggan_samiran` (`id`, `id_pelanggan`, `kode_pelanggan`, `nama`, `nomor_pelanggan`, `alamat`, `paket`, `tarif_langganan`, `tagihan`, `status_bayar`, `status_pelanggan`, `waktu`, `langganan_selesai`, `tanggal_daftar`, `tanggal_bayar`, `nominal_dibayar`, `nomor_invoice`, `created_at`, `updated_at`, `tanggal_pasang`) VALUES
 (1, 'CMN000395', 'NGAGLIK', 'Analis Yusuf Prasetyo', '85816948648', 'NGAGLIK RT01, RW07, SAMIRAN, SELO, BOYOLALI', '-', 70000.00, 70000.00, 'Belum Lunas', 'Aktif', '2026-11-01', '2026-11-30', '2026-11-17', NULL, NULL, NULL, '2026-11-17 04:09:57', '2026-11-30 04:13:23', '6 Mei 2021'),
 (2, 'CMN000394', 'NGAGLIK', 'Ahmad Solikhin', '85741341819', 'Ngaglik Rt01, Rw07, Samiran, Selo, Boyolali', '-', 100000.00, 100000.00, 'Belum Lunas', 'Aktif', '2026-11-01', '2026-11-30', '2026-11-17', NULL, NULL, NULL, '2026-11-17 04:09:57', '2026-11-19 05:12:39', '5 Mei 2021'),
 (3, 'CMN001799', 'KUNCEN', 'Tri Umiyatun', '85726983353', 'Kuncen RT 01 RW 01', '-', 100000.00, 100000.00, 'Belum Lunas', 'Aktif', '2026-11-01', '2026-11-30', '2026-11-17', NULL, NULL, NULL, '2026-11-17 04:09:57', '2026-11-19 05:12:39', '6 Mei 2021'),
@@ -355,7 +355,7 @@ INSERT INTO `pelanggan_salam` (`id`, `id_pelanggan`, `kode_pelanggan`, `nama`, `
 (186, 'CMN001045', 'SAMIRAN', 'Jumali Pojok', '85702082740', 'Pojok RT 02 RW 02, Samiran', '-', 70000.00, 70000.00, 'Belum Lunas', 'Aktif', '2026-11-01', '2026-11-30', '2026-11-17', NULL, NULL, NULL, '2026-11-17 04:09:57', '2026-11-19 05:12:39', '26 November 2022'),
 (187, 'CMN001046', 'SAMIRAN', 'Ngadianto', '85865908548', 'Pojok RT 02 RW 02, Samiran', '-', 70000.00, 70000.00, 'Belum Lunas', 'Aktif', '2026-11-01', '2026-11-30', '2026-11-17', NULL, NULL, NULL, '2026-11-17 04:09:57', '2026-11-19 05:12:39', '26 November 2022'),
 (188, 'CMN001031', 'SAMIRAN', 'Slamet Pojok', '88232001645', 'Pojok RT 01 RW 02, Samiran', '-', 70000.00, 70000.00, 'Belum Lunas', 'Aktif', '2026-11-01', '2026-11-30', '2026-11-17', NULL, NULL, NULL, '2026-11-17 04:09:57', '2026-11-19 05:12:39', '2 Desember 2022');
-INSERT INTO `pelanggan_salam` (`id`, `id_pelanggan`, `kode_pelanggan`, `nama`, `nomor_pelanggan`, `alamat`, `paket`, `tarif_langganan`, `tagihan`, `status_bayar`, `status_pelanggan`, `waktu`, `langganan_selesai`, `tanggal_daftar`, `tanggal_bayar`, `nominal_dibayar`, `nomor_invoice`, `created_at`, `updated_at`, `tanggal_pasang`) VALUES
+INSERT INTO `pelanggan_samiran` (`id`, `id_pelanggan`, `kode_pelanggan`, `nama`, `nomor_pelanggan`, `alamat`, `paket`, `tarif_langganan`, `tagihan`, `status_bayar`, `status_pelanggan`, `waktu`, `langganan_selesai`, `tanggal_daftar`, `tanggal_bayar`, `nominal_dibayar`, `nomor_invoice`, `created_at`, `updated_at`, `tanggal_pasang`) VALUES
 (189, 'CMN001034', 'SAMIRAN', 'Sudar Pojok', '85786834943', 'Pojok RT 02/02', '-', 70000.00, 70000.00, 'Belum Lunas', 'Aktif', '2026-11-01', '2026-11-30', '2026-11-17', NULL, NULL, NULL, '2026-11-17 04:09:57', '2026-11-19 05:12:39', '2 Desember 2022'),
 (190, 'CMN001049', 'SAMIRAN', 'rejo senet', '87761474825', 'Senet RT 10/02', '-', 70000.00, 70000.00, 'Belum Lunas', 'Aktif', '2026-11-01', '2026-11-30', '2026-11-17', NULL, NULL, NULL, '2026-11-17 04:09:57', '2026-11-19 05:12:39', '3 Desember 2022'),
 (191, 'CMN001050', 'SAMIRAN', 'Sigit', '859159888804', 'Senet', '-', 70000.00, 70000.00, 'Belum Lunas', 'Aktif', '2026-11-01', '2026-11-30', '2026-11-17', NULL, NULL, NULL, '2026-11-17 04:09:57', '2026-11-19 05:12:39', '3 Desember 2022'),
@@ -551,7 +551,7 @@ INSERT INTO `pelanggan_salam` (`id`, `id_pelanggan`, `kode_pelanggan`, `nama`, `
 (381, 'CMN001666', 'SAMIRAN', 'listiyanti', '85803778036', 'CANGKOL NGISOR RT 13/02', '-', 70000.00, 70000.00, 'Belum Lunas', 'Aktif', '2026-11-01', '2026-11-30', '2026-11-17', NULL, NULL, NULL, '2026-11-17 04:09:57', '2026-11-19 05:12:40', '4 September 2024'),
 (382, 'CMN001596', 'SAMIRAN', 'tri basuki', '82116524699', 'BULUREJO RT 07/03', '-', 70000.00, 70000.00, 'Belum Lunas', 'Aktif', '2026-11-01', '2026-11-30', '2026-11-17', NULL, NULL, NULL, '2026-11-17 04:09:57', '2026-11-19 05:12:40', '6 September 2024'),
 (383, 'CMN001600', 'SAMIRAN', 'ngateman', '88802447644', 'SUROTELENG WETAN RT 05/02', '-', 70000.00, 70000.00, 'Belum Lunas', 'Aktif', '2026-11-01', '2026-11-30', '2026-11-17', NULL, NULL, NULL, '2026-11-17 04:09:57', '2026-11-19 05:12:40', '10 September 2024');
-INSERT INTO `pelanggan_salam` (`id`, `id_pelanggan`, `kode_pelanggan`, `nama`, `nomor_pelanggan`, `alamat`, `paket`, `tarif_langganan`, `tagihan`, `status_bayar`, `status_pelanggan`, `waktu`, `langganan_selesai`, `tanggal_daftar`, `tanggal_bayar`, `nominal_dibayar`, `nomor_invoice`, `created_at`, `updated_at`, `tanggal_pasang`) VALUES
+INSERT INTO `pelanggan_samiran` (`id`, `id_pelanggan`, `kode_pelanggan`, `nama`, `nomor_pelanggan`, `alamat`, `paket`, `tarif_langganan`, `tagihan`, `status_bayar`, `status_pelanggan`, `waktu`, `langganan_selesai`, `tanggal_daftar`, `tanggal_bayar`, `nominal_dibayar`, `nomor_invoice`, `created_at`, `updated_at`, `tanggal_pasang`) VALUES
 (384, 'CMN001600', 'SAMIRAN', 'supar suroteleng', '88216313839', 'SUROTELENG WETAN RT 05/02', '-', 70000.00, 70000.00, 'Belum Lunas', 'Aktif', '2026-11-01', '2026-11-30', '2026-11-17', NULL, NULL, NULL, '2026-11-17 04:09:57', '2026-11-19 05:12:40', '10 September 2024'),
 (385, 'CMN001595', 'SAMIRAN', 'sumari', '85848225901', 'TEGALSRUNI RT 02/05', '-', 70000.00, 70000.00, 'Belum Lunas', 'Aktif', '2026-11-01', '2026-11-30', '2026-11-17', NULL, NULL, NULL, '2026-11-17 04:09:57', '2026-11-19 05:12:40', '17 September 2024'),
 (386, 'CMN001599', 'SAMIRAN', 'kamdani', '85804814457', 'TEGALSRUNI RT 03/05', '-', 70000.00, 70000.00, 'Belum Lunas', 'Aktif', '2026-11-01', '2026-11-30', '2026-11-17', NULL, NULL, NULL, '2026-11-17 04:09:57', '2026-11-19 05:12:40', '18 September 2024'),
@@ -751,7 +751,7 @@ INSERT INTO `pelanggan_salam` (`id`, `id_pelanggan`, `kode_pelanggan`, `nama`, `
 (580, 'CMN002312', '-', 'ARIYADI Ngaglik', '81388243993', 'PALM KONDANG RT 25/10', '-', 70000.00, 70000.00, 'Belum Lunas', 'Aktif', '2026-11-01', '2026-11-30', '2026-11-17', NULL, NULL, NULL, '2026-11-17 04:09:57', '2026-11-19 05:12:40', '23 Desember 2025'),
 (581, 'CMN002310', '-', 'WAKINEM', '87832618252', 'PLALANGAN RT 01/01', '-', 70000.00, 70000.00, 'Belum Lunas', 'Aktif', '2026-11-01', '2026-11-30', '2026-11-17', NULL, NULL, NULL, '2026-11-17 04:09:57', '2026-11-19 05:12:40', '23 Desember 2025'),
 (582, 'CMN002308', '-', 'YULIANTI', '821466782352', 'POJOK RT 01/02', '-', 70000.00, 70000.00, 'Belum Lunas', 'Aktif', '2026-11-01', '2026-11-30', '2026-11-17', NULL, NULL, NULL, '2026-11-17 04:09:57', '2026-11-19 05:12:40', '30 Desember 2025');
-INSERT INTO `pelanggan_salam` (`id`, `id_pelanggan`, `kode_pelanggan`, `nama`, `nomor_pelanggan`, `alamat`, `paket`, `tarif_langganan`, `tagihan`, `status_bayar`, `status_pelanggan`, `waktu`, `langganan_selesai`, `tanggal_daftar`, `tanggal_bayar`, `nominal_dibayar`, `nomor_invoice`, `created_at`, `updated_at`, `tanggal_pasang`) VALUES
+INSERT INTO `pelanggan_samiran` (`id`, `id_pelanggan`, `kode_pelanggan`, `nama`, `nomor_pelanggan`, `alamat`, `paket`, `tarif_langganan`, `tagihan`, `status_bayar`, `status_pelanggan`, `waktu`, `langganan_selesai`, `tanggal_daftar`, `tanggal_bayar`, `nominal_dibayar`, `nomor_invoice`, `created_at`, `updated_at`, `tanggal_pasang`) VALUES
 (583, 'CMN002306', '-', 'WARJO', '85700864101', 'PLALANGAN RT 03/01', '-', 70000.00, 70000.00, 'Belum Lunas', 'Aktif', '2026-11-01', '2026-11-30', '2026-11-17', NULL, NULL, NULL, '2026-11-17 04:09:57', '2026-11-19 05:12:40', '2 Januari 2026'),
 (584, 'CMN002304', '-', 'AGUS SURYANTO', '85741387209', 'GEBYOG RT 01/09', '-', 70000.00, 70000.00, 'Belum Lunas', 'Aktif', '2026-11-01', '2026-11-30', '2026-11-17', NULL, NULL, NULL, '2026-11-17 04:09:57', '2026-11-19 05:12:40', '5 Januari 2026'),
 (585, 'CMN002299', '-', 'TEGUH Plalangan', '81575816913', 'PLALANGAN RT 01/01', '-', 70000.00, 70000.00, 'Belum Lunas', 'Aktif', '2026-11-01', '2026-11-30', '2026-11-17', NULL, NULL, NULL, '2026-11-17 04:09:57', '2026-11-19 05:12:40', '6 Januari 2026'),
@@ -854,10 +854,10 @@ INSERT INTO `pelanggan_salam` (`id`, `id_pelanggan`, `kode_pelanggan`, `nama`, `
 (684, 'CMN000777', '', 'Najwa Kania', '6285600679952', 'MALANGAN RT 01 RW 01,BULU, SUKOHARJO', '-', 70000.00, 70000.00, 'Belum Lunas', 'Aktif', '2026-11-01', '2026-11-30', '2026-11-25', NULL, NULL, 'MAL/INV/00684/11/2026', '2026-11-25 09:45:51', '2026-11-25 09:45:51', '25 November 2026');
 
 --
--- Trigger `pelanggan_salam`
+-- Trigger `pelanggan_samiran`
 --
 DELIMITER $$
-CREATE TRIGGER `trg_bi_pelanggan_salam` BEFORE INSERT ON `pelanggan_salam` FOR EACH ROW BEGIN
+CREATE TRIGGER `trg_bi_pelanggan_samiran` BEFORE INSERT ON `pelanggan_samiran` FOR EACH ROW BEGIN
   SET NEW.tanggal_daftar = COALESCE(NEW.tanggal_daftar, CURDATE());
   SET NEW.waktu = DATE_FORMAT(CURDATE(), '%Y-%m-01');
   SET NEW.langganan_selesai = DATE_SUB(
@@ -893,12 +893,12 @@ DELIMITER ;
 -- --------------------------------------------------------
 
 --
--- Struktur dari tabel `riwayat_paket_salam`
+-- Struktur dari tabel `riwayat_paket_samiran`
 --
 
-CREATE TABLE `riwayat_paket_salam` (
+CREATE TABLE `riwayat_paket_samiran` (
   `id` bigint(20) UNSIGNED NOT NULL,
-  `pelanggan_id` int(10) UNSIGNED NOT NULL COMMENT 'Mengacu ke pelanggan_salam.id',
+  `pelanggan_id` int(10) UNSIGNED NOT NULL COMMENT 'Mengacu ke pelanggan_samiran.id',
   `id_pelanggan` varchar(60) NOT NULL DEFAULT '',
   `nama_pelanggan` varchar(120) NOT NULL DEFAULT '',
   `paket_lama` varchar(180) NOT NULL,
@@ -917,10 +917,10 @@ CREATE TABLE `riwayat_paket_salam` (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 --
--- Dumping data untuk tabel `riwayat_paket_salam`
+-- Dumping data untuk tabel `riwayat_paket_samiran`
 --
 
-INSERT INTO `riwayat_paket_salam` (`id`, `pelanggan_id`, `id_pelanggan`, `nama_pelanggan`, `paket_lama`, `paket_baru`, `tarif_lama`, `tarif_baru`, `selisih_tarif`, `jenis_perubahan`, `tanggal_perubahan`, `tanggal_efektif`, `alasan`, `admin_id`, `admin_nama`, `sumber`, `created_at`) VALUES
+INSERT INTO `riwayat_paket_samiran` (`id`, `pelanggan_id`, `id_pelanggan`, `nama_pelanggan`, `paket_lama`, `paket_baru`, `tarif_lama`, `tarif_baru`, `selisih_tarif`, `jenis_perubahan`, `tanggal_perubahan`, `tanggal_efektif`, `alasan`, `admin_id`, `admin_nama`, `sumber`, `created_at`) VALUES
 (13, 1, 'CMN000395', 'Analis Yusuf Prasetyo', 'Paket 100K', 'Paket 70K', 100000.00, 70000.00, -30000.00, 'Downgrade', '2026-11-23 16:42:15', '2026-07-01', 'Downgrade paket ke 70K (catatan billing: down 70)', NULL, 'Sistem (Data Billing)', 'deteksi_historis', '2026-11-23 09:42:15'),
 (14, 13, 'CMN000378', 'Sarlan', 'Paket 100K', 'Paket 150K', 100000.00, 150000.00, 50000.00, 'Upgrade', '2026-11-23 16:42:15', '2026-04-01', 'Upgrade paket ke 150K (catatan billing: up 150)', NULL, 'Sistem (Data Billing)', 'deteksi_historis', '2026-11-23 09:42:15'),
 (15, 57, 'CMN000496', 'Slamet Esti', 'Paket 100K', 'Paket 70K', 100000.00, 70000.00, -30000.00, 'Downgrade', '2026-11-23 16:42:15', '2026-07-01', 'Downgrade paket ke 70K (catatan billing: down70)', NULL, 'Sistem (Data Billing)', 'deteksi_historis', '2026-11-23 09:42:15'),
@@ -934,12 +934,12 @@ INSERT INTO `riwayat_paket_salam` (`id`, `pelanggan_id`, `id_pelanggan`, `nama_p
 -- --------------------------------------------------------
 
 --
--- Struktur dari tabel `tagihan_salam`
+-- Struktur dari tabel `tagihan_samiran`
 --
 
-CREATE TABLE `tagihan_salam` (
+CREATE TABLE `tagihan_samiran` (
   `id` bigint(20) UNSIGNED NOT NULL,
-  `pelanggan_id` int(10) UNSIGNED NOT NULL COMMENT 'Mengacu secara logis ke pelanggan_salam.id',
+  `pelanggan_id` int(10) UNSIGNED NOT NULL COMMENT 'Mengacu secara logis ke pelanggan_samiran.id',
   `periode` date NOT NULL COMMENT 'Tanggal awal periode, contoh 2026-07-01',
   `id_pelanggan_snapshot` varchar(60) NOT NULL DEFAULT '',
   `nama_snapshot` varchar(120) NOT NULL,
@@ -957,10 +957,10 @@ CREATE TABLE `tagihan_salam` (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 --
--- Dumping data untuk tabel `tagihan_salam`
+-- Dumping data untuk tabel `tagihan_samiran`
 --
 
-INSERT INTO `tagihan_salam` (`id`, `pelanggan_id`, `periode`, `id_pelanggan_snapshot`, `nama_snapshot`, `alamat_snapshot`, `paket_snapshot`, `tarif_snapshot`, `nominal_tagihan`, `status_bayar`, `tanggal_jatuh_tempo`, `tanggal_bayar`, `nominal_dibayar`, `nomor_invoice`, `created_at`, `updated_at`) VALUES
+INSERT INTO `tagihan_samiran` (`id`, `pelanggan_id`, `periode`, `id_pelanggan_snapshot`, `nama_snapshot`, `alamat_snapshot`, `paket_snapshot`, `tarif_snapshot`, `nominal_tagihan`, `status_bayar`, `tanggal_jatuh_tempo`, `tanggal_bayar`, `nominal_dibayar`, `nomor_invoice`, `created_at`, `updated_at`) VALUES
 (1, 1, '2026-01-01', 'CMN000395', 'Analis Yusuf Prasetyo', 'Ngaglik Rt01, Rw07, Samiran, Selo, Boyolali', '-', 70000.00, 300000.00, 'Lunas', '2026-01-31', '2026-11-28', 300000.00, 'SAMIRAN/INV/00001/01/2026', '2026-11-17 06:35:28', '2026-11-28 09:01:48'),
 (2, 1, '2026-03-01', 'CMN000395', 'Analis Yusuf Prasetyo', 'Ngaglik Rt01, Rw07, Samiran, Selo, Boyolali', '-', 70000.00, 200000.00, 'Lunas', '2026-03-31', '2026-11-28', 200000.00, 'SAMIRAN/INV/00001/03/2026', '2026-11-17 06:35:29', '2026-11-28 05:31:58'),
 (3, 1, '2026-04-01', 'CMN000395', 'Analis Yusuf Prasetyo', 'Ngaglik Rt01, Rw07, Samiran, Selo, Boyolali', '-', 70000.00, 100000.00, 'Lunas', '2026-04-30', '2026-04-30', 100000.00, 'SAMIRAN/INV/00001/04/2026', '2026-11-17 06:35:29', '2026-11-18 03:20:12'),
@@ -1181,7 +1181,7 @@ INSERT INTO `tagihan_salam` (`id`, `pelanggan_id`, `periode`, `id_pelanggan_snap
 (218, 33, '2026-06-01', 'CMN000408', 'Sri Haryati', 'Ngaglik Rt 02 Rw 07', '-', 100000.00, 100000.00, 'Lunas', '2026-06-30', '2026-06-30', 100000.00, 'SAMIRAN/INV/00033/06/2026', '2026-11-17 06:35:30', '2026-11-18 03:20:12'),
 (219, 33, '2026-07-01', 'CMN000408', 'Sri Haryati', 'Ngaglik Rt 02 Rw 07', '-', 100000.00, 100000.00, 'Lunas', '2026-07-31', '2026-07-31', 100000.00, 'SAMIRAN/INV/00033/07/2026', '2026-11-17 06:35:30', '2026-11-18 03:20:12'),
 (220, 33, '2026-08-01', 'CMN000408', 'Sri Haryati', 'Ngaglik Rt 02 Rw 07', '-', 100000.00, 100000.00, 'Lunas', '2026-08-31', '2026-08-31', 100000.00, 'SAMIRAN/INV/00033/08/2026', '2026-11-17 06:35:30', '2026-11-18 03:20:12');
-INSERT INTO `tagihan_salam` (`id`, `pelanggan_id`, `periode`, `id_pelanggan_snapshot`, `nama_snapshot`, `alamat_snapshot`, `paket_snapshot`, `tarif_snapshot`, `nominal_tagihan`, `status_bayar`, `tanggal_jatuh_tempo`, `tanggal_bayar`, `nominal_dibayar`, `nomor_invoice`, `created_at`, `updated_at`) VALUES
+INSERT INTO `tagihan_samiran` (`id`, `pelanggan_id`, `periode`, `id_pelanggan_snapshot`, `nama_snapshot`, `alamat_snapshot`, `paket_snapshot`, `tarif_snapshot`, `nominal_tagihan`, `status_bayar`, `tanggal_jatuh_tempo`, `tanggal_bayar`, `nominal_dibayar`, `nomor_invoice`, `created_at`, `updated_at`) VALUES
 (221, 33, '2026-09-01', 'CMN000408', 'Sri Haryati', 'Ngaglik Rt 02 Rw 07', '-', 100000.00, 100000.00, 'Lunas', '2026-09-30', '2026-09-30', 100000.00, 'SAMIRAN/INV/00033/09/2026', '2026-11-17 06:35:30', '2026-11-18 03:20:12'),
 (222, 34, '2026-01-01', 'CMN000409', 'Marjo', 'Ngaglik Rt 01 Rw 07', '-', 100000.00, 100000.00, 'Lunas', '2026-01-31', '2026-01-31', 100000.00, 'SAMIRAN/INV/00034/01/2026', '2026-11-17 06:35:30', '2026-11-18 03:20:12'),
 (223, 34, '2026-02-01', 'CMN000409', 'Marjo', 'Ngaglik Rt 01 Rw 07', '-', 100000.00, 100000.00, 'Lunas', '2026-02-28', '2026-02-28', 100000.00, 'SAMIRAN/INV/00034/02/2026', '2026-11-17 06:35:30', '2026-11-18 03:20:12'),
@@ -1397,7 +1397,7 @@ INSERT INTO `tagihan_salam` (`id`, `pelanggan_id`, `periode`, `id_pelanggan_snap
 (433, 71, '2026-05-01', 'CMN000513', 'Ngateno', 'Tegalsruni RT 3 RW 5, Samiran, Selo', '-', 70000.00, 70000.00, 'Lunas', '2026-05-31', '2026-05-31', 70000.00, 'SAMIRAN/INV/00071/05/2026', '2026-11-17 06:35:30', '2026-11-18 03:20:12'),
 (434, 71, '2026-07-01', 'CMN000513', 'Ngateno', 'Tegalsruni RT 3 RW 5, Samiran, Selo', '-', 70000.00, 145000.00, 'Lunas', '2026-07-31', '2026-07-31', 145000.00, 'SAMIRAN/INV/00071/07/2026', '2026-11-17 06:35:30', '2026-11-18 03:20:12'),
 (435, 71, '2026-09-01', 'CMN000513', 'Ngateno', 'Tegalsruni RT 3 RW 5, Samiran, Selo', '-', 70000.00, 70000.00, 'Lunas', '2026-09-30', '2026-09-30', 70000.00, 'SAMIRAN/INV/00071/09/2026', '2026-11-17 06:35:30', '2026-11-18 03:20:12');
-INSERT INTO `tagihan_salam` (`id`, `pelanggan_id`, `periode`, `id_pelanggan_snapshot`, `nama_snapshot`, `alamat_snapshot`, `paket_snapshot`, `tarif_snapshot`, `nominal_tagihan`, `status_bayar`, `tanggal_jatuh_tempo`, `tanggal_bayar`, `nominal_dibayar`, `nomor_invoice`, `created_at`, `updated_at`) VALUES
+INSERT INTO `tagihan_samiran` (`id`, `pelanggan_id`, `periode`, `id_pelanggan_snapshot`, `nama_snapshot`, `alamat_snapshot`, `paket_snapshot`, `tarif_snapshot`, `nominal_tagihan`, `status_bayar`, `tanggal_jatuh_tempo`, `tanggal_bayar`, `nominal_dibayar`, `nomor_invoice`, `created_at`, `updated_at`) VALUES
 (436, 73, '2026-02-01', 'CMN000523', 'Tardi', 'Tegalsruni RT 5 RW 5, Samiran, Selo', '-', 70000.00, 70000.00, 'Lunas', '2026-02-28', '2026-02-28', 70000.00, 'SAMIRAN/INV/00073/02/2026', '2026-11-17 06:35:30', '2026-11-18 03:20:12'),
 (437, 73, '2026-04-01', 'CMN000523', 'Tardi', 'Tegalsruni RT 5 RW 5, Samiran, Selo', '-', 70000.00, 210000.00, 'Lunas', '2026-04-30', '2026-04-30', 210000.00, 'SAMIRAN/INV/00073/04/2026', '2026-11-17 06:35:30', '2026-11-18 03:20:12'),
 (438, 73, '2026-06-01', 'CMN000523', 'Tardi', 'Tegalsruni RT 5 RW 5, Samiran, Selo', '-', 70000.00, 140000.00, 'Lunas', '2026-06-30', '2026-06-30', 140000.00, 'SAMIRAN/INV/00073/06/2026', '2026-11-17 06:35:30', '2026-11-18 03:20:12'),
@@ -1609,7 +1609,7 @@ INSERT INTO `tagihan_salam` (`id`, `pelanggan_id`, `periode`, `id_pelanggan_snap
 (644, 113, '2026-03-01', 'CMN000599', 'Supadi tgl bawah', 'Tegalsruni RT 3 RW 5, Samiran, Selo', '-', 70000.00, 70000.00, 'Lunas', '2026-03-31', '2026-03-31', 70000.00, 'SAMIRAN/INV/00113/03/2026', '2026-11-17 06:35:30', '2026-11-18 03:20:12'),
 (645, 113, '2026-04-01', 'CMN000599', 'Supadi tgl bawah', 'Tegalsruni RT 3 RW 5, Samiran, Selo', '-', 70000.00, 70000.00, 'Lunas', '2026-04-30', '2026-04-30', 70000.00, 'SAMIRAN/INV/00113/04/2026', '2026-11-17 06:35:30', '2026-11-18 03:20:12'),
 (646, 113, '2026-06-01', 'CMN000599', 'Supadi tgl bawah', 'Tegalsruni RT 3 RW 5, Samiran, Selo', '-', 70000.00, 140000.00, 'Lunas', '2026-06-30', '2026-06-30', 140000.00, 'SAMIRAN/INV/00113/06/2026', '2026-11-17 06:35:30', '2026-11-18 03:20:12');
-INSERT INTO `tagihan_salam` (`id`, `pelanggan_id`, `periode`, `id_pelanggan_snapshot`, `nama_snapshot`, `alamat_snapshot`, `paket_snapshot`, `tarif_snapshot`, `nominal_tagihan`, `status_bayar`, `tanggal_jatuh_tempo`, `tanggal_bayar`, `nominal_dibayar`, `nomor_invoice`, `created_at`, `updated_at`) VALUES
+INSERT INTO `tagihan_samiran` (`id`, `pelanggan_id`, `periode`, `id_pelanggan_snapshot`, `nama_snapshot`, `alamat_snapshot`, `paket_snapshot`, `tarif_snapshot`, `nominal_tagihan`, `status_bayar`, `tanggal_jatuh_tempo`, `tanggal_bayar`, `nominal_dibayar`, `nomor_invoice`, `created_at`, `updated_at`) VALUES
 (647, 113, '2026-08-01', 'CMN000599', 'Supadi tgl bawah', 'Tegalsruni RT 3 RW 5, Samiran, Selo', '-', 70000.00, 140000.00, 'Lunas', '2026-08-31', '2026-08-31', 140000.00, 'SAMIRAN/INV/00113/08/2026', '2026-11-17 06:35:30', '2026-11-18 03:20:12'),
 (648, 114, '2026-02-01', 'CMN000601', 'Tri Haryanto', 'Pojok RT 2 RW 2, Samiran, Selo', '-', 70000.00, 70000.00, 'Lunas', '2026-02-28', '2026-02-28', 70000.00, 'SAMIRAN/INV/00114/02/2026', '2026-11-17 06:35:30', '2026-11-18 03:20:12'),
 (649, 114, '2026-03-01', 'CMN000601', 'Tri Haryanto', 'Pojok RT 2 RW 2, Samiran, Selo', '-', 70000.00, 70000.00, 'Lunas', '2026-03-31', '2026-03-31', 70000.00, 'SAMIRAN/INV/00114/03/2026', '2026-11-17 06:35:30', '2026-11-18 03:20:12'),
@@ -1821,7 +1821,7 @@ INSERT INTO `tagihan_salam` (`id`, `pelanggan_id`, `periode`, `id_pelanggan_snap
 (855, 151, '2026-03-01', 'CMN000660', 'Markamin', 'Samiran RT 1, Samiran, Selo', '-', 100000.00, 100000.00, 'Lunas', '2026-03-31', '2026-03-31', 100000.00, 'SAMIRAN/INV/00151/03/2026', '2026-11-17 06:35:31', '2026-11-18 03:20:12'),
 (856, 151, '2026-04-01', 'CMN000660', 'Markamin', 'Samiran RT 1, Samiran, Selo', '-', 100000.00, 100000.00, 'Lunas', '2026-04-30', '2026-04-30', 100000.00, 'SAMIRAN/INV/00151/04/2026', '2026-11-17 06:35:31', '2026-11-18 03:20:12'),
 (857, 151, '2026-05-01', 'CMN000660', 'Markamin', 'Samiran RT 1, Samiran, Selo', '-', 100000.00, 100000.00, 'Lunas', '2026-05-31', '2026-05-31', 100000.00, 'SAMIRAN/INV/00151/05/2026', '2026-11-17 06:35:31', '2026-11-18 03:20:12');
-INSERT INTO `tagihan_salam` (`id`, `pelanggan_id`, `periode`, `id_pelanggan_snapshot`, `nama_snapshot`, `alamat_snapshot`, `paket_snapshot`, `tarif_snapshot`, `nominal_tagihan`, `status_bayar`, `tanggal_jatuh_tempo`, `tanggal_bayar`, `nominal_dibayar`, `nomor_invoice`, `created_at`, `updated_at`) VALUES
+INSERT INTO `tagihan_samiran` (`id`, `pelanggan_id`, `periode`, `id_pelanggan_snapshot`, `nama_snapshot`, `alamat_snapshot`, `paket_snapshot`, `tarif_snapshot`, `nominal_tagihan`, `status_bayar`, `tanggal_jatuh_tempo`, `tanggal_bayar`, `nominal_dibayar`, `nomor_invoice`, `created_at`, `updated_at`) VALUES
 (858, 151, '2026-06-01', 'CMN000660', 'Markamin', 'Samiran RT 1, Samiran, Selo', '-', 100000.00, 100000.00, 'Lunas', '2026-06-30', '2026-06-30', 100000.00, 'SAMIRAN/INV/00151/06/2026', '2026-11-17 06:35:31', '2026-11-18 03:20:12'),
 (859, 151, '2026-07-01', 'CMN000660', 'Markamin', 'Samiran RT 1, Samiran, Selo', '-', 100000.00, 100000.00, 'Lunas', '2026-07-31', '2026-07-31', 100000.00, 'SAMIRAN/INV/00151/07/2026', '2026-11-17 06:35:31', '2026-11-18 03:20:12'),
 (860, 151, '2026-08-01', 'CMN000660', 'Markamin', 'Samiran RT 1, Samiran, Selo', '-', 100000.00, 100000.00, 'Lunas', '2026-08-31', '2026-08-31', 100000.00, 'SAMIRAN/INV/00151/08/2026', '2026-11-17 06:35:31', '2026-11-18 03:20:12'),
@@ -2036,7 +2036,7 @@ INSERT INTO `tagihan_salam` (`id`, `pelanggan_id`, `periode`, `id_pelanggan_snap
 (1069, 187, '2026-05-01', 'CMN001046', 'Ngadianto', 'Pojok RT 02 RW 02, Samiran', '-', 70000.00, 100000.00, 'Lunas', '2026-05-31', '2026-05-31', 100000.00, 'SAMIRAN/INV/00187/05/2026', '2026-11-17 06:35:31', '2026-11-18 03:20:12'),
 (1070, 187, '2026-06-01', 'CMN001046', 'Ngadianto', 'Pojok RT 02 RW 02, Samiran', '-', 70000.00, 50000.00, 'Lunas', '2026-06-30', '2026-06-30', 50000.00, 'SAMIRAN/INV/00187/06/2026', '2026-11-17 06:35:31', '2026-11-18 03:20:12'),
 (1071, 187, '2026-07-01', 'CMN001046', 'Ngadianto', 'Pojok RT 02 RW 02, Samiran', '-', 70000.00, 100000.00, 'Lunas', '2026-07-31', '2026-07-31', 100000.00, 'SAMIRAN/INV/00187/07/2026', '2026-11-17 06:35:31', '2026-11-18 03:20:12');
-INSERT INTO `tagihan_salam` (`id`, `pelanggan_id`, `periode`, `id_pelanggan_snapshot`, `nama_snapshot`, `alamat_snapshot`, `paket_snapshot`, `tarif_snapshot`, `nominal_tagihan`, `status_bayar`, `tanggal_jatuh_tempo`, `tanggal_bayar`, `nominal_dibayar`, `nomor_invoice`, `created_at`, `updated_at`) VALUES
+INSERT INTO `tagihan_samiran` (`id`, `pelanggan_id`, `periode`, `id_pelanggan_snapshot`, `nama_snapshot`, `alamat_snapshot`, `paket_snapshot`, `tarif_snapshot`, `nominal_tagihan`, `status_bayar`, `tanggal_jatuh_tempo`, `tanggal_bayar`, `nominal_dibayar`, `nomor_invoice`, `created_at`, `updated_at`) VALUES
 (1072, 187, '2026-08-01', 'CMN001046', 'Ngadianto', 'Pojok RT 02 RW 02, Samiran', '-', 70000.00, 200000.00, 'Lunas', '2026-08-31', '2026-08-31', 200000.00, 'SAMIRAN/INV/00187/08/2026', '2026-11-17 06:35:31', '2026-11-18 03:20:12'),
 (1073, 188, '2026-01-01', 'CMN001031', 'Slamet Pojok', 'Pojok RT 01 RW 02, Samiran', '-', 70000.00, 150000.00, 'Lunas', '2026-01-31', '2026-01-31', 150000.00, 'SAMIRAN/INV/00188/01/2026', '2026-11-17 06:35:31', '2026-11-18 03:20:12'),
 (1074, 188, '2026-03-01', 'CMN001031', 'Slamet Pojok', 'Pojok RT 01 RW 02, Samiran', '-', 70000.00, 300000.00, 'Lunas', '2026-03-31', '2026-03-31', 300000.00, 'SAMIRAN/INV/00188/03/2026', '2026-11-17 06:35:31', '2026-11-18 03:20:12'),
@@ -2260,7 +2260,7 @@ INSERT INTO `tagihan_salam` (`id`, `pelanggan_id`, `periode`, `id_pelanggan_snap
 (1292, 226, '2026-10-01', 'CMN001187', 'Mulyanto', 'Senet RT 01/RW 02', '-', 70000.00, 200000.00, 'Lunas', '2026-10-31', '2026-10-31', 200000.00, 'SAMIRAN/INV/00226/10/2026', '2026-11-17 06:35:32', '2026-11-18 03:20:12'),
 (1293, 227, '2026-03-01', 'CMN001189', 'Latif', 'Bulu Rejo RT 08/03', '-', 70000.00, 200000.00, 'Lunas', '2026-03-31', '2026-03-31', 200000.00, 'SAMIRAN/INV/00227/03/2026', '2026-11-17 06:35:32', '2026-11-18 03:20:12'),
 (1294, 227, '2026-04-01', 'CMN001189', 'Latif', 'Bulu Rejo RT 08/03', '-', 70000.00, 100000.00, 'Lunas', '2026-04-30', '2026-04-30', 100000.00, 'SAMIRAN/INV/00227/04/2026', '2026-11-17 06:35:32', '2026-11-18 03:20:12');
-INSERT INTO `tagihan_salam` (`id`, `pelanggan_id`, `periode`, `id_pelanggan_snapshot`, `nama_snapshot`, `alamat_snapshot`, `paket_snapshot`, `tarif_snapshot`, `nominal_tagihan`, `status_bayar`, `tanggal_jatuh_tempo`, `tanggal_bayar`, `nominal_dibayar`, `nomor_invoice`, `created_at`, `updated_at`) VALUES
+INSERT INTO `tagihan_samiran` (`id`, `pelanggan_id`, `periode`, `id_pelanggan_snapshot`, `nama_snapshot`, `alamat_snapshot`, `paket_snapshot`, `tarif_snapshot`, `nominal_tagihan`, `status_bayar`, `tanggal_jatuh_tempo`, `tanggal_bayar`, `nominal_dibayar`, `nomor_invoice`, `created_at`, `updated_at`) VALUES
 (1295, 227, '2026-07-01', 'CMN001189', 'Latif', 'Bulu Rejo RT 08/03', '-', 70000.00, 130000.00, 'Lunas', '2026-07-31', '2026-07-31', 130000.00, 'SAMIRAN/INV/00227/07/2026', '2026-11-17 06:35:32', '2026-11-18 03:20:12'),
 (1296, 228, '2026-01-01', 'CMN001241', 'Rita', 'Monce RT 08/04', '-', 100000.00, 350000.00, 'Lunas', '2026-01-31', '2026-01-31', 350000.00, 'SAMIRAN/INV/00228/01/2026', '2026-11-17 06:35:32', '2026-11-18 03:20:12'),
 (1297, 228, '2026-03-01', 'CMN001241', 'Rita', 'Monce RT 08/04', '-', 100000.00, 200000.00, 'Lunas', '2026-03-31', '2026-03-31', 200000.00, 'SAMIRAN/INV/00228/03/2026', '2026-11-17 06:35:32', '2026-11-18 03:20:12'),
@@ -2484,7 +2484,7 @@ INSERT INTO `tagihan_salam` (`id`, `pelanggan_id`, `periode`, `id_pelanggan_snap
 (1515, 265, '2026-08-01', 'CMN001254', 'suwarno salam', 'SALAM RT 04/04', '-', 100000.00, 200000.00, 'Lunas', '2026-08-31', '2026-08-31', 200000.00, 'SAMIRAN/INV/00265/08/2026', '2026-11-17 06:35:32', '2026-11-18 03:20:12'),
 (1516, 266, '2026-01-01', 'CMN001252', 'budi', 'CANDI PETAK RT 02/01', '-', 100000.00, 100000.00, 'Lunas', '2026-01-31', '2026-01-31', 100000.00, 'SAMIRAN/INV/00266/01/2026', '2026-11-17 06:35:32', '2026-11-18 03:20:12'),
 (1517, 266, '2026-02-01', 'CMN001252', 'budi', 'CANDI PETAK RT 02/01', '-', 100000.00, 100000.00, 'Lunas', '2026-02-28', '2026-02-28', 100000.00, 'SAMIRAN/INV/00266/02/2026', '2026-11-17 06:35:32', '2026-11-18 03:20:12');
-INSERT INTO `tagihan_salam` (`id`, `pelanggan_id`, `periode`, `id_pelanggan_snapshot`, `nama_snapshot`, `alamat_snapshot`, `paket_snapshot`, `tarif_snapshot`, `nominal_tagihan`, `status_bayar`, `tanggal_jatuh_tempo`, `tanggal_bayar`, `nominal_dibayar`, `nomor_invoice`, `created_at`, `updated_at`) VALUES
+INSERT INTO `tagihan_samiran` (`id`, `pelanggan_id`, `periode`, `id_pelanggan_snapshot`, `nama_snapshot`, `alamat_snapshot`, `paket_snapshot`, `tarif_snapshot`, `nominal_tagihan`, `status_bayar`, `tanggal_jatuh_tempo`, `tanggal_bayar`, `nominal_dibayar`, `nomor_invoice`, `created_at`, `updated_at`) VALUES
 (1518, 266, '2026-03-01', 'CMN001252', 'budi', 'CANDI PETAK RT 02/01', '-', 100000.00, 100000.00, 'Lunas', '2026-03-31', '2026-03-31', 100000.00, 'SAMIRAN/INV/00266/03/2026', '2026-11-17 06:35:32', '2026-11-18 03:20:12'),
 (1519, 266, '2026-04-01', 'CMN001252', 'budi', 'CANDI PETAK RT 02/01', '-', 100000.00, 100000.00, 'Lunas', '2026-04-30', '2026-04-30', 100000.00, 'SAMIRAN/INV/00266/04/2026', '2026-11-17 06:35:32', '2026-11-18 03:20:12'),
 (1520, 266, '2026-05-01', 'CMN001252', 'budi', 'CANDI PETAK RT 02/01', '-', 100000.00, 100000.00, 'Lunas', '2026-05-31', '2026-05-31', 100000.00, 'SAMIRAN/INV/00266/05/2026', '2026-11-17 06:35:32', '2026-11-18 03:20:12'),
@@ -2708,7 +2708,7 @@ INSERT INTO `tagihan_salam` (`id`, `pelanggan_id`, `periode`, `id_pelanggan_snap
 (1738, 305, '2026-08-01', 'CMN001430', 'sulinah', 'SUROTELENG RT 03/02', '-', 100000.00, 100000.00, 'Lunas', '2026-08-31', '2026-08-31', 100000.00, 'SAMIRAN/INV/00305/08/2026', '2026-11-17 06:35:33', '2026-11-18 03:20:12'),
 (1739, 306, '2026-02-01', 'CMN001431', 'pujiasih', 'CANDIPETAK RT 03/04', '-', 70000.00, 130000.00, 'Lunas', '2026-02-28', '2026-02-28', 130000.00, 'SAMIRAN/INV/00306/02/2026', '2026-11-17 06:35:33', '2026-11-18 03:20:12'),
 (1740, 306, '2026-03-01', 'CMN001431', 'pujiasih', 'CANDIPETAK RT 03/04', '-', 70000.00, 70000.00, 'Lunas', '2026-03-31', '2026-03-31', 70000.00, 'SAMIRAN/INV/00306/03/2026', '2026-11-17 06:35:33', '2026-11-18 03:20:12');
-INSERT INTO `tagihan_salam` (`id`, `pelanggan_id`, `periode`, `id_pelanggan_snapshot`, `nama_snapshot`, `alamat_snapshot`, `paket_snapshot`, `tarif_snapshot`, `nominal_tagihan`, `status_bayar`, `tanggal_jatuh_tempo`, `tanggal_bayar`, `nominal_dibayar`, `nomor_invoice`, `created_at`, `updated_at`) VALUES
+INSERT INTO `tagihan_samiran` (`id`, `pelanggan_id`, `periode`, `id_pelanggan_snapshot`, `nama_snapshot`, `alamat_snapshot`, `paket_snapshot`, `tarif_snapshot`, `nominal_tagihan`, `status_bayar`, `tanggal_jatuh_tempo`, `tanggal_bayar`, `nominal_dibayar`, `nomor_invoice`, `created_at`, `updated_at`) VALUES
 (1741, 306, '2026-04-01', 'CMN001431', 'pujiasih', 'CANDIPETAK RT 03/04', '-', 70000.00, 70000.00, 'Lunas', '2026-04-30', '2026-04-30', 70000.00, 'SAMIRAN/INV/00306/04/2026', '2026-11-17 06:35:33', '2026-11-18 03:20:12'),
 (1742, 306, '2026-05-01', 'CMN001431', 'pujiasih', 'CANDIPETAK RT 03/04', '-', 70000.00, 70000.00, 'Lunas', '2026-05-31', '2026-05-31', 70000.00, 'SAMIRAN/INV/00306/05/2026', '2026-11-17 06:35:33', '2026-11-18 03:20:12'),
 (1743, 306, '2026-06-01', 'CMN001431', 'pujiasih', 'CANDIPETAK RT 03/04', '-', 70000.00, 70000.00, 'Lunas', '2026-06-30', '2026-06-30', 70000.00, 'SAMIRAN/INV/00306/06/2026', '2026-11-17 06:35:33', '2026-11-18 03:20:12'),
@@ -2931,7 +2931,7 @@ INSERT INTO `tagihan_salam` (`id`, `pelanggan_id`, `periode`, `id_pelanggan_snap
 (1960, 342, '2026-08-01', 'CMN001572', 'suwarno bawah', 'SENET RT 12/02', '-', 70000.00, 70000.00, 'Lunas', '2026-08-31', '2026-08-31', 70000.00, 'SAMIRAN/INV/00342/08/2026', '2026-11-17 06:35:33', '2026-11-18 03:20:12'),
 (1961, 342, '2026-09-01', 'CMN001572', 'suwarno bawah', 'SENET RT 12/02', '-', 70000.00, 70000.00, 'Lunas', '2026-09-30', '2026-09-30', 70000.00, 'SAMIRAN/INV/00342/09/2026', '2026-11-17 06:35:33', '2026-11-18 03:20:12'),
 (1962, 342, '2026-10-01', 'CMN001572', 'suwarno bawah', 'SENET RT 12/02', '-', 70000.00, 70000.00, 'Lunas', '2026-10-31', '2026-10-31', 70000.00, 'SAMIRAN/INV/00342/10/2026', '2026-11-17 06:35:33', '2026-11-18 03:20:12');
-INSERT INTO `tagihan_salam` (`id`, `pelanggan_id`, `periode`, `id_pelanggan_snapshot`, `nama_snapshot`, `alamat_snapshot`, `paket_snapshot`, `tarif_snapshot`, `nominal_tagihan`, `status_bayar`, `tanggal_jatuh_tempo`, `tanggal_bayar`, `nominal_dibayar`, `nomor_invoice`, `created_at`, `updated_at`) VALUES
+INSERT INTO `tagihan_samiran` (`id`, `pelanggan_id`, `periode`, `id_pelanggan_snapshot`, `nama_snapshot`, `alamat_snapshot`, `paket_snapshot`, `tarif_snapshot`, `nominal_tagihan`, `status_bayar`, `tanggal_jatuh_tempo`, `tanggal_bayar`, `nominal_dibayar`, `nomor_invoice`, `created_at`, `updated_at`) VALUES
 (1963, 343, '2026-01-01', 'CMN001573', 'mujiono bawah', 'SENET RT 13/02', '-', 70000.00, 350000.00, 'Lunas', '2026-01-31', '2026-01-31', 350000.00, 'SAMIRAN/INV/00343/01/2026', '2026-11-17 06:35:33', '2026-11-18 03:20:12'),
 (1964, 343, '2026-02-01', 'CMN001573', 'mujiono bawah', 'SENET RT 13/02', '-', 70000.00, 70000.00, 'Lunas', '2026-02-28', '2026-02-28', 70000.00, 'SAMIRAN/INV/00343/02/2026', '2026-11-17 06:35:33', '2026-11-18 03:20:12'),
 (1965, 343, '2026-03-01', 'CMN001573', 'mujiono bawah', 'SENET RT 13/02', '-', 70000.00, 60000.00, 'Lunas', '2026-03-31', '2026-03-31', 60000.00, 'SAMIRAN/INV/00343/03/2026', '2026-11-17 06:35:33', '2026-11-18 03:20:12'),
@@ -3153,7 +3153,7 @@ INSERT INTO `tagihan_salam` (`id`, `pelanggan_id`, `periode`, `id_pelanggan_snap
 (2181, 380, '2026-05-01', 'CMN001603', 'giyam', 'CANGKOL NGISOR RT 13/02', '-', 70000.00, 70000.00, 'Lunas', '2026-05-31', '2026-05-31', 70000.00, 'SAMIRAN/INV/00380/05/2026', '2026-11-17 06:35:34', '2026-11-18 03:20:12'),
 (2182, 380, '2026-07-01', 'CMN001603', 'giyam', 'CANGKOL NGISOR RT 13/02', '-', 70000.00, 140000.00, 'Lunas', '2026-07-31', '2026-07-31', 140000.00, 'SAMIRAN/INV/00380/07/2026', '2026-11-17 06:35:34', '2026-11-18 03:20:12'),
 (2183, 380, '2026-09-01', 'CMN001603', 'giyam', 'CANGKOL NGISOR RT 13/02', '-', 70000.00, 140000.00, 'Lunas', '2026-09-30', '2026-09-30', 140000.00, 'SAMIRAN/INV/00380/09/2026', '2026-11-17 06:35:34', '2026-11-18 03:20:12');
-INSERT INTO `tagihan_salam` (`id`, `pelanggan_id`, `periode`, `id_pelanggan_snapshot`, `nama_snapshot`, `alamat_snapshot`, `paket_snapshot`, `tarif_snapshot`, `nominal_tagihan`, `status_bayar`, `tanggal_jatuh_tempo`, `tanggal_bayar`, `nominal_dibayar`, `nomor_invoice`, `created_at`, `updated_at`) VALUES
+INSERT INTO `tagihan_samiran` (`id`, `pelanggan_id`, `periode`, `id_pelanggan_snapshot`, `nama_snapshot`, `alamat_snapshot`, `paket_snapshot`, `tarif_snapshot`, `nominal_tagihan`, `status_bayar`, `tanggal_jatuh_tempo`, `tanggal_bayar`, `nominal_dibayar`, `nomor_invoice`, `created_at`, `updated_at`) VALUES
 (2184, 381, '2026-02-01', 'CMN001666', 'listiyanti', 'CANGKOL NGISOR RT 13/02', '-', 70000.00, 70000.00, 'Lunas', '2026-02-28', '2026-02-28', 70000.00, 'SAMIRAN/INV/00381/02/2026', '2026-11-17 06:35:34', '2026-11-18 03:20:12'),
 (2185, 381, '2026-03-01', 'CMN001666', 'listiyanti', 'CANGKOL NGISOR RT 13/02', '-', 70000.00, 140000.00, 'Lunas', '2026-03-31', '2026-03-31', 140000.00, 'SAMIRAN/INV/00381/03/2026', '2026-11-17 06:35:34', '2026-11-18 03:20:12'),
 (2186, 381, '2026-05-01', 'CMN001666', 'listiyanti', 'CANGKOL NGISOR RT 13/02', '-', 70000.00, 140000.00, 'Lunas', '2026-05-31', '2026-05-31', 140000.00, 'SAMIRAN/INV/00381/05/2026', '2026-11-17 06:35:34', '2026-11-18 03:20:12'),
@@ -3379,7 +3379,7 @@ INSERT INTO `tagihan_salam` (`id`, `pelanggan_id`, `periode`, `id_pelanggan_snap
 (2406, 422, '2026-06-01', 'CMN001751', 'SILAM', 'GEBYOG RT 08/02', '-', 70000.00, 50000.00, 'Lunas', '2026-06-30', '2026-06-30', 50000.00, 'SAMIRAN/INV/00422/06/2026', '2026-11-17 06:35:34', '2026-11-18 03:20:12'),
 (2407, 422, '2026-07-01', 'CMN001751', 'SILAM', 'GEBYOG RT 08/02', '-', 70000.00, 70000.00, 'Lunas', '2026-07-31', '2026-07-31', 70000.00, 'SAMIRAN/INV/00422/07/2026', '2026-11-17 06:35:34', '2026-11-18 03:20:12'),
 (2408, 422, '2026-08-01', 'CMN001751', 'SILAM', 'GEBYOG RT 08/02', '-', 70000.00, 70000.00, 'Lunas', '2026-08-31', '2026-08-31', 70000.00, 'SAMIRAN/INV/00422/08/2026', '2026-11-17 06:35:34', '2026-11-18 03:20:12');
-INSERT INTO `tagihan_salam` (`id`, `pelanggan_id`, `periode`, `id_pelanggan_snapshot`, `nama_snapshot`, `alamat_snapshot`, `paket_snapshot`, `tarif_snapshot`, `nominal_tagihan`, `status_bayar`, `tanggal_jatuh_tempo`, `tanggal_bayar`, `nominal_dibayar`, `nomor_invoice`, `created_at`, `updated_at`) VALUES
+INSERT INTO `tagihan_samiran` (`id`, `pelanggan_id`, `periode`, `id_pelanggan_snapshot`, `nama_snapshot`, `alamat_snapshot`, `paket_snapshot`, `tarif_snapshot`, `nominal_tagihan`, `status_bayar`, `tanggal_jatuh_tempo`, `tanggal_bayar`, `nominal_dibayar`, `nomor_invoice`, `created_at`, `updated_at`) VALUES
 (2409, 422, '2026-09-01', 'CMN001751', 'SILAM', 'GEBYOG RT 08/02', '-', 70000.00, 50000.00, 'Lunas', '2026-09-30', '2026-09-30', 50000.00, 'SAMIRAN/INV/00422/09/2026', '2026-11-17 06:35:34', '2026-11-18 03:20:12'),
 (2410, 423, '2026-01-01', 'CMN001756', 'suwarno elor', 'GEBYOG RT 08/02', '-', 70000.00, 140000.00, 'Lunas', '2026-01-31', '2026-01-31', 140000.00, 'SAMIRAN/INV/00423/01/2026', '2026-11-17 06:35:34', '2026-11-18 03:20:12'),
 (2411, 423, '2026-02-01', 'CMN001756', 'suwarno elor', 'GEBYOG RT 08/02', '-', 70000.00, 70000.00, 'Lunas', '2026-02-28', '2026-02-28', 70000.00, 'SAMIRAN/INV/00423/02/2026', '2026-11-17 06:35:34', '2026-11-18 03:20:12'),
@@ -3604,7 +3604,7 @@ INSERT INTO `tagihan_salam` (`id`, `pelanggan_id`, `periode`, `id_pelanggan_snap
 (2630, 459, '2026-01-01', 'CMN001780', 'NGADI', 'SELO PUNTING RT 05/01', '-', 70000.00, 70000.00, 'Lunas', '2026-01-31', '2026-01-31', 70000.00, 'SAMIRAN/INV/00459/01/2026', '2026-11-17 06:35:35', '2026-11-18 03:20:12'),
 (2631, 459, '2026-02-01', 'CMN001780', 'NGADI', 'SELO PUNTING RT 05/01', '-', 70000.00, 70000.00, 'Lunas', '2026-02-28', '2026-02-28', 70000.00, 'SAMIRAN/INV/00459/02/2026', '2026-11-17 06:35:35', '2026-11-18 03:20:12'),
 (2632, 459, '2026-03-01', 'CMN001780', 'NGADI', 'SELO PUNTING RT 05/01', '-', 70000.00, 70000.00, 'Lunas', '2026-03-31', '2026-03-31', 70000.00, 'SAMIRAN/INV/00459/03/2026', '2026-11-17 06:35:35', '2026-11-18 03:20:12');
-INSERT INTO `tagihan_salam` (`id`, `pelanggan_id`, `periode`, `id_pelanggan_snapshot`, `nama_snapshot`, `alamat_snapshot`, `paket_snapshot`, `tarif_snapshot`, `nominal_tagihan`, `status_bayar`, `tanggal_jatuh_tempo`, `tanggal_bayar`, `nominal_dibayar`, `nomor_invoice`, `created_at`, `updated_at`) VALUES
+INSERT INTO `tagihan_samiran` (`id`, `pelanggan_id`, `periode`, `id_pelanggan_snapshot`, `nama_snapshot`, `alamat_snapshot`, `paket_snapshot`, `tarif_snapshot`, `nominal_tagihan`, `status_bayar`, `tanggal_jatuh_tempo`, `tanggal_bayar`, `nominal_dibayar`, `nomor_invoice`, `created_at`, `updated_at`) VALUES
 (2633, 459, '2026-05-01', 'CMN001780', 'NGADI', 'SELO PUNTING RT 05/01', '-', 70000.00, 140000.00, 'Lunas', '2026-05-31', '2026-05-31', 140000.00, 'SAMIRAN/INV/00459/05/2026', '2026-11-17 06:35:35', '2026-11-18 03:20:12'),
 (2634, 459, '2026-08-01', 'CMN001780', 'NGADI', 'SELO PUNTING RT 05/01', '-', 70000.00, 140000.00, 'Lunas', '2026-08-31', '2026-08-31', 140000.00, 'SAMIRAN/INV/00459/08/2026', '2026-11-17 06:35:35', '2026-11-18 03:20:12'),
 (2635, 460, '2026-01-01', 'CMN001764', 'ISMONO', 'SIDOSARI RT 23/08', '-', 70000.00, 70000.00, 'Lunas', '2026-01-31', '2026-01-31', 70000.00, 'SAMIRAN/INV/00460/01/2026', '2026-11-17 06:35:35', '2026-11-18 03:20:12'),
@@ -3830,7 +3830,7 @@ INSERT INTO `tagihan_salam` (`id`, `pelanggan_id`, `periode`, `id_pelanggan_snap
 (2855, 491, '2026-04-01', 'CMN002221', 'SULAMI', 'sidosari', '-', 70000.00, 70000.00, 'Lunas', '2026-04-30', '2026-04-30', 70000.00, 'SAMIRAN/INV/00491/04/2026', '2026-11-17 06:35:35', '2026-11-18 03:20:12'),
 (2856, 491, '2026-05-01', 'CMN002221', 'SULAMI', 'sidosari', '-', 70000.00, 70000.00, 'Lunas', '2026-05-31', '2026-05-31', 70000.00, 'SAMIRAN/INV/00491/05/2026', '2026-11-17 06:35:35', '2026-11-18 03:20:12'),
 (2857, 491, '2026-06-01', 'CMN002221', 'SULAMI', 'sidosari', '-', 70000.00, 70000.00, 'Lunas', '2026-06-30', '2026-06-30', 70000.00, 'SAMIRAN/INV/00491/06/2026', '2026-11-17 06:35:35', '2026-11-18 03:20:12');
-INSERT INTO `tagihan_salam` (`id`, `pelanggan_id`, `periode`, `id_pelanggan_snapshot`, `nama_snapshot`, `alamat_snapshot`, `paket_snapshot`, `tarif_snapshot`, `nominal_tagihan`, `status_bayar`, `tanggal_jatuh_tempo`, `tanggal_bayar`, `nominal_dibayar`, `nomor_invoice`, `created_at`, `updated_at`) VALUES
+INSERT INTO `tagihan_samiran` (`id`, `pelanggan_id`, `periode`, `id_pelanggan_snapshot`, `nama_snapshot`, `alamat_snapshot`, `paket_snapshot`, `tarif_snapshot`, `nominal_tagihan`, `status_bayar`, `tanggal_jatuh_tempo`, `tanggal_bayar`, `nominal_dibayar`, `nomor_invoice`, `created_at`, `updated_at`) VALUES
 (2858, 491, '2026-07-01', 'CMN002221', 'SULAMI', 'sidosari', '-', 70000.00, 70000.00, 'Lunas', '2026-07-31', '2026-07-31', 70000.00, 'SAMIRAN/INV/00491/07/2026', '2026-11-17 06:35:35', '2026-11-18 03:20:12'),
 (2859, 491, '2026-08-01', 'CMN002221', 'SULAMI', 'sidosari', '-', 70000.00, 70000.00, 'Lunas', '2026-08-31', '2026-08-31', 70000.00, 'SAMIRAN/INV/00491/08/2026', '2026-11-17 06:35:35', '2026-11-18 03:20:12'),
 (2860, 491, '2026-09-01', 'CMN002221', 'SULAMI', 'sidosari', '-', 70000.00, 70000.00, 'Lunas', '2026-09-30', '2026-09-30', 70000.00, 'SAMIRAN/INV/00491/09/2026', '2026-11-17 06:35:35', '2026-11-18 03:20:12'),
@@ -4056,7 +4056,7 @@ INSERT INTO `tagihan_salam` (`id`, `pelanggan_id`, `periode`, `id_pelanggan_snap
 (3080, 525, '2026-08-01', 'CMN002339', 'TRIYONO', 'SIDOSARI RT 24/08', '-', 70000.00, 70000.00, 'Lunas', '2026-08-31', '2026-08-31', 70000.00, 'SAMIRAN/INV/00525/08/2026', '2026-11-17 06:35:35', '2026-11-18 03:20:12'),
 (3081, 525, '2026-09-01', 'CMN002339', 'TRIYONO', 'SIDOSARI RT 24/08', '-', 70000.00, 70000.00, 'Lunas', '2026-09-30', '2026-09-30', 70000.00, 'SAMIRAN/INV/00525/09/2026', '2026-11-17 06:35:35', '2026-11-18 03:20:12'),
 (3082, 526, '2026-01-01', 'CMN002340', 'SUTONO', 'SIDOSARI RT 24/08', '-', 70000.00, 70000.00, 'Lunas', '2026-01-31', '2026-01-31', 70000.00, 'SAMIRAN/INV/00526/01/2026', '2026-11-17 06:35:35', '2026-11-18 03:20:12');
-INSERT INTO `tagihan_salam` (`id`, `pelanggan_id`, `periode`, `id_pelanggan_snapshot`, `nama_snapshot`, `alamat_snapshot`, `paket_snapshot`, `tarif_snapshot`, `nominal_tagihan`, `status_bayar`, `tanggal_jatuh_tempo`, `tanggal_bayar`, `nominal_dibayar`, `nomor_invoice`, `created_at`, `updated_at`) VALUES
+INSERT INTO `tagihan_samiran` (`id`, `pelanggan_id`, `periode`, `id_pelanggan_snapshot`, `nama_snapshot`, `alamat_snapshot`, `paket_snapshot`, `tarif_snapshot`, `nominal_tagihan`, `status_bayar`, `tanggal_jatuh_tempo`, `tanggal_bayar`, `nominal_dibayar`, `nomor_invoice`, `created_at`, `updated_at`) VALUES
 (3083, 526, '2026-02-01', 'CMN002340', 'SUTONO', 'SIDOSARI RT 24/08', '-', 70000.00, 70000.00, 'Lunas', '2026-02-28', '2026-02-28', 70000.00, 'SAMIRAN/INV/00526/02/2026', '2026-11-17 06:35:35', '2026-11-18 03:20:12'),
 (3084, 526, '2026-03-01', 'CMN002340', 'SUTONO', 'SIDOSARI RT 24/08', '-', 70000.00, 70000.00, 'Lunas', '2026-03-31', '2026-03-31', 70000.00, 'SAMIRAN/INV/00526/03/2026', '2026-11-17 06:35:35', '2026-11-18 03:20:12'),
 (3085, 526, '2026-04-01', 'CMN002340', 'SUTONO', 'SIDOSARI RT 24/08', '-', 70000.00, 70000.00, 'Lunas', '2026-04-30', '2026-04-30', 70000.00, 'SAMIRAN/INV/00526/04/2026', '2026-11-17 06:35:35', '2026-11-18 03:20:12'),
@@ -4280,7 +4280,7 @@ INSERT INTO `tagihan_salam` (`id`, `pelanggan_id`, `periode`, `id_pelanggan_snap
 (3303, 562, '2026-07-01', 'CMN002329', 'SUMADI Suroteleng', 'SUROTELENG WETAN RT 05/02', '-', 70000.00, 70000.00, 'Lunas', '2026-07-31', '2026-07-31', 70000.00, 'SAMIRAN/INV/00562/07/2026', '2026-11-17 06:35:36', '2026-11-18 03:20:12'),
 (3304, 562, '2026-08-01', 'CMN002329', 'SUMADI Suroteleng', 'SUROTELENG WETAN RT 05/02', '-', 70000.00, 70000.00, 'Lunas', '2026-08-31', '2026-08-31', 70000.00, 'SAMIRAN/INV/00562/08/2026', '2026-11-17 06:35:36', '2026-11-18 03:20:12'),
 (3305, 562, '2026-09-01', 'CMN002329', 'SUMADI Suroteleng', 'SUROTELENG WETAN RT 05/02', '-', 70000.00, 70000.00, 'Lunas', '2026-09-30', '2026-09-30', 70000.00, 'SAMIRAN/INV/00562/09/2026', '2026-11-17 06:35:36', '2026-11-18 03:20:12');
-INSERT INTO `tagihan_salam` (`id`, `pelanggan_id`, `periode`, `id_pelanggan_snapshot`, `nama_snapshot`, `alamat_snapshot`, `paket_snapshot`, `tarif_snapshot`, `nominal_tagihan`, `status_bayar`, `tanggal_jatuh_tempo`, `tanggal_bayar`, `nominal_dibayar`, `nomor_invoice`, `created_at`, `updated_at`) VALUES
+INSERT INTO `tagihan_samiran` (`id`, `pelanggan_id`, `periode`, `id_pelanggan_snapshot`, `nama_snapshot`, `alamat_snapshot`, `paket_snapshot`, `tarif_snapshot`, `nominal_tagihan`, `status_bayar`, `tanggal_jatuh_tempo`, `tanggal_bayar`, `nominal_dibayar`, `nomor_invoice`, `created_at`, `updated_at`) VALUES
 (3306, 563, '2026-02-01', 'CMN002328', 'SUYOTO Gebyog', 'GEBYOG RT 09/02', '-', 70000.00, 140000.00, 'Lunas', '2026-02-28', '2026-02-28', 140000.00, 'SAMIRAN/INV/00563/02/2026', '2026-11-17 06:35:36', '2026-11-18 03:20:12'),
 (3307, 563, '2026-03-01', 'CMN002328', 'SUYOTO Gebyog', 'GEBYOG RT 09/02', '-', 70000.00, 70000.00, 'Lunas', '2026-03-31', '2026-03-31', 70000.00, 'SAMIRAN/INV/00563/03/2026', '2026-11-17 06:35:36', '2026-11-18 03:20:12'),
 (3308, 563, '2026-04-01', 'CMN002328', 'SUYOTO Gebyog', 'GEBYOG RT 09/02', '-', 70000.00, 70000.00, 'Lunas', '2026-04-30', '2026-04-30', 70000.00, 'SAMIRAN/INV/00563/04/2026', '2026-11-17 06:35:36', '2026-11-18 03:20:12'),
@@ -4507,7 +4507,7 @@ INSERT INTO `tagihan_salam` (`id`, `pelanggan_id`, `periode`, `id_pelanggan_snap
 (3529, 597, '2026-09-01', 'CMN002280', 'NAFIS SUKYA ABADA', 'TEGALSRUNI RT 02/05', '-', 150000.00, 150000.00, 'Lunas', '2026-09-30', '2026-09-30', 150000.00, 'SAMIRAN/INV/00597/09/2026', '2026-11-17 06:35:36', '2026-11-18 03:20:12'),
 (3530, 598, '2026-05-01', 'CMN002279', 'SENEN', 'SUROTELENG WETAN RT 06/02', '-', 70000.00, 210000.00, 'Lunas', '2026-05-31', '2026-05-31', 210000.00, 'SAMIRAN/INV/00598/05/2026', '2026-11-17 06:35:36', '2026-11-18 03:20:12'),
 (3531, 598, '2026-06-01', 'CMN002279', 'SENEN', 'SUROTELENG WETAN RT 06/02', '-', 70000.00, 70000.00, 'Lunas', '2026-06-30', '2026-06-30', 70000.00, 'SAMIRAN/INV/00598/06/2026', '2026-11-17 06:35:36', '2026-11-18 03:20:12');
-INSERT INTO `tagihan_salam` (`id`, `pelanggan_id`, `periode`, `id_pelanggan_snapshot`, `nama_snapshot`, `alamat_snapshot`, `paket_snapshot`, `tarif_snapshot`, `nominal_tagihan`, `status_bayar`, `tanggal_jatuh_tempo`, `tanggal_bayar`, `nominal_dibayar`, `nomor_invoice`, `created_at`, `updated_at`) VALUES
+INSERT INTO `tagihan_samiran` (`id`, `pelanggan_id`, `periode`, `id_pelanggan_snapshot`, `nama_snapshot`, `alamat_snapshot`, `paket_snapshot`, `tarif_snapshot`, `nominal_tagihan`, `status_bayar`, `tanggal_jatuh_tempo`, `tanggal_bayar`, `nominal_dibayar`, `nomor_invoice`, `created_at`, `updated_at`) VALUES
 (3532, 598, '2026-07-01', 'CMN002279', 'SENEN', 'SUROTELENG WETAN RT 06/02', '-', 70000.00, 70000.00, 'Lunas', '2026-07-31', '2026-07-31', 70000.00, 'SAMIRAN/INV/00598/07/2026', '2026-11-17 06:35:36', '2026-11-18 03:20:12'),
 (3533, 598, '2026-08-01', 'CMN002279', 'SENEN', 'SUROTELENG WETAN RT 06/02', '-', 70000.00, 70000.00, 'Lunas', '2026-08-31', '2026-08-31', 70000.00, 'SAMIRAN/INV/00598/08/2026', '2026-11-17 06:35:36', '2026-11-18 03:20:12'),
 (3534, 598, '2026-09-01', 'CMN002279', 'SENEN', 'SUROTELENG WETAN RT 06/02', '-', 70000.00, 70000.00, 'Lunas', '2026-09-30', '2026-09-30', 70000.00, 'SAMIRAN/INV/00598/09/2026', '2026-11-17 06:35:36', '2026-11-18 03:20:12'),
@@ -4738,7 +4738,7 @@ INSERT INTO `tagihan_salam` (`id`, `pelanggan_id`, `periode`, `id_pelanggan_snap
 (3759, 90, '2025-12-01', 'CMN000846', 'Agus Bambang', 'SEGARAN RT 05 RW 07, Samiran, Selo', 'Paket 100K', 100000.00, 840000.00, 'Belum Lunas', '2025-12-31', NULL, NULL, NULL, '2026-11-30 02:30:33', '2026-11-30 02:30:33'),
 (3760, 91, '2025-12-01', 'CMN000559', 'Narimo', 'Blumbangsari RT 5, RW 6, Samiran, Selo', 'Paket 100K', 100000.00, 280000.00, 'Belum Lunas', '2025-12-31', NULL, NULL, NULL, '2026-11-30 02:30:33', '2026-11-30 02:30:33'),
 (3761, 92, '2025-12-01', 'CMN000560', 'Jamin', 'Blumbangsari RT 5, RW 6, Samiran, Selo', 'Paket 100K', 100000.00, 330000.00, 'Belum Lunas', '2025-12-31', NULL, NULL, NULL, '2026-11-30 02:30:33', '2026-11-30 02:30:33');
-INSERT INTO `tagihan_salam` (`id`, `pelanggan_id`, `periode`, `id_pelanggan_snapshot`, `nama_snapshot`, `alamat_snapshot`, `paket_snapshot`, `tarif_snapshot`, `nominal_tagihan`, `status_bayar`, `tanggal_jatuh_tempo`, `tanggal_bayar`, `nominal_dibayar`, `nomor_invoice`, `created_at`, `updated_at`) VALUES
+INSERT INTO `tagihan_samiran` (`id`, `pelanggan_id`, `periode`, `id_pelanggan_snapshot`, `nama_snapshot`, `alamat_snapshot`, `paket_snapshot`, `tarif_snapshot`, `nominal_tagihan`, `status_bayar`, `tanggal_jatuh_tempo`, `tanggal_bayar`, `nominal_dibayar`, `nomor_invoice`, `created_at`, `updated_at`) VALUES
 (3762, 93, '2025-12-01', 'CMN000561', 'Suprapto', 'Tegalsruni RT 1 RW 5, Samiran, Selo', 'Paket 100K', 100000.00, 100000.00, 'Belum Lunas', '2025-12-31', NULL, NULL, NULL, '2026-11-30 02:30:33', '2026-11-30 02:30:33'),
 (3763, 94, '2025-12-01', 'CMN000562', 'Abdul Rahman', 'Pojok RT 2 RW 2, Samiran, Selo', 'Paket 100K', 100000.00, 340000.00, 'Belum Lunas', '2025-12-31', NULL, NULL, NULL, '2026-11-30 02:30:33', '2026-11-30 02:30:33'),
 (3764, 95, '2025-12-01', 'CMN000564', 'Suwandi 2', 'Ngaglik RT 2 RW 7, Samiran, Selo', 'Paket 70K', 70000.00, 70000.00, 'Belum Lunas', '2025-12-31', NULL, NULL, NULL, '2026-11-30 02:30:33', '2026-11-30 02:30:33'),
@@ -4979,7 +4979,7 @@ INSERT INTO `tagihan_salam` (`id`, `pelanggan_id`, `periode`, `id_pelanggan_snap
 (3999, 330, '2025-12-01', 'CMN001500', 'sriyanto', 'SURODADI RT 03/02', 'Paket 70K', 70000.00, 351000.00, 'Belum Lunas', '2025-12-31', NULL, NULL, NULL, '2026-11-30 02:30:33', '2026-11-30 02:30:33'),
 (4000, 331, '2025-12-01', 'CMN001561', 'nuryanto', 'CANDIPETAK RT 03/04', 'Paket 70K', 70000.00, 70000.00, 'Belum Lunas', '2025-12-31', NULL, NULL, NULL, '2026-11-30 02:30:33', '2026-11-30 02:30:33'),
 (4001, 332, '2025-12-01', 'CMN001562', 'solahudin', 'CANGKOL NGISOR RT 12/02', 'Paket 70K', 70000.00, 70000.00, 'Belum Lunas', '2025-12-31', NULL, NULL, NULL, '2026-11-30 02:30:33', '2026-11-30 02:30:33');
-INSERT INTO `tagihan_salam` (`id`, `pelanggan_id`, `periode`, `id_pelanggan_snapshot`, `nama_snapshot`, `alamat_snapshot`, `paket_snapshot`, `tarif_snapshot`, `nominal_tagihan`, `status_bayar`, `tanggal_jatuh_tempo`, `tanggal_bayar`, `nominal_dibayar`, `nomor_invoice`, `created_at`, `updated_at`) VALUES
+INSERT INTO `tagihan_samiran` (`id`, `pelanggan_id`, `periode`, `id_pelanggan_snapshot`, `nama_snapshot`, `alamat_snapshot`, `paket_snapshot`, `tarif_snapshot`, `nominal_tagihan`, `status_bayar`, `tanggal_jatuh_tempo`, `tanggal_bayar`, `nominal_dibayar`, `nomor_invoice`, `created_at`, `updated_at`) VALUES
 (4002, 333, '2025-12-01', 'CMN001563', 'gimu', 'ROGO BELAH RT 01/01', 'Paket 70K', 70000.00, 210000.00, 'Belum Lunas', '2025-12-31', NULL, NULL, NULL, '2026-11-30 02:30:33', '2026-11-30 02:30:33'),
 (4003, 334, '2025-12-01', 'CMN001564', 'sujam bulurejo', 'BULU REJO RT 08/03', 'Paket 70K', 70000.00, 140000.00, 'Belum Lunas', '2025-12-31', NULL, NULL, NULL, '2026-11-30 02:30:33', '2026-11-30 02:30:33'),
 (4004, 335, '2025-12-01', 'CMN001565', 'giyanto gebyog', 'GEBYOG RT 08/02', 'Paket 70K', 70000.00, 70000.00, 'Belum Lunas', '2025-12-31', NULL, NULL, NULL, '2026-11-30 02:30:33', '2026-11-30 02:30:33'),
@@ -5227,7 +5227,7 @@ INSERT INTO `tagihan_salam` (`id`, `pelanggan_id`, `periode`, `id_pelanggan_snap
 (4246, 577, '2025-12-01', 'CMN002319', 'SINEM', 'PLALANGAN RT 03/01', 'Paket 70K', 70000.00, 140000.00, 'Belum Lunas', '2025-12-31', NULL, NULL, NULL, '2026-11-30 02:30:33', '2026-11-30 02:30:33'),
 (4247, 578, '2025-12-01', 'CMN002317', 'WIYONO', 'SIDOSARI RT 23/08', 'Paket 70K', 70000.00, 70000.00, 'Belum Lunas', '2025-12-31', NULL, NULL, NULL, '2026-11-30 02:30:33', '2026-11-30 02:30:33'),
 (4248, 579, '2025-12-01', 'CMN002316', 'ASRIYATI Cangkol', 'KARANGSARI RT 12/03', 'Paket 70K', 70000.00, 140000.00, 'Belum Lunas', '2025-12-31', NULL, NULL, NULL, '2026-11-30 02:30:33', '2026-11-30 02:30:33');
-INSERT INTO `tagihan_salam` (`id`, `pelanggan_id`, `periode`, `id_pelanggan_snapshot`, `nama_snapshot`, `alamat_snapshot`, `paket_snapshot`, `tarif_snapshot`, `nominal_tagihan`, `status_bayar`, `tanggal_jatuh_tempo`, `tanggal_bayar`, `nominal_dibayar`, `nomor_invoice`, `created_at`, `updated_at`) VALUES
+INSERT INTO `tagihan_samiran` (`id`, `pelanggan_id`, `periode`, `id_pelanggan_snapshot`, `nama_snapshot`, `alamat_snapshot`, `paket_snapshot`, `tarif_snapshot`, `nominal_tagihan`, `status_bayar`, `tanggal_jatuh_tempo`, `tanggal_bayar`, `nominal_dibayar`, `nomor_invoice`, `created_at`, `updated_at`) VALUES
 (4249, 580, '2025-12-01', 'CMN002312', 'ARIYADI Ngaglik', 'PALM KONDANG RT 25/10', 'Paket 70K', 70000.00, 0.00, 'Lunas', '2025-12-31', '2025-12-31', 70000.00, NULL, '2026-11-30 02:30:33', '2026-11-30 02:30:33'),
 (4250, 581, '2025-12-01', 'CMN002310', 'WAKINEM', 'PLALANGAN RT 01/01', 'Paket 70K', 70000.00, 0.00, 'Lunas', '2025-12-31', '2025-12-31', 70000.00, NULL, '2026-11-30 02:30:33', '2026-11-30 02:30:33'),
 (4251, 582, '2025-12-01', 'CMN002308', 'YULIANTI', 'POJOK RT 01/02', 'Paket 70K', 70000.00, 0.00, 'Lunas', '2025-12-31', '2025-12-31', 70000.00, NULL, '2026-11-30 02:30:33', '2026-11-30 02:30:33'),
@@ -5372,9 +5372,9 @@ ALTER TABLE `biaya_instalasi_samiran`
   ADD KEY `idx_status_bayar` (`status_bayar`);
 
 --
--- Indeks untuk tabel `diskon_pelanggan_salam`
+-- Indeks untuk tabel `diskon_pelanggan_samiran`
 --
-ALTER TABLE `diskon_pelanggan_salam`
+ALTER TABLE `diskon_pelanggan_samiran`
   ADD PRIMARY KEY (`id`),
   ADD KEY `idx_pelanggan_id` (`pelanggan_id`),
   ADD KEY `idx_periode` (`periode`),
@@ -5388,17 +5388,17 @@ ALTER TABLE `message_send_log`
   ADD KEY `idx_wilayah_date` (`wilayah`,`created_at`);
 
 --
--- Indeks untuk tabel `pelanggan_detail_salam`
+-- Indeks untuk tabel `pelanggan_detail_samiran`
 --
-ALTER TABLE `pelanggan_detail_salam`
+ALTER TABLE `pelanggan_detail_samiran`
   ADD PRIMARY KEY (`id`),
   ADD UNIQUE KEY `uk_pelanggan_detail_pelanggan` (`pelanggan_id`),
   ADD UNIQUE KEY `uk_pelanggan_detail_pppoe_user` (`pppoe_user`);
 
 --
--- Indeks untuk tabel `pelanggan_salam`
+-- Indeks untuk tabel `pelanggan_samiran`
 --
-ALTER TABLE `pelanggan_salam`
+ALTER TABLE `pelanggan_samiran`
   ADD PRIMARY KEY (`id`),
   ADD KEY `idx_salam_status_bayar` (`status_bayar`),
   ADD KEY `idx_salam_status_pelanggan` (`status_pelanggan`),
@@ -5406,24 +5406,24 @@ ALTER TABLE `pelanggan_salam`
   ADD KEY `idx_salam_nama` (`nama`);
 
 --
--- Indeks untuk tabel `riwayat_paket_salam`
+-- Indeks untuk tabel `riwayat_paket_samiran`
 --
-ALTER TABLE `riwayat_paket_salam`
+ALTER TABLE `riwayat_paket_samiran`
   ADD PRIMARY KEY (`id`),
   ADD KEY `idx_pelanggan_id` (`pelanggan_id`),
   ADD KEY `idx_tanggal_efektif` (`tanggal_efektif`),
   ADD KEY `idx_jenis_perubahan` (`jenis_perubahan`);
 
 --
--- Indeks untuk tabel `tagihan_salam`
+-- Indeks untuk tabel `tagihan_samiran`
 --
-ALTER TABLE `tagihan_salam`
+ALTER TABLE `tagihan_samiran`
   ADD PRIMARY KEY (`id`),
-  ADD UNIQUE KEY `uk_tagihan_salam_pelanggan_periode` (`pelanggan_id`,`periode`),
-  ADD KEY `idx_tagihan_salam_periode` (`periode`),
-  ADD KEY `idx_tagihan_salam_status` (`status_bayar`),
-  ADD KEY `idx_tagihan_salam_invoice` (`nomor_invoice`),
-  ADD KEY `idx_tagihan_salam_alamat` (`alamat_snapshot`);
+  ADD UNIQUE KEY `uk_tagihan_samiran_pelanggan_periode` (`pelanggan_id`,`periode`),
+  ADD KEY `idx_tagihan_samiran_periode` (`periode`),
+  ADD KEY `idx_tagihan_samiran_status` (`status_bayar`),
+  ADD KEY `idx_tagihan_samiran_invoice` (`nomor_invoice`),
+  ADD KEY `idx_tagihan_samiran_alamat` (`alamat_snapshot`);
 
 --
 -- Indeks untuk tabel `users`
@@ -5443,9 +5443,9 @@ ALTER TABLE `biaya_instalasi_samiran`
   MODIFY `id` bigint(20) UNSIGNED NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=27;
 
 --
--- AUTO_INCREMENT untuk tabel `diskon_pelanggan_salam`
+-- AUTO_INCREMENT untuk tabel `diskon_pelanggan_samiran`
 --
-ALTER TABLE `diskon_pelanggan_salam`
+ALTER TABLE `diskon_pelanggan_samiran`
   MODIFY `id` bigint(20) UNSIGNED NOT NULL AUTO_INCREMENT;
 
 --
@@ -5455,27 +5455,27 @@ ALTER TABLE `message_send_log`
   MODIFY `id` int(11) NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=10;
 
 --
--- AUTO_INCREMENT untuk tabel `pelanggan_detail_salam`
+-- AUTO_INCREMENT untuk tabel `pelanggan_detail_samiran`
 --
-ALTER TABLE `pelanggan_detail_salam`
+ALTER TABLE `pelanggan_detail_samiran`
   MODIFY `id` bigint(20) UNSIGNED NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=452;
 
 --
--- AUTO_INCREMENT untuk tabel `pelanggan_salam`
+-- AUTO_INCREMENT untuk tabel `pelanggan_samiran`
 --
-ALTER TABLE `pelanggan_salam`
+ALTER TABLE `pelanggan_samiran`
   MODIFY `id` int(10) UNSIGNED NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=685;
 
 --
--- AUTO_INCREMENT untuk tabel `riwayat_paket_salam`
+-- AUTO_INCREMENT untuk tabel `riwayat_paket_samiran`
 --
-ALTER TABLE `riwayat_paket_salam`
+ALTER TABLE `riwayat_paket_samiran`
   MODIFY `id` bigint(20) UNSIGNED NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=22;
 
 --
--- AUTO_INCREMENT untuk tabel `tagihan_salam`
+-- AUTO_INCREMENT untuk tabel `tagihan_samiran`
 --
-ALTER TABLE `tagihan_salam`
+ALTER TABLE `tagihan_samiran`
   MODIFY `id` bigint(20) UNSIGNED NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=4351;
 
 --
@@ -5492,13 +5492,13 @@ ALTER TABLE `users`
 -- Ketidakleluasaan untuk tabel `biaya_instalasi_samiran`
 --
 ALTER TABLE `biaya_instalasi_samiran`
-  ADD CONSTRAINT `fk_instalasi_pelanggan` FOREIGN KEY (`pelanggan_id`) REFERENCES `pelanggan_salam` (`id`) ON UPDATE CASCADE;
+  ADD CONSTRAINT `fk_instalasi_pelanggan` FOREIGN KEY (`pelanggan_id`) REFERENCES `pelanggan_samiran` (`id`) ON UPDATE CASCADE;
 
 --
--- Ketidakleluasaan untuk tabel `pelanggan_detail_salam`
+-- Ketidakleluasaan untuk tabel `pelanggan_detail_samiran`
 --
-ALTER TABLE `pelanggan_detail_salam`
-  ADD CONSTRAINT `fk_pelanggan_detail_salam_pelanggan` FOREIGN KEY (`pelanggan_id`) REFERENCES `pelanggan_salam` (`id`) ON DELETE CASCADE ON UPDATE CASCADE;
+ALTER TABLE `pelanggan_detail_samiran`
+  ADD CONSTRAINT `fk_pelanggan_detail_samiran_pelanggan` FOREIGN KEY (`pelanggan_id`) REFERENCES `pelanggan_samiran` (`id`) ON DELETE CASCADE ON UPDATE CASCADE;
 
 COMMIT;
 

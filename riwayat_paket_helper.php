@@ -4,10 +4,10 @@
  * Billing Samiran Multiwilayah
  */
 
-require_once __DIR__ . '/helpers_salam.php';
+require_once __DIR__ . '/helpers_samiran.php';
 
 /**
- * Memastikan tabel riwayat_paket_salam siap digunakan.
+ * Memastikan tabel riwayat_paket_samiran siap digunakan.
  * Otomatis membuat tabel bila belum ada agar tidak menimbulkan error di instalasi lain.
  */
 function salamRiwayatPaketTableReady(mysqli $koneksi): bool
@@ -17,16 +17,16 @@ function salamRiwayatPaketTableReady(mysqli $koneksi): bool
         return $ready;
     }
 
-    $check = $koneksi->query("SHOW TABLES LIKE 'riwayat_paket_salam'");
+    $check = $koneksi->query("SHOW TABLES LIKE 'riwayat_paket_samiran'");
     if ($check instanceof mysqli_result && $check->num_rows > 0) {
         $ready = true;
         return true;
     }
 
     // Auto-create table jika belum ada
-    $createSql = "CREATE TABLE IF NOT EXISTS `riwayat_paket_salam` (
+    $createSql = "CREATE TABLE IF NOT EXISTS `riwayat_paket_samiran` (
         `id` BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
-        `pelanggan_id` INT UNSIGNED NOT NULL COMMENT 'Mengacu ke pelanggan_salam.id',
+        `pelanggan_id` INT UNSIGNED NOT NULL COMMENT 'Mengacu ke pelanggan_samiran.id',
         `id_pelanggan` VARCHAR(60) NOT NULL DEFAULT '',
         `nama_pelanggan` VARCHAR(120) NOT NULL DEFAULT '',
         `paket_lama` VARCHAR(180) NOT NULL,
@@ -52,7 +52,7 @@ function salamRiwayatPaketTableReady(mysqli $koneksi): bool
         return true;
     }
 
-    error_log('Gagal membuat tabel riwayat_paket_salam: ' . $koneksi->error);
+    error_log('Gagal membuat tabel riwayat_paket_samiran: ' . $koneksi->error);
     $ready = false;
     return false;
 }
@@ -142,7 +142,7 @@ function salamCatatRiwayatPaket(mysqli $koneksi, array $data): bool
     $sumber = ($data['sumber'] ?? 'manual') === 'deteksi_historis' ? 'deteksi_historis' : 'manual';
 
     $stmt = $koneksi->prepare(
-        "INSERT INTO `riwayat_paket_salam`
+        "INSERT INTO `riwayat_paket_samiran`
         (`pelanggan_id`, `id_pelanggan`, `nama_pelanggan`, `paket_lama`, `paket_baru`,
          `tarif_lama`, `tarif_baru`, `selisih_tarif`, `jenis_perubahan`, `tanggal_perubahan`,
          `tanggal_efektif`, `alasan`, `admin_id`, `admin_nama`, `sumber`)
@@ -182,7 +182,7 @@ function salamCatatRiwayatPaket(mysqli $koneksi, array $data): bool
 }
 
 /**
- * Mendeteksi perubahan paket historis dari snapshot tabel tagihan_salam dan pelanggan_salam.
+ * Mendeteksi perubahan paket historis dari snapshot tabel tagihan_samiran dan pelanggan_samiran.
  * Menghasilkan riwayat transparan tanpa mengarang data yang tidak ada.
  */
 function salamDeteksiRiwayatHistorisPelanggan(mysqli $koneksi, int $pelangganId): array
@@ -191,7 +191,7 @@ function salamDeteksiRiwayatHistorisPelanggan(mysqli $koneksi, int $pelangganId)
         return [];
     }
 
-    // Ambil histori dari tagihan_salam urut periode terlama ke terbaru
+    // Ambil histori dari tagihan_samiran urut periode terlama ke terbaru
     $stmt = $koneksi->prepare(
         "SELECT
             t.periode,
@@ -199,7 +199,7 @@ function salamDeteksiRiwayatHistorisPelanggan(mysqli $koneksi, int $pelangganId)
             NULLIF(t.tarif_snapshot, 0) AS tarif,
             t.id_pelanggan_snapshot AS id_pelanggan,
             t.nama_snapshot AS nama
-         FROM tagihan_salam t
+         FROM tagihan_samiran t
          WHERE t.pelanggan_id = ?
          ORDER BY t.periode ASC"
     );
@@ -223,10 +223,10 @@ function salamDeteksiRiwayatHistorisPelanggan(mysqli $koneksi, int $pelangganId)
     }
     $stmt->close();
 
-    // Tambahkan periode berjalan dari pelanggan_salam sebagai titik data terbaru
+    // Tambahkan periode berjalan dari pelanggan_samiran sebagai titik data terbaru
     $stmtCurrent = $koneksi->prepare(
         "SELECT p.waktu AS periode, p.paket, p.tarif_langganan AS tarif, p.id_pelanggan, p.nama
-         FROM pelanggan_salam p
+         FROM pelanggan_samiran p
          WHERE p.id = ?
          LIMIT 1"
     );
@@ -324,7 +324,7 @@ function salamGetSemuaRiwayatPaket(mysqli $koneksi, int $pelangganId): array
     $manualRows = [];
     if (salamRiwayatPaketTableReady($koneksi)) {
         $stmt = $koneksi->prepare(
-            "SELECT * FROM `riwayat_paket_salam`
+            "SELECT * FROM `riwayat_paket_samiran`
              WHERE `pelanggan_id` = ?
              ORDER BY `tanggal_efektif` DESC, `id` DESC"
         );
@@ -400,12 +400,12 @@ function salamGetLatestPaketStatusMap(mysqli $koneksi, array $pelangganIds): arr
 
     $map = [];
 
-    // 1. Ambil dari riwayat_paket_salam jika tabel siap
+    // 1. Ambil dari riwayat_paket_samiran jika tabel siap
     if (salamRiwayatPaketTableReady($koneksi)) {
         $idList = implode(',', $pelangganIds);
         $sql = "
             SELECT *
-            FROM `riwayat_paket_salam`
+            FROM `riwayat_paket_samiran`
             WHERE `pelanggan_id` IN ({$idList})
             ORDER BY `tanggal_efektif` DESC, `id` DESC
         ";
@@ -423,7 +423,7 @@ function salamGetLatestPaketStatusMap(mysqli $koneksi, array $pelangganIds): arr
         }
     }
 
-    // 2. Untuk ID yang belum punya catatan di riwayat_paket_salam, cek deteksi historis
+    // 2. Untuk ID yang belum punya catatan di riwayat_paket_samiran, cek deteksi historis
     $missingIds = array_diff($pelangganIds, array_keys($map));
     foreach ($missingIds as $pid) {
         $history = salamDeteksiRiwayatHistorisPelanggan($koneksi, $pid);
@@ -447,7 +447,7 @@ function salamGetRiwayatPaketById(mysqli $koneksi, int $id): ?array
         return null;
     }
 
-    $stmt = $koneksi->prepare("SELECT * FROM `riwayat_paket_salam` WHERE `id` = ? LIMIT 1");
+    $stmt = $koneksi->prepare("SELECT * FROM `riwayat_paket_samiran` WHERE `id` = ? LIMIT 1");
     if (!$stmt) {
         return null;
     }
@@ -498,7 +498,7 @@ function salamUpdateRiwayatPaket(mysqli $koneksi, int $id, array $data): bool
     $adminNama = trim((string) ($data['admin_nama'] ?? ($_SESSION['username'] ?? ($existing['admin_nama'] ?: 'Admin'))));
 
     $stmt = $koneksi->prepare(
-        "UPDATE `riwayat_paket_salam`
+        "UPDATE `riwayat_paket_samiran`
          SET `paket_lama` = ?, `paket_baru` = ?, `tarif_lama` = ?, `tarif_baru` = ?,
              `selisih_tarif` = ?, `jenis_perubahan` = ?, `tanggal_efektif` = ?,
              `alasan` = ?, `admin_nama` = ?
@@ -542,7 +542,7 @@ function salamHapusRiwayatPaket(mysqli $koneksi, int $id): bool
         return false;
     }
 
-    $stmt = $koneksi->prepare("DELETE FROM `riwayat_paket_salam` WHERE `id` = ?");
+    $stmt = $koneksi->prepare("DELETE FROM `riwayat_paket_samiran` WHERE `id` = ?");
     if (!$stmt) {
         return false;
     }

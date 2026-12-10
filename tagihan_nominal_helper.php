@@ -11,7 +11,7 @@ function salamSqlNominalTagihanBerjalan(string $alias = 'p'): string
 function salamSqlRiwayatTanpaDuplikat(string $alias = 't'): string
 {
     return "NOT EXISTS (
-        SELECT 1 FROM pelanggan_salam master
+        SELECT 1 FROM pelanggan_samiran master
         WHERE master.id={$alias}.pelanggan_id
           AND DATE_FORMAT(master.waktu,'%Y-%m')=DATE_FORMAT({$alias}.periode,'%Y-%m')
           AND (YEAR({$alias}.periode) <> 2025 OR (

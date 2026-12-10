@@ -1,6 +1,6 @@
--- Migration: Insert Sisa Tagihan 2025 into tagihan_salam
-DELETE FROM tagihan_salam WHERE YEAR(periode) = 2025;
-INSERT INTO tagihan_salam (pelanggan_id, periode, id_pelanggan_snapshot, nama_snapshot, alamat_snapshot, paket_snapshot, tarif_snapshot, nominal_tagihan, status_bayar, tanggal_jatuh_tempo, tanggal_bayar, nominal_dibayar) VALUES
+-- Migration: Insert Sisa Tagihan 2025 into tagihan_samiran
+DELETE FROM tagihan_samiran WHERE YEAR(periode) = 2025;
+INSERT INTO tagihan_samiran (pelanggan_id, periode, id_pelanggan_snapshot, nama_snapshot, alamat_snapshot, paket_snapshot, tarif_snapshot, nominal_tagihan, status_bayar, tanggal_jatuh_tempo, tanggal_bayar, nominal_dibayar) VALUES
 (1, '2025-12-01', 'CMN000395', 'Analis Yusuf Prasetyo', 'NGAGLIK RT01, RW07, SAMIRAN, SELO, BOYOLALI', 'Paket 70K', 70000.00, 300000.00, 'Belum Lunas', '2025-12-31', NULL, NULL),
 (2, '2025-12-01', 'CMN000394', 'Ahmad Solikhin', 'Ngaglik Rt01, Rw07, Samiran, Selo, Boyolali', 'Paket 100K', 100000.00, 200000.00, 'Belum Lunas', '2025-12-31', NULL, NULL),
 (3, '2025-12-01', 'CMN001799', 'Tri Umiyatun', 'Kuncen RT 01 RW 01', 'Paket 100K', 100000.00, 100000.00, 'Belum Lunas', '2025-12-31', NULL, NULL),

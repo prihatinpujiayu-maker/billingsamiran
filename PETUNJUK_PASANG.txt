@@ -10,15 +10,15 @@ LANGKAH PEMASANGAN
 ------------------
 1. Backup folder project dan database terlebih dahulu.
 2. Timpa 10 file PHP dari paket ini ke folder utama project:
-   - helpers_salam.php
-   - dashboard_salam.php
-   - add_data_salam.php
-   - edit_salam.php
-   - get_alamat_salam.php
-   - get_data_salam.php
-   - get_stats_salam.php
-   - get_status_pelanggan_stats_salam.php
-   - check_message_limit_salam.php
+   - helpers_samiran.php
+   - dashboard_billing_samiran.php
+   - add_data_samiran.php
+   - edit_samiran.php
+   - get_alamat_samiran.php
+   - get_data_samiran.php
+   - get_stats_samiran.php
+   - get_status_pelanggan_stats_samiran.php
+   - check_message_limit_samiran.php
    - kelola_admin.php
 3. Di phpMyAdmin, pilih database Billing yang sedang digunakan.
 4. Import atau jalankan file update_adminsalam_semua_wilayah.sql.
@@ -34,6 +34,6 @@ LANGKAH PEMASANGAN
 CATATAN
 -------
 - Jangan import ulang database utama.
-- Tidak perlu mengubah config_salam.php atau config_wilayah.json.
+- Tidak perlu mengubah config_samiran.php atau config_wilayah.json.
 - Akun adminsalam tetap role admin, sehingga tidak dapat membuka Laporan atau Kelola Admin.
 - Ketika adminsalam mengirim WhatsApp, config pembayaran tetap mengikuti wilayah pelanggan.

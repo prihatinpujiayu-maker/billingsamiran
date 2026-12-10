@@ -4,14 +4,14 @@
  * Dipanggil setiap kali aplikasi membuka koneksi database.
  */
 require_once __DIR__ . '/masa_aktif_helper.php';
-require_once __DIR__ . '/helpers_salam.php';
+require_once __DIR__ . '/helpers_samiran.php';
 require_once __DIR__ . '/tagihan_nominal_helper.php';
 require_once __DIR__ . '/diskon_helper.php';
 
 function salamArsipkanTagihanSaatIni(mysqli $koneksi, int $pelangganId): void
 {
     $nominalTagihan = salamSqlNominalTagihanBerjalan();
-    $stmt = $koneksi->prepare("INSERT IGNORE INTO tagihan_salam
+    $stmt = $koneksi->prepare("INSERT IGNORE INTO tagihan_samiran
         (pelanggan_id, periode, id_pelanggan_snapshot, nama_snapshot,
          alamat_snapshot, paket_snapshot, tarif_snapshot, nominal_tagihan,
          status_bayar, tanggal_jatuh_tempo, tanggal_bayar,
@@ -21,7 +21,7 @@ function salamArsipkanTagihanSaatIni(mysqli $koneksi, int $pelangganId): void
                {$nominalTagihan},
                p.status_bayar, p.langganan_selesai, p.tanggal_bayar,
                p.nominal_dibayar, p.nomor_invoice
-        FROM pelanggan_salam p
+        FROM pelanggan_samiran p
         WHERE p.id=?");
     if (!$stmt) throw new RuntimeException($koneksi->error);
     $stmt->bind_param('i', $pelangganId);
@@ -44,10 +44,10 @@ function salamPastikanTagihanBulanBerjalan(mysqli $koneksi, ?string $today = nul
         $diskonReady = salamDiskonTableReady($koneksi);
         $koneksi->begin_transaction();
         $stmt = $koneksi->prepare("SELECT p.*
-            FROM pelanggan_salam p
+            FROM pelanggan_samiran p
             WHERE p.langganan_selesai < ?
               AND (p.status_pelanggan='Aktif' OR NOT EXISTS (
-                    SELECT 1 FROM tagihan_salam t
+                    SELECT 1 FROM tagihan_samiran t
                     WHERE t.pelanggan_id=p.id
                       AND DATE_FORMAT(t.periode,'%Y-%m')=DATE_FORMAT(p.waktu,'%Y-%m')
               ))
@@ -95,7 +95,7 @@ function salamPastikanTagihanBulanBerjalan(mysqli $koneksi, ?string $today = nul
                 }
                 $invoice = salamBillingInvoiceCode($pelanggan, $nextPeriod);
 
-                $advance = $koneksi->prepare("UPDATE pelanggan_salam
+                $advance = $koneksi->prepare("UPDATE pelanggan_samiran
                     SET waktu=?, langganan_selesai=?, status_bayar='Belum Lunas',
                         tagihan=?, tanggal_bayar=NULL, nominal_dibayar=NULL,
                         nomor_invoice=?
@@ -140,11 +140,11 @@ function salamPastikanTagihanBulanBerjalan(mysqli $koneksi, ?string $today = nul
 function salamNonaktifkanPelangganTigaPeriodeTertunggak(mysqli $koneksi): void
 {
     try {
-        $stmt = $koneksi->prepare("UPDATE pelanggan_salam p
+        $stmt = $koneksi->prepare("UPDATE pelanggan_samiran p
             SET status_pelanggan='Tidak Aktif'
             WHERE p.status_pelanggan='Aktif'
               AND (SELECT COUNT(*)
-                   FROM tagihan_salam t
+                   FROM tagihan_samiran t
                    WHERE t.pelanggan_id=p.id
                      AND t.status_bayar='Belum Lunas'
                      AND COALESCE(t.tanggal_jatuh_tempo, LAST_DAY(t.periode)) < CURDATE()) >= 3");

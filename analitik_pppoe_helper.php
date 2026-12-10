@@ -144,8 +144,8 @@ function analitikPppoeLoadBillingRows(mysqli $koneksi, array $scope): array
                    COALESCE(d.nik, '') AS nik,
                    COALESCE(d.foto_rumah, '') AS foto_rumah,
                    COALESCE(d.pppoe_user, '') AS pppoe_user
-            FROM pelanggan_salam p
-            LEFT JOIN pelanggan_detail_salam d ON d.pelanggan_id = p.id";
+            FROM pelanggan_samiran p
+            LEFT JOIN pelanggan_detail_samiran d ON d.pelanggan_id = p.id";
 
     $params = [];
     $types = '';

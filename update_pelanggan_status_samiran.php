@@ -1,7 +1,7 @@
 <?php
 session_start();
-require_once __DIR__ . '/db_salam.php';
-require_once __DIR__ . '/helpers_salam.php';
+require_once __DIR__ . '/db_samiran.php';
+require_once __DIR__ . '/helpers_samiran.php';
 require_once __DIR__ . '/masa_aktif_helper.php';
 header('Content-Type: application/json; charset=utf-8');
 salamRequireLogin();
@@ -19,7 +19,7 @@ try {
     $koneksi->begin_transaction();
 
     $scope = salamScopeCondition($koneksi, 'p.alamat');
-    $stmt = $koneksi->prepare("SELECT p.* FROM pelanggan_salam p WHERE p.id=? AND {$scope} LIMIT 1 FOR UPDATE");
+    $stmt = $koneksi->prepare("SELECT p.* FROM pelanggan_samiran p WHERE p.id=? AND {$scope} LIMIT 1 FOR UPDATE");
     if (!$stmt) throw new RuntimeException($koneksi->error);
     $stmt->bind_param('i', $id);
     if (!$stmt->execute()) throw new RuntimeException($stmt->error);
@@ -33,7 +33,7 @@ try {
     }
 
     if ($status === 'Tidak Aktif') {
-        $stmt = $koneksi->prepare("UPDATE pelanggan_salam SET status_pelanggan='Tidak Aktif' WHERE id=?");
+        $stmt = $koneksi->prepare("UPDATE pelanggan_samiran SET status_pelanggan='Tidak Aktif' WHERE id=?");
         if (!$stmt) throw new RuntimeException($koneksi->error);
         $stmt->bind_param('i', $id);
         if (!$stmt->execute()) throw new RuntimeException($stmt->error);
@@ -57,7 +57,7 @@ try {
 
         if ($periodeTerakhir === '' || $masaAktifLama >= $today) {
             // Siklus lama masih berlaku; pulihkan status tanpa mengubah pembayaran.
-            $stmt = $koneksi->prepare("UPDATE pelanggan_salam SET status_pelanggan='Aktif' WHERE id=?");
+            $stmt = $koneksi->prepare("UPDATE pelanggan_samiran SET status_pelanggan='Aktif' WHERE id=?");
             if (!$stmt) throw new RuntimeException($koneksi->error);
             $stmt->bind_param('i', $id);
             if (!$stmt->execute()) throw new RuntimeException($stmt->error);
@@ -87,7 +87,7 @@ try {
                 $kodeInvoice = salamBillingInvoiceCode($pelanggan, $periode);
 
                 if ($bulanSiklus->format('Y-m') < date('Y-m')) {
-                    $insert = $koneksi->prepare("INSERT IGNORE INTO tagihan_salam
+                    $insert = $koneksi->prepare("INSERT IGNORE INTO tagihan_samiran
                         (pelanggan_id, periode, id_pelanggan_snapshot, nama_snapshot, alamat_snapshot,
                          paket_snapshot, tarif_snapshot, nominal_tagihan, status_bayar,
                          tanggal_jatuh_tempo, nomor_invoice)
@@ -101,7 +101,7 @@ try {
                     if (!$insert->execute()) throw new RuntimeException($insert->error);
                     $insert->close();
                 } else {
-                    $stmt = $koneksi->prepare("UPDATE pelanggan_salam
+                    $stmt = $koneksi->prepare("UPDATE pelanggan_samiran
                         SET status_pelanggan='Aktif', waktu=?, langganan_selesai=?,
                             status_bayar='Belum Lunas', tagihan=?, tanggal_bayar=NULL,
                             nominal_dibayar=NULL, nomor_invoice=?
@@ -118,7 +118,7 @@ try {
             }
 
             if (!$buatSiklusSekarang) {
-                $stmt = $koneksi->prepare("UPDATE pelanggan_salam SET status_pelanggan='Aktif' WHERE id=?");
+                $stmt = $koneksi->prepare("UPDATE pelanggan_samiran SET status_pelanggan='Aktif' WHERE id=?");
                 if (!$stmt) throw new RuntimeException($koneksi->error);
                 $stmt->bind_param('i', $id);
                 if (!$stmt->execute()) throw new RuntimeException($stmt->error);
@@ -126,7 +126,7 @@ try {
             }
 
             $summary = $koneksi->prepare("SELECT COUNT(*) AS jumlah, COALESCE(SUM(nominal_tagihan), 0) AS total
-                FROM tagihan_salam
+                FROM tagihan_samiran
                 WHERE pelanggan_id=? AND periode>? AND periode<? AND status_bayar='Belum Lunas'");
             if (!$summary) throw new RuntimeException($koneksi->error);
             $summary->bind_param('iss', $id, $periodeTerakhir, $periodeBulanIni);

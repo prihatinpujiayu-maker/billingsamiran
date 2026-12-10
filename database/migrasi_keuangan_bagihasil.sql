@@ -4,7 +4,7 @@
 -- ==============================================================
 
 -- 1. Tabel Transaksi Keuangan (Arus Kas Masuk & Keluar Operasional)
-CREATE TABLE IF NOT EXISTS `transaksi_keuangan_salam` (
+CREATE TABLE IF NOT EXISTS `transaksi_keuangan_samiran` (
   `id` BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
   `tanggal` DATE NOT NULL,
   `jenis` ENUM('pemasukan', 'pengeluaran') NOT NULL,
@@ -24,7 +24,7 @@ CREATE TABLE IF NOT EXISTS `transaksi_keuangan_salam` (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- 2. Tabel Konfigurasi Bagi Hasil Internal
-CREATE TABLE IF NOT EXISTS `konfigurasi_bagi_hasil_salam` (
+CREATE TABLE IF NOT EXISTS `konfigurasi_bagi_hasil_samiran` (
   `id` INT UNSIGNED NOT NULL AUTO_INCREMENT,
   `nama_pihak` VARCHAR(120) NOT NULL,
   `peran` VARCHAR(60) NOT NULL,
@@ -40,7 +40,7 @@ CREATE TABLE IF NOT EXISTS `konfigurasi_bagi_hasil_salam` (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- 3. Tabel Snapshot Perhitungan Bagi Hasil per Periode
-CREATE TABLE IF NOT EXISTS `bagi_hasil_periode_salam` (
+CREATE TABLE IF NOT EXISTS `bagi_hasil_periode_samiran` (
   `id` BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
   `periode_awal` VARCHAR(10) NOT NULL,
   `periode_akhir` VARCHAR(10) NOT NULL,
@@ -66,7 +66,7 @@ CREATE TABLE IF NOT EXISTS `bagi_hasil_periode_salam` (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- 4. Tabel Riwayat Pembayaran Bagi Hasil
-CREATE TABLE IF NOT EXISTS `pembayaran_bagi_hasil_salam` (
+CREATE TABLE IF NOT EXISTS `pembayaran_bagi_hasil_samiran` (
   `id` BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
   `bagi_hasil_id` BIGINT UNSIGNED NOT NULL,
   `tanggal_bayar` DATE NOT NULL,
@@ -82,10 +82,10 @@ CREATE TABLE IF NOT EXISTS `pembayaran_bagi_hasil_salam` (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- Seeding konfigurasi default (jika tabel masih kosong)
-INSERT INTO `konfigurasi_bagi_hasil_salam` (`nama_pihak`, `peran`, `persentase`, `dasar_pendapatan`, `potongan_operasional_persen`, `status`, `keterangan`)
+INSERT INTO `konfigurasi_bagi_hasil_samiran` (`nama_pihak`, `peran`, `persentase`, `dasar_pendapatan`, `potongan_operasional_persen`, `status`, `keterangan`)
 SELECT 'Bagi Hasil Penarik / Kolektor', 'Penarik Lapangan', 20.00, 'internet_bersih', 5.00, 'aktif', 'Alokasi bagi hasil penarik setelah dipotong alokasi operasional 5%'
-WHERE NOT EXISTS (SELECT 1 FROM `konfigurasi_bagi_hasil_salam` WHERE `peran` = 'Penarik Lapangan');
+WHERE NOT EXISTS (SELECT 1 FROM `konfigurasi_bagi_hasil_samiran` WHERE `peran` = 'Penarik Lapangan');
 
-INSERT INTO `konfigurasi_bagi_hasil_salam` (`nama_pihak`, `peran`, `persentase`, `dasar_pendapatan`, `potongan_operasional_persen`, `status`, `keterangan`)
+INSERT INTO `konfigurasi_bagi_hasil_samiran` (`nama_pihak`, `peran`, `persentase`, `dasar_pendapatan`, `potongan_operasional_persen`, `status`, `keterangan`)
 SELECT 'Kas Pengelola SAMIRAN / UKOOMED', 'Pengelola Inti', 80.00, 'internet_bersih', 5.00, 'aktif', 'Alokasi pengelola internal setelah dipotong operasional 5%'
-WHERE NOT EXISTS (SELECT 1 FROM `konfigurasi_bagi_hasil_salam` WHERE `peran` = 'Pengelola Inti');
+WHERE NOT EXISTS (SELECT 1 FROM `konfigurasi_bagi_hasil_samiran` WHERE `peran` = 'Pengelola Inti');

@@ -1,9 +1,9 @@
 <?php
 session_start();
 
-require_once __DIR__ . '/db_salam.php';
-require_once __DIR__ . '/helpers_salam.php';
-require_once __DIR__ . '/salam_xlsx_import_helper.php';
+require_once __DIR__ . '/db_samiran.php';
+require_once __DIR__ . '/helpers_samiran.php';
+require_once __DIR__ . '/samiran_xlsx_import_helper.php';
 
 header('Content-Type: application/json; charset=utf-8');
 salamRequireSuperAdmin();
@@ -196,7 +196,7 @@ function biayaImportAnalyze(mysqli $koneksi, string $path): array
             p.id_pelanggan,
             p.nama,
             b.id AS biaya_id
-         FROM pelanggan_salam p
+         FROM pelanggan_samiran p
          LEFT JOIN biaya_instalasi_samiran b ON b.pelanggan_id = p.id"
     );
     if (!$customerResult) {

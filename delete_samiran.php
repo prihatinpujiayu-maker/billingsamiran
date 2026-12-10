@@ -1,6 +1,6 @@
 <?php
 session_start();
-require_once __DIR__ . '/helpers_salam.php';
+require_once __DIR__ . '/helpers_samiran.php';
 
 header('Content-Type: application/json; charset=utf-8');
 header('Cache-Control: no-store');
@@ -34,7 +34,7 @@ if (!$id || !is_string($periode) || !preg_match('/^\d{4}-(0[1-9]|1[0-2])$/D', $p
     salamDeleteReply(400, 'Data yang akan dihapus tidak valid.');
 }
 
-require_once __DIR__ . '/db_salam.php';
+require_once __DIR__ . '/db_samiran.php';
 require_once __DIR__ . '/pelanggan_detail_helper.php';
 
 function salamDeleteQuery(mysqli $db, string $sql, array $params): mysqli_stmt
@@ -59,13 +59,13 @@ try {
         throw new RuntimeException('Gagal memulai transaksi penghapusan.');
     }
     $stmt = salamDeleteQuery($koneksi, 'SELECT id_pelanggan, waktu, status_bayar, tanggal_bayar, nominal_dibayar, nomor_invoice
-        FROM pelanggan_salam WHERE id = ? FOR UPDATE', [$id]);
+        FROM pelanggan_samiran WHERE id = ? FOR UPDATE', [$id]);
     $pelanggan = $stmt->get_result()->fetch_assoc();
     $stmt->close();
 
     if ($target === 'riwayat') {
         $stmt = salamDeleteQuery($koneksi, "SELECT id, status_bayar, tanggal_bayar, nominal_dibayar
-            FROM tagihan_salam WHERE pelanggan_id = ? AND DATE_FORMAT(periode, '%Y-%m') = ? FOR UPDATE", [$id, $periode]);
+            FROM tagihan_samiran WHERE pelanggan_id = ? AND DATE_FORMAT(periode, '%Y-%m') = ? FOR UPDATE", [$id, $periode]);
         $riwayat = $stmt->get_result()->fetch_all(MYSQLI_ASSOC);
         $stmt->close();
 
@@ -75,7 +75,7 @@ try {
         if (salamDeleteHasPayment($riwayat[0])) {
             throw new DomainException('Tagihan ini sudah memiliki catatan pembayaran dan tidak bisa dihapus.');
         }
-        salamDeleteQuery($koneksi, 'DELETE FROM tagihan_salam WHERE id = ?', [$riwayat[0]['id']])->close();
+        salamDeleteQuery($koneksi, 'DELETE FROM tagihan_samiran WHERE id = ?', [$riwayat[0]['id']])->close();
         $message = 'Tagihan periode tersebut berhasil dihapus.';
     } else {
         if (!$pelanggan || substr((string) $pelanggan['waktu'], 0, 7) !== $periode) {
@@ -83,7 +83,7 @@ try {
         }
 
         $stmt = salamDeleteQuery($koneksi, 'SELECT status_bayar, tanggal_bayar, nominal_dibayar, nomor_invoice, id_pelanggan_snapshot
-            FROM tagihan_salam WHERE pelanggan_id = ? FOR UPDATE', [$id]);
+            FROM tagihan_samiran WHERE pelanggan_id = ? FOR UPDATE', [$id]);
         $riwayat = $stmt->get_result()->fetch_all(MYSQLI_ASSOC);
         $stmt->close();
         foreach ([$pelanggan, ...$riwayat] as $tagihan) {
@@ -111,7 +111,7 @@ try {
         }
 
         // Jurnal kas hanya dapat ditautkan lewat referensi nomor pelanggan atau invoice.
-        if (in_array('transaksi_keuangan_salam', $installed, true)) {
+        if (in_array('transaksi_keuangan_samiran', $installed, true)) {
             $referensi = array_values(array_unique(array_filter([
                 trim((string) $pelanggan['id_pelanggan']),
                 trim((string) $pelanggan['nomor_invoice']),
@@ -121,7 +121,7 @@ try {
             if ($referensi !== []) {
                 $placeholders = implode(', ', array_fill(0, count($referensi), '?'));
                 $stmt = salamDeleteQuery($koneksi,
-                    "SELECT id FROM transaksi_keuangan_salam WHERE TRIM(referensi_id) IN ($placeholders) LIMIT 1 FOR UPDATE",
+                    "SELECT id FROM transaksi_keuangan_samiran WHERE TRIM(referensi_id) IN ($placeholders) LIMIT 1 FOR UPDATE",
                     $referensi);
                 $adaTransaksi = $stmt->get_result()->num_rows > 0;
                 $stmt->close();
@@ -131,20 +131,20 @@ try {
             }
         }
 
-        if (in_array('pelanggan_detail_salam', $installed, true)) {
-            $stmt = salamDeleteQuery($koneksi, 'SELECT foto_rumah FROM pelanggan_detail_salam WHERE pelanggan_id = ? FOR UPDATE', [$id]);
+        if (in_array('pelanggan_detail_samiran', $installed, true)) {
+            $stmt = salamDeleteQuery($koneksi, 'SELECT foto_rumah FROM pelanggan_detail_samiran WHERE pelanggan_id = ? FOR UPDATE', [$id]);
             $detail = $stmt->get_result()->fetch_assoc();
             $stmt->close();
             $fotoRumah = (string) ($detail['foto_rumah'] ?? '');
         }
 
-        foreach (['tagihan_salam', 'biaya_instalasi_samiran', 'diskon_pelanggan_salam',
-            'riwayat_paket_salam', 'pelanggan_pppoe_mapping', 'pelanggan_detail_salam'] as $table) {
+        foreach (['tagihan_samiran', 'biaya_instalasi_samiran', 'diskon_pelanggan_samiran',
+            'riwayat_paket_samiran', 'pelanggan_pppoe_mapping', 'pelanggan_detail_samiran'] as $table) {
             if (in_array($table, $installed, true)) {
                 salamDeleteQuery($koneksi, "DELETE FROM `$table` WHERE pelanggan_id = ?", [$id])->close();
             }
         }
-        $stmt = salamDeleteQuery($koneksi, 'DELETE FROM pelanggan_salam WHERE id = ?', [$id]);
+        $stmt = salamDeleteQuery($koneksi, 'DELETE FROM pelanggan_samiran WHERE id = ?', [$id]);
         $deleted = $stmt->affected_rows;
         $stmt->close();
         if ($deleted !== 1) {

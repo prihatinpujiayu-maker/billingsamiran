@@ -1,8 +1,8 @@
 <?php
 session_start();
-require_once __DIR__ . '/db_salam.php';
-require_once __DIR__ . '/helpers_salam.php';
-require_once __DIR__ . '/config_salam.php';
+require_once __DIR__ . '/db_samiran.php';
+require_once __DIR__ . '/helpers_samiran.php';
+require_once __DIR__ . '/config_samiran.php';
 salamRequireSuperAdmin();
 
 if (empty($_SESSION['csrf_kelola_admin'])) {
@@ -1010,7 +1010,7 @@ $editWilayahTetap = $editAdmin && ($editAdmin['role'] === 'superadmin' || salamI
 <header class="header">
     <h1><i class="fas fa-user-gear"></i> Kelola Admin Billing Samiran</h1>
     <div class="header-actions">
-        <a class="top-btn btn-dashboard" href="dashboard_salam.php"><i class="fas fa-arrow-left"></i> Dashboard</a>
+        <a class="top-btn btn-dashboard" href="dashboard_billing_samiran.php"><i class="fas fa-arrow-left"></i> Dashboard</a>
         <a class="top-btn btn-logout" href="logout.php"><i class="fas fa-sign-out-alt"></i> Logout</a>
     </div>
 </header>

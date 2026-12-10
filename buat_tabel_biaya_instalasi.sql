@@ -1,5 +1,5 @@
 
-USE billing_samiran;
+USE billingsamiran;
 
 CREATE TABLE biaya_instalasi_samiran (
     id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
@@ -19,7 +19,7 @@ CREATE TABLE biaya_instalasi_samiran (
 
     CONSTRAINT fk_instalasi_pelanggan
         FOREIGN KEY (pelanggan_id)
-        REFERENCES pelanggan_salam(id)
+        REFERENCES pelanggan_samiran(id)
         ON UPDATE CASCADE
         ON DELETE RESTRICT
 ) ENGINE=InnoDB

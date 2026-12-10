@@ -1,6 +1,6 @@
 -- =========================================================
 -- UPDATE TAGIHAN NOVEMBER BERDASARKAN BIAYA LAYANAN EXCEL
--- Dijalankan di phpMyAdmin pada database billingpppoe
+-- Dijalankan di phpMyAdmin pada database billingsamiran
 -- =========================================================
 
 DROP TABLE IF EXISTS `temp_biaya_layanan`;
@@ -709,7 +709,7 @@ INSERT INTO `temp_biaya_layanan` (`id_pelanggan`, `nama`, `biaya_layanan`) VALUE
 ('', 'Supar Plalangan', 70000);
 
 -- Update tarif_langganan dan tagihan bulan November 2026
-UPDATE `pelanggan_salam` p
+UPDATE `pelanggan_samiran` p
 JOIN `temp_biaya_layanan` t ON (
   (p.id_pelanggan <> '' AND p.id_pelanggan = t.id_pelanggan)
   OR p.nama = t.nama

@@ -3,8 +3,8 @@
 declare(strict_types=1);
 
 session_start();
-require_once __DIR__ . '/db_salam.php';
-require_once __DIR__ . '/helpers_salam.php';
+require_once __DIR__ . '/db_samiran.php';
+require_once __DIR__ . '/helpers_samiran.php';
 salamRequireSuperAdmin();
 
 $id = (int) ($_GET['id'] ?? 0);
@@ -13,7 +13,7 @@ if ($id <= 0) {
     exit('Bukti pembayaran tidak ditemukan.');
 }
 
-$stmt = $koneksi->prepare('SELECT bukti_pembayaran FROM pembayaran_bagi_hasil_salam WHERE id = ? LIMIT 1');
+$stmt = $koneksi->prepare('SELECT bukti_pembayaran FROM pembayaran_bagi_hasil_samiran WHERE id = ? LIMIT 1');
 if (!$stmt) {
     http_response_code(500);
     exit('Bukti pembayaran tidak dapat dibuka.');

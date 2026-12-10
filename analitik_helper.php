@@ -1,11 +1,11 @@
 <?php
 /**
  * Helper Dashboard Analitik Billing Multiwilayah.
- * Sumber data hanya membaca pelanggan_salam + tagihan_salam.
+ * Sumber data hanya membaca pelanggan_samiran + tagihan_samiran.
  * Tidak mengubah database.
  */
 
-require_once __DIR__ . '/helpers_salam.php';
+require_once __DIR__ . '/helpers_samiran.php';
 require_once __DIR__ . '/tagihan_nominal_helper.php';
 
 date_default_timezone_set('Asia/Jakarta');
@@ -373,14 +373,14 @@ function analitikEarliestBillingPeriod(mysqli $koneksi, array $scope, string $fa
         SELECT MIN(periode_min) AS periode_min
         FROM (
             SELECT DATE_FORMAT(MIN(p.waktu), '%Y-%m') AS periode_min
-            FROM pelanggan_salam p
+            FROM pelanggan_samiran p
             {$whereP}
 
             UNION ALL
 
             SELECT DATE_FORMAT(MIN(t.periode), '%Y-%m') AS periode_min
-            FROM tagihan_salam t
-            LEFT JOIN pelanggan_salam p ON p.id = t.pelanggan_id
+            FROM tagihan_samiran t
+            LEFT JOIN pelanggan_samiran p ON p.id = t.pelanggan_id
             {$whereT}
         ) z
         WHERE periode_min IS NOT NULL
@@ -606,7 +606,7 @@ function analitikLoadRecords(mysqli $koneksi, string $awal, string $akhir, array
             p.tanggal_bayar,
             COALESCE(p.langganan_selesai, LAST_DAY(p.waktu)) AS tanggal_jatuh_tempo,
             'berjalan' AS sumber_data
-        FROM pelanggan_salam p
+        FROM pelanggan_samiran p
         {$whereBerjalan}
 
         UNION ALL
@@ -628,8 +628,8 @@ function analitikLoadRecords(mysqli $koneksi, string $awal, string $akhir, array
             t.tanggal_bayar,
             COALESCE(t.tanggal_jatuh_tempo, LAST_DAY(t.periode)) AS tanggal_jatuh_tempo,
             'riwayat' AS sumber_data
-        FROM tagihan_salam t
-        LEFT JOIN pelanggan_salam p ON p.id = t.pelanggan_id
+        FROM tagihan_samiran t
+        LEFT JOIN pelanggan_samiran p ON p.id = t.pelanggan_id
         {$whereRiwayat}
           AND " . salamSqlRiwayatTanpaDuplikat() . "
     ";
@@ -1134,9 +1134,9 @@ function analitikYearOptions(mysqli $koneksi, int $selectedStart, int $selectedE
     $min = min($current - 3, $selectedStart, $selectedEnd);
     $max = max($current + 1, $selectedStart, $selectedEnd);
     $result = $koneksi->query("SELECT MIN(y) min_year, MAX(y) max_year FROM (
-        SELECT YEAR(waktu) y FROM pelanggan_salam WHERE waktu IS NOT NULL
+        SELECT YEAR(waktu) y FROM pelanggan_samiran WHERE waktu IS NOT NULL
         UNION ALL
-        SELECT YEAR(periode) y FROM tagihan_salam WHERE periode IS NOT NULL
+        SELECT YEAR(periode) y FROM tagihan_samiran WHERE periode IS NOT NULL
     ) z");
     if ($result instanceof mysqli_result) {
         $r = $result->fetch_assoc();

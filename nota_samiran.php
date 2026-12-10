@@ -3,8 +3,8 @@ date_default_timezone_set('Asia/Jakarta');
 
 
 session_start();
-require_once __DIR__ . '/db_salam.php';
-require_once __DIR__ . '/helpers_salam.php';
+require_once __DIR__ . '/db_samiran.php';
+require_once __DIR__ . '/helpers_samiran.php';
 require_once __DIR__ . '/tagihan_periode_helper.php';
 salamRequireLogin();
 
@@ -248,7 +248,7 @@ $tanggalBayar = $isLunas ? salamBulananIndonesia($data['tanggal_bayar'] ?? null,
 </head>
 <body class="mode-<?= htmlspecialchars($modeCetak); ?>">
     <div class="toolbar">
-        <a class="btn-close" href="dashboard_salam.php">← Tutup</a>
+        <a class="btn-close" href="dashboard_billing_samiran.php">← Tutup</a>
         <select id="thermal-size" aria-label="Ukuran kertas thermal">
             <option value="57" <?= $ukuranThermal === 57 ? 'selected' : ''; ?>>Thermal 57 mm</option>
             <option value="58" <?= $ukuranThermal === 58 ? 'selected' : ''; ?>>Thermal 58 mm</option>

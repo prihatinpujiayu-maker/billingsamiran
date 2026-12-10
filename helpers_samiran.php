@@ -172,13 +172,13 @@ function salamAmbilDaftarWilayah(mysqli $koneksi): array
         SELECT alamat
         FROM (
             SELECT alamat
-            FROM pelanggan_salam
+            FROM pelanggan_samiran
             WHERE alamat IS NOT NULL AND TRIM(alamat) <> ''
 
             UNION
 
             SELECT alamat_snapshot AS alamat
-            FROM tagihan_salam
+            FROM tagihan_samiran
             WHERE alamat_snapshot IS NOT NULL AND TRIM(alamat_snapshot) <> ''
         ) AS daftar_wilayah
         ORDER BY alamat ASC
@@ -344,7 +344,7 @@ function salamFindPelangganById(mysqli $koneksi, int $id): ?array
     }
 
     $scope = salamScopeCondition($koneksi, 'alamat');
-    $stmt = $koneksi->prepare("SELECT * FROM pelanggan_salam WHERE id = ? AND {$scope} LIMIT 1");
+    $stmt = $koneksi->prepare("SELECT * FROM pelanggan_samiran WHERE id = ? AND {$scope} LIMIT 1");
     $stmt->bind_param('i', $id);
     $stmt->execute();
     $row = $stmt->get_result()->fetch_assoc() ?: null;
@@ -405,7 +405,7 @@ function salamCariPelangganWhatsAppDuplikat(mysqli $koneksi, ?string $number, in
 
     $stmt = $koneksi->prepare(
         "SELECT id, id_pelanggan, nama, nomor_pelanggan
-         FROM pelanggan_salam
+         FROM pelanggan_samiran
          WHERE nomor_pelanggan IS NOT NULL AND TRIM(nomor_pelanggan) <> ''"
     );
     if (!$stmt || !$stmt->execute()) {

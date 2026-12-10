@@ -82,8 +82,8 @@ function salamManualBillingRows(mysqli $koneksi): array
     $sql = "SELECT p.id,p.id_pelanggan,p.kode_pelanggan,p.nama,p.alamat,p.status_pelanggan,
                    COALESCE(d.nama_ktp,'') nama_ktp,COALESCE(d.pppoe_user,'') pppoe_user,
                    d.koordinat_x,d.koordinat_y
-            FROM pelanggan_salam p
-            LEFT JOIN pelanggan_detail_salam d ON d.pelanggan_id=p.id
+            FROM pelanggan_samiran p
+            LEFT JOIN pelanggan_detail_samiran d ON d.pelanggan_id=p.id
             WHERE {$scope} ORDER BY p.nama,p.id";
     $result = $koneksi->query($sql);
     if (!$result) throw new RuntimeException('Data pelanggan Billing tidak dapat dibaca.');

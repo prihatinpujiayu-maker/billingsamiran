@@ -18,15 +18,15 @@ AUTO MAPPING
 5. Jika tidak cocok, Billing tidak membuat data dummy. Marker tetap tampil dengan status/koordinat asli PPPoE.
 
 FILE YANG DIREPLACE
-- dashboard_salam.php
-- add_data_salam.php
-- edit_salam.php
-- delete_salam.php
+- dashboard_billing_samiran.php
+- add_data_samiran.php
+- edit_samiran.php
+- delete_samiran.php
 - pelanggan_detail_helper.php
 - get_pppoe_readonly.php
 - monitoring_pppoe.php
 - config_monitoring_pppoe.php
-- import_pelanggan_salam.php
+- import_pelanggan_samiran.php
 
 FILE BARU
 - pppoe_mapping_helper.php

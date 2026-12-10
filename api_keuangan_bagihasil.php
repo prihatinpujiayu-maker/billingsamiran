@@ -1,7 +1,7 @@
 <?php
 session_start();
-require_once __DIR__ . '/db_salam.php';
-require_once __DIR__ . '/helpers_salam.php';
+require_once __DIR__ . '/db_samiran.php';
+require_once __DIR__ . '/helpers_samiran.php';
 require_once __DIR__ . '/keuangan_bagihasil_helper.php';
 require_once __DIR__ . '/bukti_bagi_hasil_helper.php';
 header('Content-Type: application/json; charset=utf-8');
@@ -66,7 +66,7 @@ if ($action === 'hapus_transaksi') {
     }
 
     // Cek apakah transaksi berasal dari sistem bagi hasil
-    $chk = $koneksi->prepare("SELECT sumber_transaksi FROM transaksi_keuangan_salam WHERE id = ?");
+    $chk = $koneksi->prepare("SELECT sumber_transaksi FROM transaksi_keuangan_samiran WHERE id = ?");
     $chk->bind_param('i', $id);
     $chk->execute();
     $row = $chk->get_result()->fetch_assoc();
@@ -77,7 +77,7 @@ if ($action === 'hapus_transaksi') {
         exit;
     }
 
-    $stmt = $koneksi->prepare("DELETE FROM transaksi_keuangan_salam WHERE id = ?");
+    $stmt = $koneksi->prepare("DELETE FROM transaksi_keuangan_samiran WHERE id = ?");
     $stmt->bind_param('i', $id);
     $ok = $stmt->execute();
     $stmt->close();
@@ -106,7 +106,7 @@ if ($action === 'simpan_perhitungan') {
 
     $ymAwal = substr($periodeAwal, 0, 7);
     $ymAkhir = substr($periodeAkhir, 0, 7);
-    $stmtState = $koneksi->prepare("SELECT status_persetujuan FROM bagi_hasil_periode_salam
+    $stmtState = $koneksi->prepare("SELECT status_persetujuan FROM bagi_hasil_periode_samiran
         WHERE periode_awal = ? AND periode_akhir = ? AND status_persetujuan <> 'Dibatalkan' ORDER BY id ASC");
     $sudahDraft = false;
     if ($stmtState) {
@@ -123,7 +123,7 @@ if ($action === 'simpan_perhitungan') {
         : 'Snapshot gagal disimpan. Periksa status periode dan pastikan tidak ada snapshot lain yang bertumpuk.';
 
     if (!$ok) {
-        $stmt = $koneksi->prepare("SELECT id, status_persetujuan FROM bagi_hasil_periode_salam
+        $stmt = $koneksi->prepare("SELECT id, status_persetujuan FROM bagi_hasil_periode_samiran
             WHERE periode_awal = ? AND periode_akhir = ? AND status_persetujuan <> 'Dibatalkan' LIMIT 1");
         if ($stmt) {
             $stmt->bind_param('ss', $ymAwal, $ymAkhir);
@@ -240,7 +240,7 @@ if ($action === 'bayar_bagihasil') {
         // Jika snapshot belum ada, buat dahulu agar pembayaran punya catatan hak periode.
         if ($bagiHasilId <= 0 && $konfigId > 0 && $periodeAwal && $periodeAkhir) {
             $snapshotDisimpan = salamSimpanPerhitunganBagiHasil($koneksi, $periodeAwal, $periodeAkhir, $adminNama);
-            $chk = $koneksi->prepare("SELECT id FROM bagi_hasil_periode_salam
+            $chk = $koneksi->prepare("SELECT id FROM bagi_hasil_periode_samiran
                 WHERE periode_awal = ? AND periode_akhir = ? AND konfigurasi_id = ?
                   AND status_persetujuan <> 'Dibatalkan' LIMIT 1");
             if ($chk) {
@@ -337,8 +337,8 @@ if ($action === 'simpan_konfigurasi') {
             if (!$koneksi->begin_transaction()) {
                 throw new \RuntimeException('Transaksi penyimpanan tidak dapat dimulai.');
             }
-            $cek = $koneksi->prepare("SELECT id FROM konfigurasi_bagi_hasil_salam WHERE id = ? FOR UPDATE");
-            $up = $koneksi->prepare("UPDATE konfigurasi_bagi_hasil_salam
+            $cek = $koneksi->prepare("SELECT id FROM konfigurasi_bagi_hasil_samiran WHERE id = ? FOR UPDATE");
+            $up = $koneksi->prepare("UPDATE konfigurasi_bagi_hasil_samiran
                 SET nama_pihak = ?, peran = ?, persentase = ?, potongan_operasional_persen = ?
                 WHERE id = ?");
             if (!$cek || !$up) {
@@ -361,7 +361,7 @@ if ($action === 'simpan_konfigurasi') {
                 }
 
                 $cekNilai = $koneksi->prepare("SELECT persentase, potongan_operasional_persen
-                    FROM konfigurasi_bagi_hasil_salam WHERE id = ?");
+                    FROM konfigurasi_bagi_hasil_samiran WHERE id = ?");
                 if (!$cekNilai) {
                     throw new \RuntimeException('Gagal memverifikasi konfigurasi tersimpan.');
                 }
@@ -412,12 +412,12 @@ if ($action === 'simpan_konfigurasi') {
     }
     try {
         if ($id > 0) {
-            $stmt = $koneksi->prepare("UPDATE konfigurasi_bagi_hasil_salam SET
+            $stmt = $koneksi->prepare("UPDATE konfigurasi_bagi_hasil_samiran SET
                 nama_pihak = ?, peran = ?, persentase = ?, potongan_operasional_persen = ?, status = ?, keterangan = ?
                 WHERE id = ?");
             $stmt->bind_param('ssddssi', $namaPihak, $peran, $persen, $potonganOp, $status, $keterangan, $id);
         } else {
-            $stmt = $koneksi->prepare("INSERT INTO konfigurasi_bagi_hasil_salam
+            $stmt = $koneksi->prepare("INSERT INTO konfigurasi_bagi_hasil_samiran
                 (nama_pihak, peran, persentase, potongan_operasional_persen, status, keterangan)
                 VALUES (?, ?, ?, ?, ?, ?)");
             $stmt->bind_param('ssddss', $namaPihak, $peran, $persen, $potonganOp, $status, $keterangan);

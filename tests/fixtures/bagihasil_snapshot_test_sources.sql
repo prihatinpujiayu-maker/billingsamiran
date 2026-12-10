@@ -1,5 +1,5 @@
 -- Hanya untuk database integrasi billing_samiran_snapshot_test.
-CREATE TABLE IF NOT EXISTS `pelanggan_salam` (
+CREATE TABLE IF NOT EXISTS `pelanggan_samiran` (
   `id` INT NOT NULL,
   `id_pelanggan` VARCHAR(60) NOT NULL DEFAULT '',
   `nama` VARCHAR(120) NOT NULL DEFAULT '',
@@ -17,7 +17,7 @@ CREATE TABLE IF NOT EXISTS `pelanggan_salam` (
   PRIMARY KEY (`id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
-CREATE TABLE IF NOT EXISTS `tagihan_salam` (
+CREATE TABLE IF NOT EXISTS `tagihan_samiran` (
   `id` BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
   `pelanggan_id` INT NOT NULL,
   `nominal_dibayar` DECIMAL(14,2) NOT NULL DEFAULT 0,
