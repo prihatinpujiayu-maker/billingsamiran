@@ -602,6 +602,7 @@ body.mode-biaya-instalasi #biaya-instalasi {
     #add-modal label.small { display: block; color: #6c757d; font-size: 13px; margin-bottom: 6px; }
     #add-modal input[type="text"],
     #add-modal input[type="number"],
+    #add-modal #add-tanggal-pasang,
     #add-modal #add-merek-router {
         width: 100%;
         padding: 10px 12px;
@@ -2661,7 +2662,7 @@ body.mode-biaya-instalasi #biaya-instalasi {
     background: transparent;
     color: #172b4d;
     font: inherit;
-    text-align: left;
+    text-align: center;
     white-space: nowrap;
     cursor: pointer;
 }
@@ -3044,8 +3045,8 @@ body.mode-biaya-instalasi #biaya-instalasi {
                                     <input type="number" id="add-tarif-langganan" name="tagihan" value="" min="0" step="0.01" required>
                                 </div>
                                 <div class="col">
-                                    <label class="small">Tanggal Pasang</label>
-                                    <input type="text" name="tanggal_pasang" placeholder="">
+                                    <label class="small" for="add-tanggal-pasang">Tanggal Pasang</label>
+                                    <input type="date" id="add-tanggal-pasang" name="tanggal_pasang" lang="id">
                                 </div>
                             </div>
                             <div class="grid" style="margin-top:12px;background:#faf5ff;padding:12px;border-radius:8px;border:1px solid #f3e8ff;">
@@ -3106,7 +3107,7 @@ body.mode-biaya-instalasi #biaya-instalasi {
                                 </div>
                                 <div class="note">Maksimal foto 5 MB (JPG/PNG/WEBP).</div>
                             </div>
-                            <div class="note">status pelanggan otomatis menjadi "Belum Lunas" jika taguhan > 0</div>
+                            <div class="note">status pelanggan otomatis menjadi "Belum Lunas" jika tagihan > 0</div>
 
                             <div class="actions">
                                 <button type="button" class="btn btn-muted" onclick="closeAddModal()">Batal</button>

@@ -114,7 +114,9 @@ CREATE TABLE `pelanggan_detail_samiran` (
   `foto_rumah` varchar(255) DEFAULT NULL COMMENT 'Path file foto rumah pada aplikasi Billing',
   `pppoe_user` varchar(120) DEFAULT NULL COMMENT 'Field legacy/read-only; tidak mengubah PPPoE',
   `created_at` timestamp NOT NULL DEFAULT current_timestamp(),
-  `updated_at` timestamp NOT NULL DEFAULT current_timestamp() ON UPDATE current_timestamp()
+  `updated_at` timestamp NOT NULL DEFAULT current_timestamp() ON UPDATE current_timestamp(),
+  `merek_router` varchar(20) DEFAULT NULL,
+  `keterangan_pelanggan` varchar(500) DEFAULT NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 --

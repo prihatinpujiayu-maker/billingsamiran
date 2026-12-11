@@ -448,7 +448,9 @@ $editWilayahTetap = $editAdmin && ($editAdmin['role'] === 'superadmin' || salamI
             top:74px;
             z-index:20;
             display:grid;
-            grid-template-columns:repeat(3,minmax(0,1fr));
+            width:100%;
+            max-width:100%;
+            grid-template-columns:repeat(2,minmax(0,1fr));
             gap:10px;
             margin:0 0 24px;
             padding:10px;
@@ -792,6 +794,7 @@ $editWilayahTetap = $editAdmin && ($editAdmin['role'] === 'superadmin' || salamI
             .quick-nav {
                 top:121px;
                 display:grid;
+                width:100%;
                 grid-template-columns:1fr;
                 gap:10px;
                 padding:10px;
