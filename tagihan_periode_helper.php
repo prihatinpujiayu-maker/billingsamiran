@@ -124,8 +124,13 @@ function salamListTunggakanPelanggan(mysqli $koneksi, int $pelangganId): array
     if (!$master) return [];
 
     $rows = [];
-    $nominal = max(0, (float) $master['tagihan'] - (float) ($master['nominal_dibayar'] ?? 0));
-    if ($nominal > 0 && ($master['status_bayar'] ?? '') === 'Belum Lunas' && !empty($master['waktu'])) {
+    $nominalTagihanBerjalan = (float) ($master['tagihan'] ?? 0);
+    if (($master['status_bayar'] ?? '') === 'Lunas' && $nominalTagihanBerjalan <= 0) {
+        $nominalTagihanBerjalan = (float) ($master['nominal_dibayar'] ?? 0);
+    }
+    $nominalDibayarBerjalan = max(0, (float) ($master['nominal_dibayar'] ?? 0));
+    $nominal = round(max(0, $nominalTagihanBerjalan - $nominalDibayarBerjalan), 2);
+    if ($nominal > 0.0001 && !empty($master['waktu'])) {
         $rows[] = [
             'periode' => salamPeriodeYm((string) $master['waktu']),
             'nominal' => $nominal,
@@ -136,10 +141,10 @@ function salamListTunggakanPelanggan(mysqli $koneksi, int $pelangganId): array
 
     $scope = salamScopeCondition($koneksi, 't.alamat_snapshot');
     $stmt = $koneksi->prepare("SELECT t.id AS history_id, DATE_FORMAT(t.periode,'%Y-%m') AS periode,
-        t.nominal_tagihan - COALESCE(t.nominal_dibayar, 0) AS nominal
+        GREATEST(0, ROUND(t.nominal_tagihan - COALESCE(t.nominal_dibayar, 0), 2)) AS nominal
         FROM tagihan_samiran t
-        WHERE t.pelanggan_id=? AND t.status_bayar='Belum Lunas' AND {$scope}
-          AND t.nominal_tagihan > COALESCE(t.nominal_dibayar, 0)
+        WHERE t.pelanggan_id=? AND {$scope}
+          AND t.nominal_tagihan > COALESCE(t.nominal_dibayar, 0) + 0.0001
           AND " . salamSqlRiwayatTanpaDuplikat() . "
         ORDER BY t.periode ASC");
     $stmt->bind_param('i', $pelangganId);
@@ -157,6 +162,114 @@ function salamListTunggakanPelanggan(mysqli $koneksi, int $pelangganId): array
 
     usort($rows, fn($a, $b) => strcmp($a['periode'], $b['periode']));
     return $rows;
+}
+
+/** Catat pembayaran (bisa sebagian) untuk satu periode secara atomik. */
+function salamCatatPembayaranTagihanPeriode(
+    mysqli $koneksi,
+    int $pelangganId,
+    string $periodeYm,
+    float $nominalBayar,
+    int $historyId = 0
+): array {
+    if ($pelangganId <= 0 || !preg_match('/^\d{4}-(0[1-9]|1[0-2])$/D', $periodeYm)) {
+        throw new InvalidArgumentException('Pelanggan atau periode tagihan tidak valid.');
+    }
+    if (!is_finite($nominalBayar) || $nominalBayar < 0) {
+        throw new InvalidArgumentException('Nominal pembayaran tidak valid.');
+    }
+
+    $koneksi->begin_transaction();
+    try {
+        $record = salamFindTagihanPeriode($koneksi, $pelangganId, $periodeYm, $historyId);
+        if (!$record) throw new DomainException('Tagihan tidak ditemukan. Muat ulang daftar lalu pilih baris yang sesuai.');
+
+        if (($record['sumber_data'] ?? '') === 'berjalan') {
+            $scope = salamScopeCondition($koneksi, 'p.alamat');
+            $nominalTagihanSql = salamSqlNominalTagihanBerjalan('p');
+            $stmt = $koneksi->prepare("SELECT {$nominalTagihanSql} AS nominal_tagihan,
+                    COALESCE(p.nominal_dibayar, 0) AS nominal_dibayar, p.status_bayar
+                FROM pelanggan_samiran p
+                WHERE p.id=? AND DATE_FORMAT(p.waktu,'%Y-%m')=? AND {$scope}
+                LIMIT 1 FOR UPDATE");
+            if (!$stmt) throw new RuntimeException($koneksi->error);
+            $stmt->bind_param('is', $pelangganId, $periodeYm);
+        } else {
+            $targetHistoryId = (int) ($record['tagihan_riwayat_id'] ?? 0);
+            if ($targetHistoryId <= 0) throw new DomainException('Data periode tagihan tidak valid.');
+            $scope = salamScopeCondition($koneksi, 't.alamat_snapshot');
+            $stmt = $koneksi->prepare("SELECT t.nominal_tagihan,
+                    COALESCE(t.nominal_dibayar, 0) AS nominal_dibayar, t.status_bayar
+                FROM tagihan_samiran t
+                WHERE t.id=? AND t.pelanggan_id=? AND DATE_FORMAT(t.periode,'%Y-%m')=? AND {$scope}
+                LIMIT 1 FOR UPDATE");
+            if (!$stmt) throw new RuntimeException($koneksi->error);
+            $stmt->bind_param('iis', $targetHistoryId, $pelangganId, $periodeYm);
+        }
+
+        if (!$stmt->execute()) {
+            $error = $stmt->error;
+            $stmt->close();
+            throw new RuntimeException($error);
+        }
+        $tagihan = $stmt->get_result()->fetch_assoc();
+        $stmt->close();
+        if (!$tagihan) throw new DomainException('Tagihan tidak ditemukan atau tidak dapat diakses.');
+        $nominalTagihan = max(0, (float) ($tagihan['nominal_tagihan'] ?? 0));
+        $nominalSebelumnya = max(0, (float) ($tagihan['nominal_dibayar'] ?? 0));
+        $sisaSebelumnya = round(max(0, $nominalTagihan - $nominalSebelumnya), 2);
+        if ($sisaSebelumnya <= 0.0001) {
+            throw new DomainException('Periode ini sudah lunas.');
+        }
+        if ($sisaSebelumnya > 0 && $nominalBayar <= 0) {
+            throw new DomainException('Nominal pembayaran harus lebih dari Rp0.');
+        }
+        if ($nominalBayar > $sisaSebelumnya + 0.0001) {
+            throw new DomainException('Nominal pembayaran melebihi sisa tagihan periode ini.');
+        }
+
+        $nominalDibayarBaru = min($nominalTagihan, $nominalSebelumnya + $nominalBayar);
+        $sisaTagihan = round(max(0, $nominalTagihan - $nominalDibayarBaru), 2);
+        $statusBaru = $sisaTagihan <= 0.0001 ? 'Lunas' : 'Belum Lunas';
+
+        if (($record['sumber_data'] ?? '') === 'berjalan') {
+            $stmt = $koneksi->prepare("UPDATE pelanggan_samiran
+                SET nominal_dibayar=?, status_bayar=?, tanggal_bayar=NOW()
+                WHERE id=? AND DATE_FORMAT(waktu,'%Y-%m')=?");
+            if (!$stmt) throw new RuntimeException($koneksi->error);
+            $stmt->bind_param('dsis', $nominalDibayarBaru, $statusBaru, $pelangganId, $periodeYm);
+        } else {
+            $stmt = $koneksi->prepare("UPDATE tagihan_samiran
+                SET nominal_dibayar=?, status_bayar=?, tanggal_bayar=NOW()
+                WHERE id=? AND pelanggan_id=?");
+            if (!$stmt) throw new RuntimeException($koneksi->error);
+            $stmt->bind_param('dsii', $nominalDibayarBaru, $statusBaru, $targetHistoryId, $pelangganId);
+        }
+
+        if (!$stmt->execute()) {
+            $error = $stmt->error;
+            $stmt->close();
+            throw new RuntimeException($error);
+        }
+        $changed = $stmt->affected_rows === 1;
+        $stmt->close();
+        if (!$changed) throw new DomainException('Pembayaran tidak tersimpan. Muat ulang data lalu coba lagi.');
+
+        $koneksi->commit();
+        return [
+            'nominal_tagihan' => $nominalTagihan,
+            'nominal_dibayar' => $nominalDibayarBaru,
+            'nominal_pembayaran' => $nominalBayar,
+            'sisa_tagihan' => $sisaTagihan,
+            'status_bayar' => $statusBaru,
+        ];
+    } catch (Throwable $e) {
+        try {
+            $koneksi->rollback();
+        } catch (Throwable $ignored) {
+        }
+        throw $e;
+    }
 }
 
 function salamUpdateStatusTagihanPeriode(mysqli $koneksi, int $pelangganId, string $periodeYm, string $status, int $historyId = 0): bool

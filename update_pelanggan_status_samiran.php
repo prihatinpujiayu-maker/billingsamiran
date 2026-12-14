@@ -3,6 +3,7 @@ session_start();
 require_once __DIR__ . '/db_samiran.php';
 require_once __DIR__ . '/helpers_samiran.php';
 require_once __DIR__ . '/masa_aktif_helper.php';
+require_once __DIR__ . '/riwayat_status_pelanggan_helper.php';
 header('Content-Type: application/json; charset=utf-8');
 salamRequireLogin();
 
@@ -30,6 +31,17 @@ try {
         $koneksi->rollback();
         echo json_encode(['success' => false, 'message' => 'Pelanggan tidak ditemukan atau bukan wilayah akun ini.']);
         exit;
+    }
+
+    if (($pelanggan['status_pelanggan'] ?? 'Aktif') !== $status) {
+        salamCatatRiwayatStatusPelanggan(
+            $koneksi,
+            $pelanggan,
+            $status,
+            'admin',
+            (string) ($_SESSION['username'] ?? 'Admin'),
+            $status === 'Tidak Aktif' ? 'Status dinonaktifkan oleh admin.' : 'Status diaktifkan kembali oleh admin.'
+        );
     }
 
     if ($status === 'Tidak Aktif') {

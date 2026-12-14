@@ -1511,7 +1511,7 @@ $exportQuery = http_build_query([
     <div class="container">
         <div class="page-title">
             <div>
-                <h2>Laporan Billing SAMIRAN / UKOOMED</h2>
+                <h2>Laporan Billing SAMIRAN</h2>
             </div>
         </div>
 
