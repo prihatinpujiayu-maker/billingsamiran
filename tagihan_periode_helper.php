@@ -129,13 +129,15 @@ function salamListTunggakanPelanggan(mysqli $koneksi, int $pelangganId): array
         $rows[] = [
             'periode' => salamPeriodeYm((string) $master['waktu']),
             'nominal' => $nominal,
+            'dibayar' => (float)$master['nominal_dibayar'],
+            'tanggal_bayar' => $master['tanggal_bayar'],
             'sumber_data' => 'berjalan',
             'history_id' => 0,
         ];
     }
 
     $scope = salamScopeCondition($koneksi, 't.alamat_snapshot');
-    $stmt = $koneksi->prepare("SELECT t.id AS history_id, DATE_FORMAT(t.periode,'%Y-%m') AS periode,
+    $stmt = $koneksi->prepare("SELECT t.id AS history_id, t.nominal_dibayar, t.tanggal_bayar, DATE_FORMAT(t.periode,'%Y-%m') AS periode,
         t.nominal_tagihan - COALESCE(t.nominal_dibayar, 0) AS nominal
         FROM tagihan_samiran t
         WHERE t.pelanggan_id=? AND t.status_bayar='Belum Lunas' AND {$scope}
@@ -148,6 +150,8 @@ function salamListTunggakanPelanggan(mysqli $koneksi, int $pelangganId): array
     while ($r = $result->fetch_assoc()) {
         $rows[] = [
             'periode' => salamPeriodeYm((string) $r['periode']),
+            'dibayar'=>(float)$r['nominal_dibayar'],
+            'tanggal_bayar'=>$r['tanggal_bayar'],
             'nominal' => (float) ($r['nominal'] ?? 0),
             'sumber_data' => 'riwayat',
             'history_id' => (int) $r['history_id'],
@@ -159,43 +163,113 @@ function salamListTunggakanPelanggan(mysqli $koneksi, int $pelangganId): array
     return $rows;
 }
 
-function salamUpdateStatusTagihanPeriode(mysqli $koneksi, int $pelangganId, string $periodeYm, string $status, int $historyId = 0): bool
+function salamRiwayatBayar(mysqli $db, int $id, string $periode, int $arsip): array
 {
-    if (!in_array($status, ['Lunas', 'Belum Lunas'], true)) return false;
-    $record = salamFindTagihanPeriode($koneksi, $pelangganId, $periodeYm, $historyId);
-    if (!$record) return false;
-    if ($record['status_bayar'] === $status) return true;
+    $stmt = $db->prepare('SELECT id, tanggal_bayar, petugas, nominal, tagihan, sisa
+        FROM riwayat_pembayaran_samiran r WHERE pelanggan_id=? AND periode=? AND arsip_id=?
+        AND NOT EXISTS (SELECT 1 FROM pembatalan_pembayaran_samiran b WHERE b.transaksi_id=r.id)
+        ORDER BY id');
+    $stmt->execute([$id, $periode, $arsip]);
+    return $stmt->get_result()->fetch_all(MYSQLI_ASSOC);
+}
 
-    if (($record['sumber_data'] ?? '') === 'berjalan') {
-        if ($status === 'Lunas') {
-            $stmt = $koneksi->prepare("UPDATE pelanggan_samiran
-                SET status_bayar='Lunas', nominal_dibayar=tagihan, tanggal_bayar=NOW()
-                WHERE id=? AND DATE_FORMAT(waktu,'%Y-%m')=? AND status_bayar='Belum Lunas'");
-            $stmt->bind_param('is', $pelangganId, $periodeYm);
-        } else {
-            $stmt = $koneksi->prepare("UPDATE pelanggan_samiran
-                SET tagihan=" . salamSqlNominalTagihanBerjalan('pelanggan_samiran') . ",
-                    status_bayar='Belum Lunas', nominal_dibayar=NULL, tanggal_bayar=NULL
-                WHERE id=? AND DATE_FORMAT(waktu,'%Y-%m')=? AND status_bayar='Lunas'");
-            $stmt->bind_param('is', $pelangganId, $periodeYm);
-        }
-    } else {
-        $historyId = (int) ($record['tagihan_riwayat_id'] ?? 0);
-        if ($historyId <= 0) return false;
-        if ($status === 'Lunas') {
-            $stmt = $koneksi->prepare("UPDATE tagihan_samiran
-                SET status_bayar='Lunas', nominal_dibayar=nominal_tagihan, tanggal_bayar=NOW()
-                WHERE id=? AND status_bayar='Belum Lunas'");
-            $stmt->bind_param('i', $historyId);
-        } else {
-            $stmt = $koneksi->prepare("UPDATE tagihan_samiran
-                SET status_bayar='Belum Lunas', nominal_dibayar=NULL, tanggal_bayar=NULL
-                WHERE id=? AND status_bayar='Lunas'");
-            $stmt->bind_param('i', $historyId);
-        }
+function salamPembayaran(mysqli $db, array $input, string $petugas): array
+{
+    $id = (int) ($input['id'] ?? 0);
+    $periode = $input['periode'] ?? '';
+    $history = (int) ($input['history_id'] ?? 0);
+    $bayar = ($input['aksi'] ?? '') === 'bayar';
+    $batal = ($input['aksi'] ?? '') === 'batal';
+    if ($id < 1 || $history < 0 || !preg_match('/^\d{4}-(0[1-9]|1[0-2])$/D', $periode)) {
+        throw new DomainException('Periode atau pelanggan tidak valid.');
     }
-
-    $ok = $stmt->execute() && $stmt->affected_rows === 1;
-    $stmt->close();
-    return $ok;
+    $db->begin_transaction();
+    try {
+        // Kunci master sebelum membaca periode agar tidak berlomba dengan pergantian bulan.
+        $lock = $db->prepare('SELECT id FROM pelanggan_samiran WHERE id=? FOR UPDATE');
+        $lock->execute([$id]);
+        $lock->store_result();
+        $lock->close();
+        $lock = $db->prepare("SELECT id FROM tagihan_samiran WHERE pelanggan_id=?
+            AND periode >= ? AND periode < DATE_ADD(?, INTERVAL 1 MONTH) FOR UPDATE");
+        $lock->execute([$id, $periode.'-01', $periode.'-01']);
+        $lock->store_result();
+        $lock->close();
+        $lama = substr($periode, 0, 4) === '2025';
+        $row = salamFindTagihanPeriode($db, $id, $periode, $lama ? $history : 0);
+        if (!$row || ($history && (int)$row['tagihan_riwayat_id'] !== $history)) {
+            throw new DomainException('Tagihan tidak tersedia. Muat ulang dashboard.');
+        }
+        $arsip = $lama ? (int)$row['tagihan_riwayat_id'] : 0;
+        $items = salamRiwayatBayar($db, $id, $periode, $arsip);
+        $total = (float)$row['nominal_tagihan_asli'];
+        $paid = (float)$row['nominal_dibayar'];
+        $left = $row['status_bayar'] === 'Lunas' ? 0 : max(0, round($total - $paid, 2));
+        // Sebagian arsip lama menyimpan nol setelah lunas.
+        if (!$total && $row['status_bayar'] === 'Lunas') $total = $paid;
+        if ($bayar || $batal) {
+            $amount = $input['nominal'] ?? null;
+            $token = $input['token'] ?? '';
+            if ($bayar && (!is_int($amount) || $amount <= 0 || $amount > $left || !preg_match('/^[a-f0-9]{64}$/D', $token))) {
+                throw new DomainException('Nominal harus berupa rupiah positif dan tidak melebihi sisa tagihan.');
+            }
+            if (($input['sisa'] ?? null) != $left || ($input['dibayar'] ?? null) != $paid || !$petugas) {
+                throw new DomainException('Data berubah. Muat ulang sebelum membayar.');
+            }
+            if ($items && (float)end($items)['sisa'] != $left) {
+                throw new DomainException('Saldo berbeda dari riwayat. Periksa tagihan terlebih dahulu.');
+            }
+            $last = $items ? end($items) : null;
+            if ($batal && ($paid <= 0 || (int)($input['transaksi'] ?? -1) !== (int)($last['id'] ?? 0)
+                || ($input['tanggal'] ?? '') !== ($last['tanggal_bayar'] ?? $row['tanggal_bayar'])
+                || (float)($input['nominal'] ?? 0) !== (float)($last['nominal'] ?? $paid))) {
+                throw new DomainException('Transaksi sudah berubah. Periksa ulang riwayat pembayaran.');
+            }
+            $insert = $db->prepare('INSERT INTO riwayat_pembayaran_samiran
+                (pelanggan_id,periode,arsip_id,token,petugas,nominal,tagihan,sisa,tanggal_bayar)
+                VALUES (?,?,?,?,?,?,?,?,COALESCE(?,NOW()))');
+            if (!$items && $paid > 0) {
+                if (!$row['tanggal_bayar']) throw new DomainException('Periksa tanggal pembayaran lama terlebih dahulu.');
+                $insert->execute([$id,$periode,$arsip,bin2hex(random_bytes(32)),'Data lama',$paid,$total,$left,$row['tanggal_bayar']]);
+            }
+            if ($batal) {
+                // Simpan jejak koreksi. Hanya transaksi aktif terakhir yang dapat dibatalkan.
+                $transaksi = $last['id'] ?? $insert->insert_id;
+                $void = $db->prepare('INSERT INTO pembatalan_pembayaran_samiran (transaksi_id,petugas) VALUES (?,?)');
+                $void->execute([$transaksi,$petugas]);
+                $paid = round($paid - (float)($last['nominal'] ?? $paid), 2);
+                $left = round($total - $paid, 2);
+            } else {
+                $left = round($left - $amount, 2);
+                $paid += $amount;
+                $insert->execute([$id,$periode,$arsip,$token,$petugas,$amount,$total,$left,null]);
+            }
+            $items = salamRiwayatBayar($db, $id, $periode, $arsip);
+            $date = $items ? end($items)['tanggal_bayar'] : null;
+            $status = $left > 0 ? 'Belum Lunas' : 'Lunas';
+            $table = $row['sumber_data'] === 'berjalan' ? 'pelanggan_samiran' : 'tagihan_samiran';
+            $column = $table === 'pelanggan_samiran' ? 'tagihan' : 'nominal_tagihan';
+            $update = $db->prepare("UPDATE $table SET $column=?, nominal_dibayar=?, tanggal_bayar=?, status_bayar=? WHERE id=?");
+            $update->execute([$total,$paid ?: null,$date,$status,$row['tagihan_riwayat_id'] ?? $id]);
+            if ($update->affected_rows !== 1) throw new RuntimeException('Update gagal');
+            // Beberapa pelanggan nonaktif sudah memiliki arsip periode berjalan.
+            if ($table === 'pelanggan_samiran') {
+                $sync = $db->prepare("UPDATE tagihan_samiran SET nominal_dibayar=?, tanggal_bayar=?, status_bayar=?
+                    WHERE pelanggan_id=? AND periode=?");
+                $sync->execute([$paid ?: null,$date,$status,$id,$periode.'-01']);
+            }
+        }
+        if (!$items && $paid > 0) {
+            $items[] = ['id'=>null,'tanggal_bayar'=>$row['tanggal_bayar'],'petugas'=>'Data lama','nominal'=>$paid,'sisa'=>$left];
+        }
+        $outstanding = salamListTunggakanPelanggan($db, $id);
+        $db->commit();
+        return ['nama'=>$row['nama'],'alamat'=>$row['alamat'],'id_pelanggan'=>$row['id_pelanggan'],
+            'paket'=>$row['paket'],'tunggakan'=>$outstanding,'periode'=>$periode,'tagihan'=>$total,'dibayar'=>$paid,'sisa'=>$left,
+            'status'=>$left > 0 ? ($paid > 0 ? 'Kurang Bayar' : 'Belum Bayar') : ($total > 0 ? 'Lunas' : 'Tanpa tagihan'),
+            'riwayat'=>$items,'token'=>bin2hex(random_bytes(32))];
+    } catch (Throwable $e) {
+        $db->rollback();
+        throw $e;
+    }
 }

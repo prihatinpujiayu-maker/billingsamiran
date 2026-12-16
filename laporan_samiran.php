@@ -89,10 +89,6 @@ $isRentangTidakValid = ($filterMode === 'tanggal_bayar')
     : (strcmp($periodeAwal, $periodeAkhir) > 0);
 
 $statusBayar = $_GET['status_bayar'] ?? 'all';
-if ($filterMode === 'tanggal_bayar') {
-    // Mode tanggal bayar memang hanya menampilkan transaksi yang sudah dibayar.
-    $statusBayar = 'Lunas';
-}
 $statusPelanggan = $_GET['status_pelanggan'] ?? 'all';
 $alamatFilter = trim($_GET['alamat'] ?? 'all');
 $search = trim($_GET['search'] ?? '');
@@ -185,64 +181,7 @@ if (!function_exists('salamRowMatchesSearch')) {
     }
 }
 
-$currentRangeSql = $filterMode === 'tanggal_bayar'
-    ? 'p.tanggal_bayar >= ? AND p.tanggal_bayar < DATE_ADD(?, INTERVAL 1 DAY)'
-    : "DATE_FORMAT(p.waktu, '%Y-%m') BETWEEN ? AND ?";
-$historyRangeSql = $filterMode === 'tanggal_bayar'
-    ? 't.tanggal_bayar >= ? AND t.tanggal_bayar < DATE_ADD(?, INTERVAL 1 DAY)'
-    : "DATE_FORMAT(t.periode, '%Y-%m') BETWEEN ? AND ?";
-
-$baseLaporanSql = "
-    SELECT
-        p.id AS id,
-        p.id AS pelanggan_id,
-        p.id_pelanggan,
-        COALESCE(p.kode_pelanggan, '') AS kode_pelanggan,
-        p.nama,
-        COALESCE(p.nomor_pelanggan, '') AS nomor_pelanggan,
-        p.alamat,
-        p.paket,
-        p.tarif_langganan,
-        " . salamSqlNominalTagihanBerjalan() . " AS tagihan,
-        p.status_bayar,
-        p.status_pelanggan,
-        p.waktu,
-        p.langganan_selesai,
-        p.tanggal_daftar,
-        p.tanggal_bayar,
-        p.nominal_dibayar,
-        p.nomor_invoice,
-        'berjalan' AS sumber_data
-    FROM pelanggan_samiran p
-    WHERE {$currentRangeSql}
-
-    UNION ALL
-
-    SELECT
-        t.id AS id,
-        t.pelanggan_id,
-        t.id_pelanggan_snapshot AS id_pelanggan,
-        COALESCE(p.kode_pelanggan, '') AS kode_pelanggan,
-        t.nama_snapshot AS nama,
-        COALESCE(p.nomor_pelanggan, '') AS nomor_pelanggan,
-        t.alamat_snapshot AS alamat,
-        t.paket_snapshot AS paket,
-        t.tarif_snapshot AS tarif_langganan,
-        t.nominal_tagihan AS tagihan,
-        t.status_bayar,
-        COALESCE(p.status_pelanggan, 'Aktif') AS status_pelanggan,
-        t.periode AS waktu,
-        t.tanggal_jatuh_tempo AS langganan_selesai,
-        p.tanggal_daftar,
-        t.tanggal_bayar,
-        t.nominal_dibayar,
-        t.nomor_invoice,
-        'riwayat' AS sumber_data
-    FROM tagihan_samiran t
-    LEFT JOIN pelanggan_samiran p ON p.id = t.pelanggan_id
-    WHERE {$historyRangeSql}
-      AND " . salamSqlRiwayatTanpaDuplikat() . "
-";
+$baseLaporanSql = salamSqlLaporanBilling($filterMode === 'tanggal_bayar');
 
 $conditions = ['1 = 1'];
 $types = 'ssss';
@@ -250,7 +189,7 @@ $params = $filterMode === 'tanggal_bayar'
     ? [$tanggalAwal, $tanggalAkhir, $tanggalAwal, $tanggalAkhir]
     : [$periodeAwal, $periodeAkhir, $periodeAwal, $periodeAkhir];
 
-if (in_array($statusBayar, ['Lunas', 'Belum Lunas'], true)) {
+if (in_array($statusBayar, ['Lunas', 'Belum Bayar', 'Kurang Bayar'], true)) {
     $conditions[] = 'status_bayar = ?';
     $types .= 's';
     $params[] = $statusBayar;
@@ -312,7 +251,7 @@ foreach ($rows as $row) {
     if (($row['status_pelanggan'] ?? '') === 'Aktif') $totalAktif++;
     if (($row['status_pelanggan'] ?? '') === 'Tidak Aktif') $totalTidakAktif++;
     if (($row['status_bayar'] ?? '') === 'Lunas') $totalLunas++;
-    if (($row['status_bayar'] ?? '') === 'Belum Lunas') $totalBelumLunas++;
+    if ($row['status_bayar'] === 'Belum Bayar') $totalBelumLunas++;
     $totalTagihan += (float) ($row['tagihan'] ?? 0);
     $totalTarif += (float) ($row['tarif_langganan'] ?? 0);
     $totalDibayar += (float) ($row['nominal_dibayar'] ?? 0);
@@ -1580,7 +1519,8 @@ $exportQuery = http_build_query([
                             <select id="status_bayar" name="status_bayar">
                                 <option value="all" <?= $statusBayar === 'all' ? 'selected' : ''; ?>>Semua</option>
                                 <option value="Lunas" <?= $statusBayar === 'Lunas' ? 'selected' : ''; ?>>Lunas</option>
-                                <option value="Belum Lunas" <?= $statusBayar === 'Belum Lunas' ? 'selected' : ''; ?>>Belum Lunas</option>
+                                <option value="Belum Bayar" <?= $statusBayar === 'Belum Bayar' ? 'selected' : ''; ?>>Belum Bayar</option>
+                                <option value="Kurang Bayar" <?= $statusBayar === 'Kurang Bayar' ? 'selected' : ''; ?>>Kurang Bayar</option>
                             </select>
                         </div>
                         <div>
@@ -1626,9 +1566,10 @@ $exportQuery = http_build_query([
             <div class="stats-cards">
                 <div class="stat-card"><div class="icon bg-primary"><i class="fas fa-users"></i></div><div><h3><?= $totalPelanggan; ?></h3><p>Total data</p></div></div>
                 <div class="stat-card"><div class="icon bg-success"><i class="fas fa-check-circle"></i></div><div><h3><?= $totalLunas; ?></h3><p>Lunas</p></div></div>
-                <div class="stat-card"><div class="icon bg-danger"><i class="fas fa-clock"></i></div><div><h3><?= $totalBelumLunas; ?></h3><p>Belum lunas</p></div></div>
-                <div class="stat-card"><div class="icon bg-purple"><i class="fas fa-money-bill-wave"></i></div><div><h3><?= salamRupiah($totalTagihan); ?></h3><p>Total tagihan berjalan</p></div></div>
-                <div class="stat-card"><div class="icon bg-warning"><i class="fas fa-receipt"></i></div><div><h3><?= salamRupiah($totalDibayar); ?></h3><p>Total nominal dibayar</p></div></div>
+                <div class="stat-card"><div class="icon bg-danger"><i class="fas fa-clock"></i></div><div><h3><?= $totalBelumLunas; ?></h3><p>Belum Bayar</p></div></div>
+                <div class="stat-card"><div class="icon bg-warning"><i class="fas fa-coins"></i></div><div><h3><?= count(array_filter($rows, fn($r)=>$r['status_bayar']==='Kurang Bayar')) ?></h3><p>Kurang Bayar</p></div></div>
+                <div class="stat-card"><div class="icon bg-purple"><i class="fas fa-money-bill-wave"></i></div><div><h3><?= $filterMode === 'tanggal_bayar' ? count($rows) : salamRupiah($totalTagihan); ?></h3><p><?= $filterMode === 'tanggal_bayar' ? 'Transaksi diterima' : 'Total tagihan berjalan' ?></p></div></div>
+                <div class="stat-card"><div class="icon bg-warning"><i class="fas fa-receipt"></i></div><div><h3><?= salamRupiah($totalDibayar); ?></h3><p><?= $filterMode === 'tanggal_bayar' ? 'Penerimaan sesuai tanggal bayar' : 'Total dibayar untuk periode tagihan' ?></p></div></div>
             </div>
 
             <div class="table-section">
@@ -1727,7 +1668,7 @@ $exportQuery = http_build_query([
                                         <td><?= htmlspecialchars(salamBulananIndonesia($row['waktu'] ?? null, false)); ?></td>
                                         <td><?= htmlspecialchars(salamBulananIndonesia($row['langganan_selesai'] ?? null, true)); ?></td>
                                         <td><span class="money"><?= htmlspecialchars(salamRupiah($row['tarif_langganan'] ?? 0)); ?></span></td>
-                                        <td><span class="badge <?= ($row['status_bayar'] ?? '') === 'Lunas' ? 'badge-success' : 'badge-danger'; ?>"><?= htmlspecialchars($row['status_bayar'] ?? '-'); ?></span></td>
+                                        <td><span class="badge <?= ($row['status_bayar'] ?? '') === 'Lunas' ? 'badge-success' : 'badge-danger'; ?>"><?= htmlspecialchars($row['status_bayar'] ?? '-'); ?></span><?php if ($row['status_bayar']==='Kurang Bayar'): ?><small> Sisa <?= salamRupiah($row['sisa']) ?></small><?php endif; ?></td>
                                         <td><span class="badge <?= ($row['status_pelanggan'] ?? '') === 'Aktif' ? 'badge-success' : 'badge-muted'; ?>"><?= htmlspecialchars($row['status_pelanggan'] ?? '-'); ?></span></td>
                                         <td><?= htmlspecialchars(salamBulananIndonesia($row['tanggal_bayar'] ?? null, true)); ?></td>
                                         <td><span class="money"><?= htmlspecialchars(salamRupiah($row['nominal_dibayar'] ?? 0)); ?></span></td>
@@ -1756,7 +1697,7 @@ $exportQuery = http_build_query([
                                         <span class="report-card-id"><?= htmlspecialchars($row['id_pelanggan'] ?: '-'); ?> / <?= htmlspecialchars($row['kode_pelanggan'] ?: '-'); ?></span>
                                     </div>
                                     <div class="report-card-status">
-                                        <span class="badge <?= ($row['status_bayar'] ?? '') === 'Lunas' ? 'badge-success' : 'badge-danger'; ?>"><?= htmlspecialchars($row['status_bayar'] ?? '-'); ?></span>
+                                        <span class="badge <?= ($row['status_bayar'] ?? '') === 'Lunas' ? 'badge-success' : 'badge-danger'; ?>"><?= htmlspecialchars($row['status_bayar'] ?? '-'); ?></span><?php if ($row['status_bayar']==='Kurang Bayar'): ?><small> Sisa <?= salamRupiah($row['sisa']) ?></small><?php endif; ?>
                                         <span class="badge <?= ($row['status_pelanggan'] ?? '') === 'Aktif' ? 'badge-success' : 'badge-muted'; ?>"><?= htmlspecialchars($row['status_pelanggan'] ?? '-'); ?></span>
                                     </div>
                                 </div>
@@ -1867,7 +1808,7 @@ $exportQuery = http_build_query([
                     </div>
                     <ul class="breakdown-list">
                         <li class="breakdown-item">
-                            <span class="breakdown-label"><i class="fas fa-wifi" style="color:var(--primary);"></i> Pembayaran Internet Bulanan (Lunas)</span>
+                            <span class="breakdown-label"><i class="fas fa-wifi" style="color:var(--primary);"></i> Pembayaran Internet (termasuk cicilan)</span>
                             <span class="breakdown-val"><?= salamRupiah($ringkasanKeuangan['pemasukan']['internet']); ?></span>
                         </li>
                         <li class="breakdown-item">
@@ -2031,7 +1972,7 @@ $exportQuery = http_build_query([
             <!-- STEP FLOW BANNER -->
             <div class="flow-steps">
                 <div class="flow-step-box">
-                    <div class="flow-step-title">1. Penerimaan Tagihan Internet (Lunas)</div>
+                    <div class="flow-step-title">1. Penerimaan Internet (termasuk cicilan)</div>
                     <div class="flow-step-val"><?= salamRupiah($hitungBagiHasil['pemasukan_kotor']); ?></div>
                 </div>
                 <div class="flow-arrow"><i class="fas fa-minus"></i></div>
@@ -2991,15 +2932,7 @@ $exportQuery = http_build_query([
                     element.classList.toggle('filter-field-hidden', !byDate);
                 });
 
-                // Tanggal bayar hanya dimiliki transaksi yang sudah lunas.
-                if (statusBayar) {
-                    if (byDate) {
-                        statusBayar.value = 'Lunas';
-                        statusBayar.disabled = true;
-                    } else {
-                        statusBayar.disabled = false;
-                    }
-                }
+                if (statusBayar) statusBayar.disabled = false;
             }
 
             if (mode) {

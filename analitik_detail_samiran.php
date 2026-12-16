@@ -27,9 +27,9 @@ try {
             $row['nama'] ?? '-',
             $row['wilayah'] ?? '-',
             analitikPeriodLabel((string) ($row['periode'] ?? '')),
-            $row['status_bayar'] ?? '-',
+            analitikLabelBayar($row),
             salamRupiah((float) ($row['nominal_tagihan'] ?? 0)),
-            salamRupiah((float) ($row['nominal_dibayar'] ?? 0)),
+            salamRupiah((float) ($row['penerimaan'] ?? $row['nominal_dibayar'] ?? 0)),
             salamBulananIndonesia($row['tanggal_bayar'] ?? null, true),
         ];
     };
@@ -42,9 +42,9 @@ try {
             $row['nama'] ?? '-',
             $row['wilayah'] ?? '-',
             analitikPeriodLabel((string) ($row['periode'] ?? '')),
-            $row['status_bayar'] ?? '-',
+            analitikLabelBayar($row),
             salamRupiah((float) ($row['nominal_tagihan'] ?? 0)),
-            salamRupiah((float) ($row['nominal_dibayar'] ?? 0)),
+            salamRupiah((float) ($row['penerimaan'] ?? $row['nominal_dibayar'] ?? 0)),
         ];
     };
 
@@ -53,8 +53,8 @@ try {
         $filtered = array_values(array_filter($records, fn($r) => ($r['periode'] ?? '') === $key));
         $paid = count(array_filter($filtered, fn($r) => ($r['status_bayar'] ?? '') === 'Lunas'));
         $unpaid = count($filtered) - $paid;
-        $paidAmount = array_sum(array_map(fn($r) => (float) ($r['nominal_dibayar'] ?? 0), $filtered));
-        $outstanding = array_sum(array_map(fn($r) => ($r['status_bayar'] ?? '') === 'Belum Lunas' ? (float) ($r['nominal_tagihan'] ?? 0) : 0, $filtered));
+        $paidAmount = array_sum(array_map(fn($r) => (float) ($r['penerimaan'] ?? $r['nominal_dibayar'] ?? 0), $filtered));
+        $outstanding = array_sum(array_map(fn($r) => ($r['status_bayar'] ?? '') === 'Belum Lunas' ? analitikSisaTagihan($r) : 0, $filtered));
         $title = ($range['filter_tipe'] ?? 'bulan') === 'tanggal'
             ? 'Tagihan ' . analitikPeriodLabel($key) . ' (dibayar pada rentang tanggal)'
             : 'Pembayaran ' . analitikPeriodLabel($key);
@@ -68,7 +68,7 @@ try {
         $columns = ['ID', 'Nama', 'Wilayah', 'Periode', 'Status', 'Tagihan', 'Dibayar', 'Tanggal Bayar'];
         $rows = array_map($formatBillRow, $filtered);
     } elseif ($type === 'unpaid') {
-        // Tombol "Lihat semua pelanggan belum bayar" memakai key "unpaid".
+        // Tombol "Lihat semua pelanggan belum lunas" memakai key "unpaid".
         // Panel ringkasan menampilkan tunggakan yang sudah jatuh tempo, jadi
         // detailnya harus memakai dataset overdue yang sama.
         $showAllOverdue = $key === 'unpaid';
@@ -92,7 +92,7 @@ try {
                 $customers,
                 static fn($r) => salamNormalisasiKunci((string) ($r['wilayah'] ?? '')) === $regionKey
             );
-            $title = 'Pelanggan Belum Membayar - ' . $region;
+            $title = 'Pelanggan Belum Lunas - ' . $region;
         } else {
             if ($key === 'clear') {
                 $allIds = [];
@@ -109,7 +109,7 @@ try {
             }
             $title = $showAllOverdue
                 ? 'Semua Pelanggan dengan Tunggakan - ' . $scope['label']
-                : 'Pelanggan Belum Membayar - ' . $scope['label'];
+                : 'Pelanggan Belum Lunas - ' . $scope['label'];
         }
         $customers = array_values($customers);
         $total = array_sum(array_map(fn($r) => (float) ($r['total_tunggakan'] ?? 0), $customers));
@@ -129,7 +129,7 @@ try {
             return $scope['is_all'] ? (($r['wilayah'] ?? '') === $key) : (($r['periode'] ?? '') === $key);
         }));
         $title = $scope['is_all'] ? 'Rincian Tunggakan - ' . $key : 'Rincian Tunggakan - ' . analitikPeriodLabel($key);
-        $amount = array_sum(array_map(fn($r) => (float) ($r['nominal_tagihan'] ?? 0), $filtered));
+        $amount = array_sum(array_map(fn($r) => analitikSisaTagihan($r), $filtered));
         $ids = [];
         foreach ($filtered as $r) $ids[(int) ($r['pelanggan_id'] ?? 0)] = true;
         $summary = [
@@ -165,7 +165,7 @@ try {
         $filtered = array_values(array_filter($records, fn($r) => analitikClassifyTimeliness($r) === $key));
         $labels = [
             'before' => 'Bayar Sebelum Jatuh Tempo', 'on' => 'Bayar Pada Jatuh Tempo',
-            'late' => 'Bayar Terlambat', 'unpaid' => 'Belum Membayar', 'unknown' => 'Tanggal Tidak Lengkap',
+            'late' => 'Bayar Terlambat', 'unpaid' => 'Belum Lunas', 'unknown' => 'Tanggal Tidak Lengkap',
         ];
         $title = $labels[$key];
         $summary = [['label' => 'Jumlah Data', 'value' => count($filtered) . ' tagihan']];
@@ -173,7 +173,7 @@ try {
         $rows = array_map(fn($r) => [
             $r['id_pelanggan'] ?? '-', $r['nama'] ?? '-', $r['wilayah'] ?? '-', analitikPeriodLabel((string) ($r['periode'] ?? '')),
             salamBulananIndonesia($r['tanggal_jatuh_tempo'] ?? null, true), salamBulananIndonesia($r['tanggal_bayar'] ?? null, true),
-            $r['status_bayar'] ?? '-',
+            analitikLabelBayar($r),
         ], $filtered);
     } elseif ($type === 'customer') {
         $customerId = (int) $key;
@@ -200,7 +200,7 @@ try {
         $first = $filtered[0];
         $unpaidRows = array_values(array_filter($filtered, fn($r) => ($r['status_bayar'] ?? '') !== 'Lunas'));
         $overdueRows = $customerOverdue;
-        $outstanding = array_sum(array_map(fn($r) => (float) ($r['nominal_tagihan'] ?? 0), $overdueRows));
+        $outstanding = array_sum(array_map(fn($r) => analitikSisaTagihan($r), $overdueRows));
         $title = 'Detail Pembayaran - ' . ($first['nama'] ?? '-');
         $summary = [
             ['label' => 'ID Pelanggan', 'value' => $first['id_pelanggan'] ?? '-'],
@@ -236,9 +236,9 @@ try {
         $columns = ['Periode', 'Status', 'Tagihan', 'Dibayar', 'Tanggal Bayar'];
         $rows = array_map(fn($r) => [
             analitikPeriodLabel((string) ($r['periode'] ?? '')),
-            (($r['status_bayar'] ?? '') === 'Lunas') ? 'Lunas ✓' : 'Belum Lunas',
+            analitikLabelBayar($r),
             salamRupiah((float) ($r['nominal_tagihan'] ?? 0)),
-            salamRupiah((float) ($r['nominal_dibayar'] ?? 0)),
+            salamRupiah((float) ($r['penerimaan'] ?? $r['nominal_dibayar'] ?? 0)),
             salamBulananIndonesia($r['tanggal_bayar'] ?? null, true),
         ], $filtered);
     } else {

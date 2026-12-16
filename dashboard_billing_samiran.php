@@ -4,6 +4,7 @@ require_once __DIR__ . '/db_samiran.php';
 require_once __DIR__ . '/samiran_bootstrap.php';
 require_once __DIR__ . '/pelanggan_detail_helper.php';
 salamRequireLogin();
+$_SESSION['csrf_bayar'] ??= bin2hex(random_bytes(32));
 header('Cache-Control: no-store, no-cache, must-revalidate, max-age=0');
 header('Pragma: no-cache');
 $isSuperAdminSalam = salamIsSuperAdmin();
@@ -2835,7 +2836,32 @@ body.mode-biaya-instalasi #biaya-instalasi {
     }
 }
 
-</style>
+        button.badge { border:0; cursor:pointer }
+        #table-container .modern-table button.status-billing {
+            font-family:inherit; color:#fff; white-space:nowrap; text-align:center;
+        }
+        .badge-partial { background:#b45309 }
+        .rekap-cicilan { font-size:14px; line-height:1.5; color:#334155; text-align:left }
+        .rekap-cicilan .pasangan { display:flex; justify-content:space-between; gap:12px; align-items:baseline; padding:3px 0 }
+        .rekap-cicilan .pasangan b { white-space:nowrap; font-variant-numeric:tabular-nums }
+        .rekap-cicilan .periode-aktif { padding:12px 14px; border-radius:10px; background:#fff7ed }
+        .rekap-cicilan .periode-aktif.lunas { background:#f0fdf4 }
+        .rekap-cicilan .sisa-aktif { color:#9a3412; border-top:1px solid #fed7aa; margin-top:6px; padding-top:8px; font-weight:700 }
+        .rekap-cicilan .terima { color:#047857 }
+        .rekap-cicilan .sebelum { margin-top:14px; max-height:145px; overflow:auto; padding:0 4px }
+        .rekap-cicilan small { display:block; font-size:12px; color:#64748b }
+        .rekap-cicilan .jumlah { margin-top:8px; border-top:1px solid #e2e8f0; padding:8px 4px 0; font-weight:600 }
+        .riwayat-bayar { text-align:left; font-size:14px; line-height:1.5 }
+        .riwayat-bayar .baris { display:flex; justify-content:space-between; gap:12px; align-items:center }
+        .riwayat-bayar .transaksi { padding:12px 2px; border-bottom:1px solid #e2e8f0 }
+        .riwayat-bayar small { display:block; font-size:12px; color:#64748b }
+        .riwayat-bayar .masuk { color:#047857; white-space:nowrap }
+        .bayar-form { text-align:left; font-size:15px }
+        .bayar-form .bayar-row { display:flex; justify-content:space-between; margin:8px 0 }
+        .bayar-form input { width:100%; box-sizing:border-box; border:1px solid #94a3b8; padding:12px;
+            font:inherit; font-size:18px; border-radius:8px; margin:8px 0 }
+        .bayar-form button { color:#0369a1; background:none; border:0; cursor:pointer; font-weight:bold }
+    </style>
     <link rel="stylesheet" href="biaya_instalasi_form.css">
 </head>
 <body>
@@ -2923,8 +2949,12 @@ body.mode-biaya-instalasi #biaya-instalasi {
                 <div class="icon bg-danger"><i class="fas fa-clock"></i></div>
                 <div class="stat-info">
                     <h3 id="tagihan-belum-lunas">...</h3>
-                    <p id="label-belum-lunas-periode">Belum Lunas Bulan Ini</p>
+                    <p id="label-belum-lunas-periode">Belum Bayar Bulan Ini</p>
                 </div>
+            </div>
+            <div class="stat-card" data-filter="kurang bayar" onclick="filterByStatus('kurang bayar')">
+                <div class="icon" style="background:#b45309"><i class="fas fa-coins"></i></div>
+                <div class="stat-info"><h3 id="tagihan-kurang">...</h3><p>Kurang Bayar</p></div>
             </div>
             <div class="stat-card" data-filter="diskon" onclick="filterByStatus('diskon')" title="Klik untuk menampilkan pelanggan dengan potongan diskon">
                 <div class="icon" style="background: linear-gradient(135deg, #8e44ad, #9b59b6);"><i class="fas fa-tags"></i></div>
@@ -3701,6 +3731,7 @@ window.pulihkanBiayaInstalasi = async function(id) {
                     document.getElementById('total-pelanggan').innerText = data.total_pelanggan;
                     document.getElementById('tagihan-lunas').innerText = data.lunas_bulan_ini;
                     document.getElementById('tagihan-belum-lunas').innerText = data.belum_lunas_bulan_ini;
+                    document.getElementById('tagihan-kurang').innerText = data.kurang_bayar;
                     const totalDiskonEl = document.getElementById('total-diskon');
                     if (totalDiskonEl) totalDiskonEl.innerText = data.total_diskon ?? 0;
                 })
@@ -3764,28 +3795,197 @@ window.pulihkanBiayaInstalasi = async function(id) {
                 });
         }
         
-        function updateStatus(id, currentStatus, periode = currentPeriode, historyId = 0) {
-            const newStatus = currentStatus === 'Lunas' ? 'Belum Lunas' : 'Lunas';
-            Swal.fire({
-                title: 'Konfirmasi Perubahan Status', text: `Anda yakin ingin mengubah status menjadi "${newStatus}"?`, icon: 'warning', showCancelButton: true,
-                confirmButtonColor: '#3085d6', cancelButtonColor: '#d33', confirmButtonText: 'Ya, ubah!', cancelButtonText: 'Batal'
-            }).then((result) => {
-                if (result.isConfirmed) {
-                    fetch('update_status_samiran.php', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id: id, status: newStatus, periode: periode, history_id: historyId }) })
-                    .then(response => response.json())
-                    .then(data => {
-                        if (data.success) {
-                            Swal.fire('Berhasil!', 'Status telah berhasil diperbarui.', 'success');
-                            loadData(currentPage, currentSearch, currentFilter);
-                            loadStats();
-                        } else {
-                            Swal.fire('Gagal!', 'Terjadi kesalahan saat memperbarui status.', 'error');
-                        }
-                    }).catch(err => { Swal.fire('Error!', 'Tidak dapat terhubung ke server.', 'error'); });
-                }
+        const csrfBayar = <?= json_encode($_SESSION['csrf_bayar']) ?>;
+        async function transaksiBilling(payload) {
+            const res = await fetch('update_status_samiran.php', {
+                method:'POST', headers:{'Content-Type':'application/json'},
+                body:JSON.stringify({...payload, csrf:csrfBayar})
             });
+            const data = await res.json();
+            if (!data.success) throw new Error(data.message);
+            return data;
         }
 
+        async function bukaResiWA(wa, item, ringkasan) {
+            const pesan = item.pesan + (ringkasan ? '\n\n' + ringkasan : '');
+            const ok = await Swal.fire({
+                title:'Pratinjau resi', text:pesan, showCancelButton:true, cancelButtonText:'Batal',
+                confirmButtonText:'Buka WhatsApp', showDenyButton:Boolean(ringkasan),
+                denyButtonText:'Hanya resi', denyButtonColor:'#475569',
+                didOpen:()=>{ Swal.getHtmlContainer().style.cssText = 'text-align:left;white-space:pre-line'; }
+            });
+            if (ok.isConfirmed || ok.isDenied) openWhatsAppTagihan(wa,ok.isDenied ? item.pesan : pesan);
+        }
+
+        async function kirimResi(id, periode, history_id, wa) {
+            if (!wa) return Swal.fire('Nomor WhatsApp belum valid','Lengkapi nomor pelanggan terlebih dahulu.','warning');
+            try {
+                const data = await transaksiBilling({id,periode,history_id,aksi:'detail'});
+                const last = data.riwayat.at(-1);
+                if (!last) throw new Error('Belum ada pembayaran untuk periode ini.');
+                await bukaResiWA(wa,last,data.ringkasan);
+            } catch(e) { Swal.fire('Periksa resi', e.message, 'error'); }
+        }
+
+        function ringkasanCicilan(data, detail = false) {
+            const uang = n => 'Rp' + Number(n).toLocaleString('id-ID');
+            const bulan = ym => new Date(ym+'-01T00:00:00').toLocaleDateString('id-ID',{month:'long',year:'numeric'});
+            const hari = waktu => waktu ? new Date(waktu.split(' ')[0]+'T00:00:00')
+                .toLocaleDateString('id-ID',{day:'numeric',month:'long',year:'numeric'}) : 'Tanggal tidak tercatat';
+            const baris = (label, nilai, gaya = '') => '<div class="pasangan '+gaya+'"><span>'+label+
+                '</span><b>'+uang(nilai)+'</b></div>';
+            const periode = bulan(data.periode);
+            const sebelumnya = data.tunggakan.filter(item => item.periode < data.periode);
+            let html = '<div class="rekap-cicilan"><div class="periode-aktif '+(data.sisa ? '' : 'lunas')+'">';
+            html += baris('Tagihan '+periode, data.tagihan);
+            if (!detail) {
+                for (const item of data.riwayat) {
+                    html += baris('Dibayar '+hari(item.tanggal_bayar),item.nominal,'terima');
+                }
+            }
+            if (detail || data.riwayat.length > 1) html += baris('Total dibayar',data.dibayar,'terima');
+            html += baris('Sisa '+periode,data.sisa,data.sisa ? 'sisa-aktif' : 'terima')+'</div>';
+            if (sebelumnya.length) {
+                let jumlah = Number(data.sisa);
+                html += '<div class="sebelum"><small>Tunggakan sebelumnya</small>';
+                for (const item of sebelumnya) {
+                    jumlah += Number(item.nominal);
+                    html += baris(bulan(item.periode),item.nominal);
+                    if (item.dibayar > 0) html += '<small>Sudah dibayar '+uang(item.dibayar)+
+                        ' &middot; Terakhir '+hari(item.tanggal_bayar)+'</small>';
+                }
+                html += '</div>'+baris('Total sisa sampai '+periode,jumlah,'jumlah');
+            }
+            return html+'</div>';
+        }
+
+        async function detailPembayaran(id, periode, history_id) {
+            const ref = {id, periode, history_id};
+            const uang = n => 'Rp' + Number(n).toLocaleString('id-ID');
+            const tanggal = waktu => {
+                if (!waktu) return 'Tanggal tidak tercatat';
+                const [hari,jam] = waktu.split(' ');
+                const date = new Date(hari+'T00:00:00');
+                if (Number.isNaN(date.getTime())) return hari;
+                return date.toLocaleDateString('id-ID',{day:'numeric',month:'long',year:'numeric'})
+                    + (jam && jam !== '00:00:00' ? ' / '+jam.slice(0,5)+' WIB' : '');
+            };
+            try {
+                const data = await transaksiBilling({...ref,aksi:'detail'});
+                const last = data.riwayat.at(-1);
+                if (!last) return Swal.fire('Belum ada pembayaran','Muat ulang data tagihan.','info');
+                const bulan = new Date(periode+'-01T00:00:00').toLocaleDateString('id-ID',{month:'long',year:'numeric'});
+                const panel = document.createElement('div');
+                panel.className = 'riwayat-bayar';
+                panel.innerHTML = ringkasanCicilan(data, true) +
+                    '<small style="margin-top:16px">Pembayaran untuk '+bulan+'</small>';
+                for (const item of [...data.riwayat].reverse()) {
+                    const row = document.createElement('div');
+                    row.className = 'baris transaksi';
+                    const info = document.createElement('div');
+                    info.textContent = tanggal(item.tanggal_bayar);
+                    const admin = document.createElement('small');
+                    admin.textContent = item.petugas;
+                    info.append(admin);
+                    const amount = document.createElement('b');
+                    amount.className = 'masuk';
+                    amount.textContent = uang(item.nominal);
+                    row.append(info,amount);
+                    panel.append(row);
+                }
+                const detail = await Swal.fire({
+                    titleText:data.nama, html:panel, width:440, showDenyButton:true,
+                    denyButtonText:'Koreksi terakhir', denyButtonColor:'#64748b', confirmButtonText:'Tutup'
+                });
+                if (!detail.isDenied) return;
+                const sisa = data.sisa + Number(last.nominal);
+                const status = data.riwayat.length > 1 ? 'Kurang Bayar' : 'Belum Bayar';
+                const confirm = await Swal.fire({
+                    title:'Batalkan pembayaran terakhir?',
+                    text:data.nama+' / '+bulan+'. Pembayaran '+uang(last.nominal)+' pada '+tanggal(last.tanggal_bayar)+
+                        ' akan dibatalkan. Status menjadi '+status+' dengan sisa '+uang(sisa)+'.',
+                    showCancelButton:true, cancelButtonText:'Kembali', focusCancel:true,
+                    confirmButtonText:'Ya, batalkan pembayaran', confirmButtonColor:'#b91c1c',
+                    showLoaderOnConfirm:true, allowOutsideClick:()=>!Swal.isLoading(),
+                    preConfirm:async () => {
+                        try {
+                            return await transaksiBilling({...ref,aksi:'batal',transaksi:last.id || 0,
+                                nominal:Number(last.nominal),tanggal:last.tanggal_bayar,sisa:data.sisa,dibayar:data.dibayar});
+                        } catch(e) { Swal.showValidationMessage(e.message); return false; }
+                    }
+                });
+                if (confirm.isConfirmed) {
+                    loadData(currentPage,currentSearch,currentFilter);
+                    loadStats();
+                    Swal.fire({toast:true,position:'top-end',icon:'success',timer:2600,showConfirmButton:false,
+                        titleText:confirm.value.status+' / Sisa '+uang(confirm.value.sisa)});
+                }
+            } catch(e) { Swal.fire('Periksa riwayat',e.message,'error'); }
+        }
+
+        async function inputPembayaran(id, periode, history_id) {
+            const ref = {id,periode,history_id};
+            let data;
+            try {
+                data = await transaksiBilling({...ref,aksi:'detail'});
+            } catch(e) { return Swal.fire('Periksa pembayaran', e.message, 'error'); }
+            if (!data.sisa) {
+                loadData(currentPage,currentSearch,currentFilter);
+                loadStats();
+                return;
+            }
+            const uang = n => 'Rp' + Number(n).toLocaleString('id-ID');
+            const nominalInput = () => {
+                const angka = document.getElementById('bayar-rp').value.replace(/\./g,'');
+                return /^\d+$/.test(angka) ? Number(angka) : 0;
+            };
+            const result = await Swal.fire({
+                titleText:data.nama,
+                html:'<div class="bayar-form">' +
+                    (data.dibayar ? ringkasanCicilan(data) :
+                        '<div class="bayar-row"><span>Tagihan '+periodeLabelDashboard(periode)+'</span><b>'+uang(data.tagihan)+'</b></div>') +
+                    '<hr style="border:0;border-top:1px solid #e2e8f0;margin:16px 0">' +
+                    '<div class="bayar-row"><label for="bayar-rp">Bayar '+periodeLabelDashboard(periode)+' (Rp)</label>' +
+                    '<button type="button" id="bayar-penuh">Lunasi periode ini</button></div>' +
+                    '<input id="bayar-rp" inputmode="numeric" autocomplete="off" placeholder="0">' +
+                    '<div id="bayar-sisa" aria-live="polite"></div></div>',
+                didOpen: () => {
+                    const input = document.getElementById('bayar-rp');
+                    input.oninput = () => {
+                        const n = nominalInput();
+                        if (n) input.value = n.toLocaleString('id-ID');
+                        document.getElementById('bayar-sisa').textContent = !input.value ? '' :
+                            n > 0 && n <= data.sisa ? 'Sisa '+periodeLabelDashboard(periode)+' setelah bayar '+uang(data.sisa-n) : 'Periksa nominal';
+                    };
+                    document.getElementById('bayar-penuh').onclick = () => {
+                        input.value = data.sisa;
+                        input.oninput();
+                    };
+                    input.focus();
+                },
+                showCancelButton:true, cancelButtonText:'Batal', confirmButtonText:'Simpan pembayaran',
+                showDenyButton:data.dibayar > 0, denyButtonText:'Koreksi', denyButtonColor:'#64748b',
+                showLoaderOnConfirm:true, allowOutsideClick:()=>!Swal.isLoading(),
+                preConfirm:async () => {
+                    const nominal = nominalInput();
+                    if (!Number.isSafeInteger(nominal) || nominal <= 0 || nominal > data.sisa) {
+                        Swal.showValidationMessage('Isi nominal antara Rp1 dan ' + uang(data.sisa));
+                        return false;
+                    }
+                    try {
+                        return await transaksiBilling({...ref,aksi:'bayar',nominal,token:data.token,
+                            sisa:data.sisa,dibayar:data.dibayar});
+                    } catch(e) { Swal.showValidationMessage(e.message); return false; }
+                }
+            });
+            if (result.isDenied) return detailPembayaran(id,periode,history_id);
+            if (result.isConfirmed) {
+                loadData(currentPage,currentSearch,currentFilter);
+                loadStats();
+                Swal.fire({toast:true,position:'top-end',icon:'success',showConfirmButton:false,
+                    timer:2200,titleText:'Pembayaran tersimpan. ' + (result.value.sisa ? 'Sisa '+uang(result.value.sisa) : 'Lunas')});
+            }
+        }
 
         // Status Tidak Aktif menghentikan tagihan bulan berikutnya; aktivasi kembali mengisi periode jeda.
         function updateStatusPelanggan(id, currentStatus) {
@@ -3957,10 +4157,10 @@ window.pulihkanBiayaInstalasi = async function(id) {
             document.getElementById('periode-picker-trigger').textContent = formatPeriodPickerValue(currentPeriode);
             if (currentPeriode.startsWith('2025-')) {
                 document.getElementById('label-lunas-periode').textContent = 'Lunas Sisa Tagihan 2025';
-                document.getElementById('label-belum-lunas-periode').textContent = 'Belum Lunas Sisa Tagihan 2025';
+                document.getElementById('label-belum-lunas-periode').textContent = 'Belum Bayar Sisa Tagihan 2025';
             } else {
                 document.getElementById('label-lunas-periode').textContent = `Lunas ${periodeLabelDashboard(currentPeriode)}`;
-                document.getElementById('label-belum-lunas-periode').textContent = `Belum Lunas ${periodeLabelDashboard(currentPeriode)}`;
+                document.getElementById('label-belum-lunas-periode').textContent = `Belum Bayar ${periodeLabelDashboard(currentPeriode)}`;
             }
             if (reload) {
                 if (arrearsTarget) arrearsTarget.history = 0;
@@ -4001,11 +4201,11 @@ window.pulihkanBiayaInstalasi = async function(id) {
                             <span style="margin-left:22px;color:#64748b">${jumlahTunggakan} periode · ${rupiah(nominalTunggakan)}</span>
                         </label>
                         <label style="display:block;padding:10px;border:1px solid #e2e8f0;border-radius:8px;margin-bottom:8px;cursor:pointer">
-                            <input type="radio" name="tagihan-scope" value="periode" checked> <b>Tagihan periode ${labelPeriode}</b><br>
+                            <input type="radio" name="tagihan-scope" value="periode"> <b>Tagihan periode ${labelPeriode}</b><br>
                             <span style="margin-left:22px;color:#64748b">${rupiah(nominalPeriode)}</span>
                         </label>
                         <label style="display:block;padding:10px;border:1px solid #e2e8f0;border-radius:8px;cursor:pointer">
-                            <input type="radio" name="tagihan-scope" value="gabungan"> <b>Tunggakan + periode ${labelPeriode}</b><br>
+                            <input type="radio" name="tagihan-scope" value="gabungan" checked> <b>Tunggakan + periode ${labelPeriode}</b><br>
                             <span style="margin-left:22px;color:#64748b">Total ${rupiah(nominalGabungan)}</span>
                         </label>
                     </div>`,
@@ -4034,45 +4234,6 @@ window.pulihkanBiayaInstalasi = async function(id) {
                 return;
             }
             Swal.fire({icon:'info',title:'Tidak ada tagihan tertunggak',text:'Pelanggan ini tidak memiliki tagihan belum lunas pada periode sebelumnya atau periode yang dipilih.'});
-        }
-
-        function sendReceipt(id, tujuan, currentStatus, periode = currentPeriode, historyId = 0) {
-            const nomorWhatsApp = normaliseWhatsAppNumber(tujuan);
-            if (!nomorWhatsApp) {
-                Swal.fire({icon:'error', title:'Nomor WhatsApp tidak valid', text:'Isi nomor pelanggan dengan format 08xxxxxxxxxx atau 62xxxxxxxxxx terlebih dahulu.'});
-                return;
-            }
-            const textKonfirmasi = currentStatus === 'Lunas'
-                ? 'Kirim ulang resi pembayaran ke chat WhatsApp pelanggan?'
-                : 'Mengirim resi akan mengubah status tagihan ini menjadi LUNAS. Lanjutkan?';
-            Swal.fire({
-                title:'Konfirmasi Pengiriman Resi', text:textKonfirmasi, icon:'question', showCancelButton:true,
-                confirmButtonColor:'#27ae60', cancelButtonColor:'#d33',
-                confirmButtonText: currentStatus === 'Lunas' ? 'Ya, Kirim Resi' : 'Ya, Kirim & LUNASKAN!',
-                cancelButtonText:'Batal'
-            }).then((result) => {
-                if (!result.isConfirmed) return;
-                const whatsappWindow = window.open('', '_blank');
-                if (whatsappWindow) {
-                    whatsappWindow.document.write('<!doctype html><html><head><title>Membuka WhatsApp</title></head><body style="font-family:Arial,sans-serif;padding:24px">Membuka chat WhatsApp pelanggan...</body></html>');
-                    whatsappWindow.document.close();
-                }
-                fetch('update_status_samiran.php', {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({id:id,status:'Lunas',periode:periode,history_id:historyId})})
-                    .then(r => r.json())
-                    .then(data => {
-                        if (!data.success) throw new Error(data.message || 'Status gagal diperbarui.');
-                        const pesan = data.receipt.pesan;
-                        const url = 'https://wa.me/' + nomorWhatsApp + '?text=' + encodeURIComponent(pesan);
-                        if (whatsappWindow && !whatsappWindow.closed) whatsappWindow.location.href = url;
-                        else window.open(url, '_blank');
-                        Swal.fire({icon:'success',title:'Berhasil!',text:'Status Lunas tersimpan dan chat WhatsApp pelanggan dibuka.',timer:2200,showConfirmButton:false});
-                        loadData(currentPage,currentSearch,currentFilter); loadStats();
-                    })
-                    .catch(err => {
-                        if (whatsappWindow && !whatsappWindow.closed) whatsappWindow.close();
-                        Swal.fire('Gagal', err.message || 'Tidak dapat mengirim resi.', 'error');
-                    });
-            });
         }
 
         document.addEventListener('DOMContentLoaded', function() {

@@ -58,9 +58,6 @@ $isRentangTidakValid = ($filterMode === 'tanggal_bayar')
     : (strcmp($periodeAwal, $periodeAkhir) > 0);
 
 $statusBayar = $_GET['status_bayar'] ?? 'all';
-if ($filterMode === 'tanggal_bayar') {
-    $statusBayar = 'Lunas';
-}
 $statusPelanggan = $_GET['status_pelanggan'] ?? 'all';
 $alamatFilter = trim($_GET['alamat'] ?? 'all');
 $search = trim($_GET['search'] ?? '');
@@ -405,7 +402,7 @@ if ($exportType === 'keuangan') {
             </thead>
             <tbody>
                 <tr>
-                    <td class="label-cell">Pembayaran Internet Bulanan (Lunas)</td>
+                    <td class="label-cell">Pembayaran Internet (termasuk cicilan)</td>
                     <td class="money"><?= salamRupiah($ringkasan['pemasukan']['internet']); ?></td>
                     <td class="label-cell">Biaya Operasional Tercatat</td>
                     <td class="money"><?= salamRupiah($ringkasan['pengeluaran']['operasional']); ?></td>
@@ -764,7 +761,7 @@ if ($exportType === 'bagihasil') {
             </thead>
             <tbody>
                 <tr>
-                    <td class="label-cell">Penerimaan Kotor Tagihan Internet (Lunas)</td>
+                    <td class="label-cell">Penerimaan Kotor Internet (termasuk cicilan)</td>
                     <td class="text-center">Total Tagihan Lunas Periode</td>
                     <td class="money"><?= salamRupiah($hitung['pemasukan_kotor']); ?></td>
                 </tr>
@@ -994,64 +991,7 @@ function salamRowMatchesSearch(array $row, string $search): bool {
     return false;
 }
 
-$currentRangeSql = $filterMode === 'tanggal_bayar'
-    ? 'p.tanggal_bayar >= ? AND p.tanggal_bayar < DATE_ADD(?, INTERVAL 1 DAY)'
-    : "DATE_FORMAT(p.waktu, '%Y-%m') BETWEEN ? AND ?";
-$historyRangeSql = $filterMode === 'tanggal_bayar'
-    ? 't.tanggal_bayar >= ? AND t.tanggal_bayar < DATE_ADD(?, INTERVAL 1 DAY)'
-    : "DATE_FORMAT(t.periode, '%Y-%m') BETWEEN ? AND ?";
-
-$baseLaporanSql = "
-    SELECT
-        p.id AS id,
-        p.id AS pelanggan_id,
-        p.id_pelanggan,
-        COALESCE(p.kode_pelanggan, '') AS kode_pelanggan,
-        p.nama,
-        COALESCE(p.nomor_pelanggan, '') AS nomor_pelanggan,
-        p.alamat,
-        p.paket,
-        p.tarif_langganan,
-        " . salamSqlNominalTagihanBerjalan() . " AS tagihan,
-        p.status_bayar,
-        p.status_pelanggan,
-        p.waktu,
-        p.langganan_selesai,
-        p.tanggal_daftar,
-        p.tanggal_bayar,
-        p.nominal_dibayar,
-        p.nomor_invoice,
-        'berjalan' AS sumber_data
-    FROM pelanggan_samiran p
-    WHERE {$currentRangeSql}
-
-    UNION ALL
-
-    SELECT
-        t.id AS id,
-        t.pelanggan_id,
-        t.id_pelanggan_snapshot AS id_pelanggan,
-        COALESCE(p.kode_pelanggan, '') AS kode_pelanggan,
-        t.nama_snapshot AS nama,
-        COALESCE(p.nomor_pelanggan, '') AS nomor_pelanggan,
-        t.alamat_snapshot AS alamat,
-        t.paket_snapshot AS paket,
-        t.tarif_snapshot AS tarif_langganan,
-        t.nominal_tagihan AS tagihan,
-        t.status_bayar,
-        COALESCE(p.status_pelanggan, 'Aktif') AS status_pelanggan,
-        t.periode AS waktu,
-        t.tanggal_jatuh_tempo AS langganan_selesai,
-        p.tanggal_daftar,
-        t.tanggal_bayar,
-        t.nominal_dibayar,
-        t.nomor_invoice,
-        'riwayat' AS sumber_data
-    FROM tagihan_samiran t
-    LEFT JOIN pelanggan_samiran p ON p.id = t.pelanggan_id
-    WHERE {$historyRangeSql}
-      AND " . salamSqlRiwayatTanpaDuplikat() . "
-";
+$baseLaporanSql = salamSqlLaporanBilling($filterMode === 'tanggal_bayar');
 
 $conditions = ['1 = 1'];
 $types = 'ssss';
@@ -1059,7 +999,7 @@ $params = $filterMode === 'tanggal_bayar'
     ? [$tanggalAwal, $tanggalAkhir, $tanggalAwal, $tanggalAkhir]
     : [$periodeAwal, $periodeAkhir, $periodeAwal, $periodeAkhir];
 
-if (in_array($statusBayar, ['Lunas', 'Belum Lunas'], true)) {
+if (in_array($statusBayar, ['Lunas', 'Belum Bayar', 'Kurang Bayar'], true)) {
     $conditions[] = 'status_bayar = ?';
     $types .= 's';
     $params[] = $statusBayar;
@@ -1175,13 +1115,13 @@ function salamExportXlsx(
     $headers = [
         'No', 'ID Pelanggan', 'Kode', 'Nama', 'Wilayah', 'No. WhatsApp',
         'Paket', 'Periode', 'Masa Aktif', 'Tarif', 'Status Bayar',
-        'Status Pelanggan', 'Tanggal Bayar', 'Nominal Dibayar',
+        'Status Pelanggan', 'Tanggal Bayar', 'Nominal Dibayar', 'Sisa Tagihan',
     ];
 
     $totalTagihan = 0.0;
     $totalDibayar = 0.0;
     foreach ($rows as $row) {
-        $totalTagihan += (float) ($row['tagihan'] ?? 0);
+        $totalTagihan += $filterMode === 'tanggal_bayar' ? 0 : (float)$row['tagihan'];
         $totalDibayar += (float) ($row['nominal_dibayar'] ?? 0);
     }
 
@@ -1214,8 +1154,8 @@ function salamExportXlsx(
     $sheetRows[] = '<row r="8" ht="22" customHeight="1">'
         . salamExcelTextCell('A8', 'Total Data', 5)
         . salamExcelNumberCell('B8', count($rows), 6)
-        . salamExcelTextCell('C8', 'Total Tagihan Berjalan', 5)
-        . salamExcelNumberCell('D8', $totalTagihan, 7)
+        . salamExcelTextCell('C8', $filterMode === 'tanggal_bayar' ? 'Transaksi' : 'Total Tagihan Berjalan', 5)
+        . salamExcelNumberCell('D8', $filterMode === 'tanggal_bayar' ? count($rows) : $totalTagihan, 7)
         . salamExcelTextCell('E8', 'Total Dibayar', 5)
         . salamExcelNumberCell('F8', $totalDibayar, 7)
         . '</row>';
@@ -1251,6 +1191,7 @@ function salamExportXlsx(
         $cells .= salamExcelTextCell('M' . $excelRow, salamBulananIndonesia($row['tanggal_bayar'] ?? null, true), 9);
         $cells .= salamExcelNumberCell('N' . $excelRow, $row['nominal_dibayar'] ?? 0, 11);
 
+        $cells .= salamExcelNumberCell('O' . $excelRow, $row['sisa'], 11);
         $sheetRows[] = '<row r="' . $excelRow . '" ht="21" customHeight="1">' . $cells . '</row>';
         $excelRow++;
     }
@@ -1269,14 +1210,15 @@ function salamExportXlsx(
             . salamExcelTextCell('K11', '-', 9)
             . salamExcelTextCell('L11', '-', 9)
             . salamExcelTextCell('M11', '-', 9)
-            . salamExcelNumberCell('N11', 0, 11);
+            . salamExcelNumberCell('N11', 0, 11)
+            . salamExcelNumberCell('O11', 0, 11);
         $sheetRows[] = '<row r="11" ht="21" customHeight="1">' . $emptyCells . '</row>';
     }
 
     $lastRow = max(11, $excelRow - 1);
 
     $columnWidths = [
-        6, 17, 18, 24, 27, 18, 19, 15, 17, 15, 17, 19, 17, 19,
+        6, 17, 18, 24, 27, 18, 19, 15, 17, 15, 19, 19, 17, 19, 19,
     ];
     $cols = '';
     foreach ($columnWidths as $index => $width) {
@@ -1294,9 +1236,9 @@ function salamExportXlsx(
         . '<sheetFormatPr defaultRowHeight="18"/>'
         . '<cols>' . $cols . '</cols>'
         . '<sheetData>' . implode('', $sheetRows) . '</sheetData>'
-        . '<autoFilter ref="A10:N' . $lastRow . '"/>'
+        . '<autoFilter ref="A10:O' . $lastRow . '"/>'
         . '<mergeCells count="3">'
-        . '<mergeCell ref="A1:N1"/><mergeCell ref="A2:N2"/><mergeCell ref="B6:D6"/>'
+        . '<mergeCell ref="A1:O1"/><mergeCell ref="A2:O2"/><mergeCell ref="B6:D6"/>'
         . '</mergeCells>'
         . '<pageMargins left="0.25" right="0.25" top="0.35" bottom="0.35" header="0.15" footer="0.15"/>'
         . '<pageSetup orientation="landscape" paperSize="9" fitToWidth="1" fitToHeight="0"/>'
@@ -1705,8 +1647,9 @@ header('Content-Type: text/html; charset=utf-8');
         <tr>
             <td class="summary-label">Total Data</td>
             <td class="summary-value"><?= count($rows); ?></td>
+            <?php if ($filterMode !== 'tanggal_bayar'): ?>
             <td class="summary-label">Total Tagihan Berjalan</td>
-            <td class="summary-value"><?php $sum=0; foreach($rows as $r) $sum+=(float)$r['tagihan']; echo h(salamRupiah($sum)); ?></td>
+            <td class="summary-value"><?php $sum=0; foreach($rows as $r) $sum+=(float)$r['tagihan']; echo h(salamRupiah($sum)); ?></td><?php endif; ?>
             <td class="summary-label">Total Dibayar</td>
             <td class="summary-value"><?php $sum=0; foreach($rows as $r) $sum+=(float)$r['nominal_dibayar']; echo h(salamRupiah($sum)); ?></td>
         </tr>
@@ -1728,12 +1671,12 @@ header('Content-Type: text/html; charset=utf-8');
                 <th>Status Bayar</th>
                 <th>Status Pelanggan</th>
                 <th>Tanggal Bayar</th>
-                <th>Nominal Dibayar</th>
+                <th>Nominal Dibayar</th><th>Sisa Tagihan</th>
             </tr>
         </thead>
         <tbody>
             <?php if (!$rows): ?>
-                <tr><td colspan="14" class="center">Tidak ada data untuk filter ini.</td></tr>
+                <tr><td colspan="15" class="center">Tidak ada data untuk filter ini.</td></tr>
             <?php else: ?>
                 <?php $no = 1; foreach ($rows as $row): ?>
                     <tr>
@@ -1751,6 +1694,7 @@ header('Content-Type: text/html; charset=utf-8');
                         <td class="<?= ($row['status_pelanggan'] ?? '') === 'Aktif' ? 'status-aktif' : 'status-nonaktif'; ?>"><?= h($row['status_pelanggan'] ?? '-'); ?></td>
                         <td><?= h(salamBulananIndonesia($row['tanggal_bayar'] ?? null, true)); ?></td>
                         <td class="money"><?= h(numberPlain($row['nominal_dibayar'] ?? 0)); ?></td>
+                        <td class="money"><?= h(numberPlain($row['sisa'])); ?></td>
                     </tr>
                 <?php endforeach; ?>
             <?php endif; ?>

@@ -402,6 +402,32 @@ function analitikEarliestBillingPeriod(mysqli $koneksi, array $scope, string $fa
     return preg_match('/^\\d{4}-\\d{2}$/', $periode) ? $periode : $fallback;
 }
 
+function analitikLabelBayar(array $row): string
+{
+    if ($row['status_bayar'] === 'Lunas') return 'Lunas';
+    return $row['nominal_dibayar'] > 0 ? 'Kurang Bayar' : 'Belum Bayar';
+}
+
+// Saldo memakai semua penerimaan sampai akhir rentang. Pemasukan hanya yang di dalam rentang.
+function analitikSaldoCicilan(array $row, string $awal, string $akhir): array
+{
+    $saldo = $masuk = 0.0;
+    $last = null;
+    foreach (json_decode($row['cicilan'], true, 512, JSON_THROW_ON_ERROR) as [$date,$amount]) {
+        $day = substr($date,0,10);
+        if ($day > $akhir) continue;
+        $saldo += $amount;
+        if ($day >= $awal) $masuk += $amount;
+        if ($date > $last) $last = $date;
+    }
+    $row['tanggal_bayar'] = $last;
+    $row['nominal_dibayar'] = $saldo;
+    $row['penerimaan'] = $masuk;
+    $row['pembayaran_dalam_rentang'] = $masuk > 0;
+    $row['status_bayar'] = $saldo >= $row['nominal_tagihan'] ? 'Lunas' : 'Belum Lunas';
+    return $row;
+}
+
 function analitikSisaTagihan(array $row): float
 {
     return max(0, (float) ($row['nominal_tagihan'] ?? 0) - (float) ($row['nominal_dibayar'] ?? 0));
@@ -433,6 +459,11 @@ function analitikApplyArrearsCutoffState(array $records, ?array $range = null): 
         $row['tanggal_bayar_asli'] = $tanggalBayarAsli;
         $row['nominal_dibayar_asli'] = $nominalDibayarAsli;
 
+        if (!empty($row['cicilan'])) {
+            $row = analitikSaldoCicilan($row, '', $cutoff);
+            if ($row['status_bayar'] !== 'Lunas') $result[] = $row;
+            continue;
+        }
         if ($statusAsli !== 'Lunas') {
             $result[] = $row;
             continue;
@@ -531,6 +562,11 @@ function analitikApplySelectedRange(array $records, ?array $range = null): array
         $row['tanggal_bayar_asli'] = $tanggalBayarAsli;
         $row['nominal_dibayar_asli'] = $nominalDibayarAsli;
         $row['pembayaran_dalam_rentang'] = false;
+        if (!empty($row['cicilan'])) {
+            $row = analitikSaldoCicilan($row, $tanggalAwal, $tanggalAkhir);
+            if ($row['penerimaan'] > 0 || $row['status_bayar'] !== 'Lunas') $filtered[] = $row;
+            continue;
+        }
 
         if ($statusAsli !== 'Lunas') {
             // Tagihan yang memang belum lunas tetap relevan sampai akhir rentang.
@@ -581,11 +617,15 @@ function analitikLoadRecords(mysqli $koneksi, string $awal, string $akhir, array
 
     $whereBerjalan = $filterTanggalBayar
         ? "WHERE (DATE_FORMAT(p.waktu, '%Y-%m') BETWEEN ? AND ?
-            OR (p.status_bayar = 'Lunas' AND p.tanggal_bayar >= ? AND p.tanggal_bayar < DATE_ADD(?, INTERVAL 1 DAY)))"
+            OR EXISTS (SELECT 1 FROM riwayat_pembayaran_samiran r WHERE " . salamKunciPembayaranSql('p') . "
+                AND r.tanggal_bayar >= ? AND r.tanggal_bayar < DATE_ADD(?,INTERVAL 1 DAY))
+            OR (p.nominal_dibayar > 0 AND p.tanggal_bayar >= ? AND p.tanggal_bayar < DATE_ADD(?, INTERVAL 1 DAY)))"
         : "WHERE DATE_FORMAT(p.waktu, '%Y-%m') BETWEEN ? AND ?";
     $whereRiwayat = $filterTanggalBayar
         ? "WHERE (DATE_FORMAT(t.periode, '%Y-%m') BETWEEN ? AND ?
-            OR (t.status_bayar = 'Lunas' AND t.tanggal_bayar >= ? AND t.tanggal_bayar < DATE_ADD(?, INTERVAL 1 DAY)))"
+            OR EXISTS (SELECT 1 FROM riwayat_pembayaran_samiran r WHERE " . salamKunciPembayaranSql('t') . "
+                AND r.tanggal_bayar >= ? AND r.tanggal_bayar < DATE_ADD(?,INTERVAL 1 DAY))
+            OR (t.nominal_dibayar > 0 AND t.tanggal_bayar >= ? AND t.tanggal_bayar < DATE_ADD(?, INTERVAL 1 DAY)))"
         : "WHERE DATE_FORMAT(t.periode, '%Y-%m') BETWEEN ? AND ?";
 
     $union = "
@@ -604,6 +644,8 @@ function analitikLoadRecords(mysqli $koneksi, string $awal, string $akhir, array
             " . salamSqlNominalTagihanBerjalan() . " AS nominal_tagihan,
             COALESCE(p.nominal_dibayar, 0) AS nominal_dibayar,
             p.tanggal_bayar,
+            (SELECT JSON_ARRAYAGG(JSON_ARRAY(r.tanggal_bayar,r.nominal))
+             FROM riwayat_pembayaran_samiran r WHERE " . salamKunciPembayaranSql('p') . ") AS cicilan,
             COALESCE(p.langganan_selesai, LAST_DAY(p.waktu)) AS tanggal_jatuh_tempo,
             'berjalan' AS sumber_data
         FROM pelanggan_samiran p
@@ -626,6 +668,8 @@ function analitikLoadRecords(mysqli $koneksi, string $awal, string $akhir, array
             COALESCE(t.nominal_tagihan, 0) AS nominal_tagihan,
             COALESCE(t.nominal_dibayar, 0) AS nominal_dibayar,
             t.tanggal_bayar,
+            (SELECT JSON_ARRAYAGG(JSON_ARRAY(r.tanggal_bayar,r.nominal))
+             FROM riwayat_pembayaran_samiran r WHERE " . salamKunciPembayaranSql('t') . ") AS cicilan,
             COALESCE(t.tanggal_jatuh_tempo, LAST_DAY(t.periode)) AS tanggal_jatuh_tempo,
             'riwayat' AS sumber_data
         FROM tagihan_samiran t
@@ -637,8 +681,9 @@ function analitikLoadRecords(mysqli $koneksi, string $awal, string $akhir, array
     if ($filterTanggalBayar) {
         // Ambil periode tagihan pada bulan yang dipilih, ditambah tagihan lama
         // yang benar-benar dibayar pada tanggal terpilih.
-        $types = 'ssssssss';
-        $params = [$awal, $akhir, $tanggalAwal, $tanggalAkhir, $awal, $akhir, $tanggalAwal, $tanggalAkhir];
+        $types = 'ssssssssssss';
+        $args = [$awal,$akhir,$tanggalAwal,$tanggalAkhir,$tanggalAwal,$tanggalAkhir];
+        $params = array_merge($args,$args);
     } else {
         $types = 'ssss';
         $params = [$awal, $akhir, $awal, $akhir];
@@ -875,9 +920,9 @@ function analitikBuildRegionFinancialComparison(array $records): array
         }
 
         $regions[$key]['total_tagihan']++;
+        $regions[$key]['pendapatan'] += (float) ($row['penerimaan'] ?? $row['nominal_dibayar'] ?? 0);
         if (($row['status_bayar'] ?? '') === 'Lunas') {
             $regions[$key]['tagihan_lunas']++;
-            $regions[$key]['pendapatan'] += (float) ($row['nominal_dibayar'] ?? 0);
         } else {
             $regions[$key]['tagihan_belum']++;
             $regions[$key]['tunggakan'] += analitikSisaTagihan($row);
@@ -968,13 +1013,12 @@ function analitikBuild(mysqli $koneksi, string $awal, string $akhir, array $scop
             $nominalTagihan = max(0, (float) ($row['nominal_tagihan'] ?? 0));
             $nominalDibayar = max(0, (float) ($row['nominal_dibayar'] ?? 0));
             $trend[$periode]['kewajiban'] += $nominalTagihan;
-            $trend[$periode]['dibayar'] += $nominalDibayar;
+            $trend[$periode]['dibayar'] += ($row['penerimaan'] ?? $nominalDibayar);
         }
 
+        $totalPaid += (float) ($row['penerimaan'] ?? $row['nominal_dibayar'] ?? 0);
         if (($row['status_bayar'] ?? '') === 'Lunas') {
             $paidCount++;
-            $amount = (float) ($row['nominal_dibayar'] ?? 0);
-            $totalPaid += $amount;
             if (isset($trend[$periode])) {
                 $trend[$periode]['lunas']++;
             }

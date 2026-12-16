@@ -8,55 +8,43 @@ header('Content-Type: application/json; charset=utf-8');
 salamRequireLogin();
 
 $input = json_decode(file_get_contents('php://input'), true) ?: [];
-$id = (int) ($input['id'] ?? 0);
-$historyId = max(0, (int) ($input['history_id'] ?? 0));
-$status = (string) ($input['status'] ?? '');
-$periode = (string) ($input['periode'] ?? date('Y-m'));
-
-if ($id <= 0 || !preg_match('/^\d{4}-(0[1-9]|1[0-2])$/D', $periode) || !in_array($status, ['Lunas','Belum Lunas'], true)) {
-    echo json_encode(['success'=>false,'message'=>'Data status tidak valid.']);
-    exit;
+try {
+    mysqli_report(MYSQLI_REPORT_ERROR | MYSQLI_REPORT_STRICT);
+    if (!in_array($input['aksi'] ?? '', ['detail','bayar','batal'], true)
+        || empty($_SESSION['csrf_bayar']) || !hash_equals($_SESSION['csrf_bayar'], $input['csrf'] ?? '')) {
+        throw new DomainException('Muat ulang dashboard sebelum melanjutkan.');
+    }
+    $data = salamPembayaran($koneksi, $input, $_SESSION['username'] ?? '');
+    $config = salamConfigPembayaranBilling();
+    $template = salamTemplatePesanBilling('teks_resi', $config);
+    if (!str_contains($template, '{rincian}')) $template .= "\n{rincian}";
+    $data['ringkasan'] = '';
+    if ($data['tunggakan']) {
+        $lines = ["Sisa seluruh periode per ".date('d-m-Y')];
+        foreach ($data['tunggakan'] as $bill) {
+            $lines[] = '- '.salamBulananIndonesia($bill['periode'].'-01', false).': '.salamRupiah($bill['nominal'])
+                . ($bill['dibayar'] > 0 ? ' (sudah dibayar '.salamRupiah($bill['dibayar']).')' : '');
+        }
+        $lines[] = 'Total sisa sekarang: '.salamRupiah(array_sum(array_column($data['tunggakan'],'nominal')));
+        $data['ringkasan'] = implode("\n",$lines);
+    }
+    foreach ($data['riwayat'] as &$item) {
+        $detail = "Bukti pembayaran internet #".($item['id'] ?? 'lama')
+            ."\nID Pelanggan: ".$data['id_pelanggan']."\nPaket: ".$data['paket']
+            ."\nPeriode: ".salamBulananIndonesia($data['periode'].'-01', false)
+            ."\nTagihan: ".salamRupiah($item['tagihan'] ?? $data['tagihan'])
+            ."\nTanggal: ".($item['tanggal_bayar'] ?? '-')."\nPetugas: ".$item['petugas']
+            ."\nDiterima: ".salamRupiah($item['nominal'])."\nSisa saat transaksi: ".salamRupiah($item['sisa'])
+            ."\nStatus saat transaksi: ".($item['sisa'] > 0 ? 'Kurang Bayar' : 'Lunas');
+        $item['pesan'] = strtr($template, [
+            '{nama}'=>$data['nama'],'{layanan}'=>salamNamaLayananUntukAlamat($data['alamat'] ?? ''),
+            '{rincian}'=>$detail,
+        ]);
+    }
+    unset($item);
+    echo json_encode(['success'=>true]+$data, JSON_INVALID_UTF8_SUBSTITUTE);
+} catch (Throwable $e) {
+    if (!$e instanceof DomainException) error_log($e->getMessage());
+    echo json_encode(['success'=>false,'message'=>$e instanceof DomainException ? $e->getMessage()
+        : 'Pembayaran gagal atau sudah tercatat. Periksa riwayat sebelum mencoba lagi.']);
 }
-
-$data = salamFindTagihanPeriode($koneksi, $id, $periode, $historyId);
-if (!$data) {
-    echo json_encode(['success'=>false,'message'=>'Tagihan tidak ditemukan atau terdapat beberapa baris. Pilih kembali baris yang dimaksud dari Dashboard.']);
-    exit;
-}
-
-$ok = salamUpdateStatusTagihanPeriode($koneksi, $id, $periode, $status, $historyId);
-if (!$ok) {
-    echo json_encode(['success'=>false,'message'=>'Status pembayaran gagal diperbarui.']);
-    exit;
-}
-
-$updated = salamFindTagihanPeriode($koneksi, $id, $periode, $historyId);
-$response = ['success'=>true,'message'=>'Status pembayaran diperbarui.','receipt'=>[
-    'nama'=>$updated['nama'] ?? '-',
-    'id_pelanggan'=>$updated['id_pelanggan'] ?? '-',
-    'paket'=>$updated['paket'] ?? '-',
-    'periode'=>substr($periode, 0, 4) === '2025' || substr((string)($updated['waktu'] ?? ''), 0, 4) === '2025' ? 'Sisa Tagihan 2025 ? ' . $updated['waktu'] . ' ? #' . $updated['tagihan_riwayat_id'] : salamBulananIndonesia($updated['waktu'] ?? null, false),
-    'masa_aktif'=>salamBulananIndonesia($updated['langganan_selesai'] ?? null, true),
-    'tanggal_bayar'=>salamBulananIndonesia($updated['tanggal_bayar'] ?? null, true),
-    'nominal'=>salamRupiah($updated['nominal_dibayar'] ?? 0),
-    'nama_layanan'=>salamNamaLayananUntukAlamat($updated['alamat'] ?? ''),
-    'wilayah'=>salamNamaWilayahTampilan($updated['alamat'] ?? ''),
-    'periode_ym'=>$periode,
-    'history_id'=>$updated['tagihan_riwayat_id'] ?? null,
-]];
-$receipt = $response['receipt'];
-$config = salamConfigPembayaranBilling();
-$receiptDetails = "ID Pelanggan: {$receipt['id_pelanggan']}\n"
-    . "Paket: {$receipt['paket']}\n"
-    . "Periode Tagihan: {$receipt['periode']}\n"
-    . "Masa Aktif Sampai: {$receipt['masa_aktif']}\n"
-    . "Nominal Dibayar: {$receipt['nominal']}\n"
-    . "Tanggal Bayar: {$receipt['tanggal_bayar']}\n"
-    . "Status: {$status}";
-$response['receipt']['pesan'] = strtr(salamTemplatePesanBilling('teks_resi', $config), [
-    '{nama}' => $receipt['nama'],
-    '{layanan}' => $receipt['nama_layanan'],
-    '{rincian}' => $receiptDetails,
-]);
-$koneksi->close();
-echo json_encode($response);

@@ -134,9 +134,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['update'])) {
     }
     $periodeTagihan = trim((string) ($_POST['waktu'] ?? ''));
     $masaAktifSampai = trim((string) ($_POST['langganan_selesai'] ?? ''));
-    $statusBayar = ($_POST['status_bayar'] ?? 'Belum Lunas') === 'Lunas'
-        ? 'Lunas'
-        : 'Belum Lunas';
+    $statusBayar = $statusBayarTersimpan;
     $namaKtp = trim((string) ($_POST['nama_ktp'] ?? ''));
     $nik = preg_replace('/\s+/', '', trim((string) ($_POST['nik'] ?? ''))) ?? '';
     $merekRouter = (string) ($detail['merek_router'] ?? '');
@@ -171,11 +169,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['update'])) {
             }
             $koneksi->begin_transaction();
             try {
-                $lock = $koneksi->prepare('SELECT nominal_tagihan, status_bayar FROM tagihan_samiran WHERE id=? FOR UPDATE');
+                $lock = $koneksi->prepare('SELECT nominal_tagihan, nominal_dibayar, status_bayar FROM tagihan_samiran WHERE id=? FOR UPDATE');
                 $lock->execute([$historyId]);
                 $aktual = $lock->get_result()->fetch_assoc();
                 $lock->close();
-                if (!$aktual || $aktual['status_bayar'] !== $statusBayarTersimpan
+                if (!$aktual || ((float)$aktual['nominal_dibayar'] > 0 && $tagihanPeriode != $aktual['nominal_tagihan'])
+                    || $aktual['status_bayar'] !== $statusBayarTersimpan
                     || (float) $aktual['nominal_tagihan'] !== (float) $tagihanForm) {
                     throw new RuntimeException('Tagihan sudah berubah. Buka ulang formulir.');
                 }
@@ -277,6 +276,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['update'])) {
             }
             if ($paketBelumDiisi && (string) $nomorAktual['paket'] !== $paketTersimpan) {
                 throw new RuntimeException('Paket pelanggan sudah berubah. Buka ulang formulir.');
+            }
+            if (!$profilSaja && ((float)$nomorAktual['nominal_dibayar'] > 0 &&
+                ($tagihanPeriode != $nomorAktual['tagihan'] || $periodeTagihan !== $nomorAktual['waktu']))) {
+                throw new RuntimeException('Periode dan nominal yang sudah dibayar tidak dapat diubah.');
             }
             if (!$profilSaja && ($nomorAktual['waktu'] !== $data['waktu']
                 || $nomorAktual['status_bayar'] !== $statusBayarTersimpan
@@ -636,7 +639,7 @@ if ($canAccessAllWilayah && !$isHistorical) {
                     <div class="col">
                         <label class="small" for="edit-status-bayar">Status Bayar</label>
                         <input type="hidden" name="status_bayar_awal" value="<?= htmlspecialchars($statusBayarTersimpan); ?>">
-                        <select id="edit-status-bayar" name="status_bayar">
+                        <select id="edit-status-bayar" disabled title="Catat pembayaran melalui Dashboard">
                             <option value="Lunas" <?= ($data['status_bayar'] ?? '') === 'Lunas' ? 'selected' : ''; ?>>Lunas</option>
                             <option value="Belum Lunas" <?= ($data['status_bayar'] ?? '') !== 'Lunas' ? 'selected' : ''; ?>>Belum Lunas</option>
                         </select>

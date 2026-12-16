@@ -125,7 +125,7 @@ try {
                 $stmt->close();
             }
 
-            $summary = $koneksi->prepare("SELECT COUNT(*) AS jumlah, COALESCE(SUM(nominal_tagihan), 0) AS total
+            $summary = $koneksi->prepare("SELECT COUNT(*) AS jumlah, COALESCE(SUM(GREATEST(0,nominal_tagihan-COALESCE(nominal_dibayar,0))), 0) AS total
                 FROM tagihan_samiran
                 WHERE pelanggan_id=? AND periode>? AND periode<? AND status_bayar='Belum Lunas'");
             if (!$summary) throw new RuntimeException($koneksi->error);
