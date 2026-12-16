@@ -394,7 +394,7 @@ ob_start();
     $warna = $lunas ? 'badge-success' : ($partial ? 'badge-partial' : 'badge-danger');
 ?>
     <button type="button" class="badge status-billing <?= $warna ?>"
-        title="<?= $lunas ? 'Lihat atau koreksi pembayaran' : 'Masukkan nominal yang diterima' ?>"
+        title="<?= $lunas ? 'Lihat atau batalkan pembayaran' : 'Masukkan nominal yang diterima' ?>"
         onclick="<?= $lunas ? 'detailPembayaran' : 'inputPembayaran' ?>(<?= esc($args) ?>)"><?= $label ?></button>
 <?php endif; ?>
 </td>

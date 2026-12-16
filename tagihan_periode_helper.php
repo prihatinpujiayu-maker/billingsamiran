@@ -141,6 +141,7 @@ function salamListTunggakanPelanggan(mysqli $koneksi, int $pelangganId): array
         t.nominal_tagihan - COALESCE(t.nominal_dibayar, 0) AS nominal
         FROM tagihan_samiran t
         WHERE t.pelanggan_id=? AND t.status_bayar='Belum Lunas' AND {$scope}
+          AND (COALESCE(t.nomor_invoice,'') NOT LIKE 'ADV-%' OR t.periode <= (SELECT waktu FROM pelanggan_samiran WHERE id=t.pelanggan_id))
           AND t.nominal_tagihan > COALESCE(t.nominal_dibayar, 0)
           AND " . salamSqlRiwayatTanpaDuplikat() . "
         ORDER BY t.periode ASC");
@@ -173,6 +174,43 @@ function salamRiwayatBayar(mysqli $db, int $id, string $periode, int $arsip): ar
     return $stmt->get_result()->fetch_all(MYSQLI_ASSOC);
 }
 
+// Siapkan hanya satu periode berikutnya, tanpa memajukan siklus pelanggan.
+function salamOpsiMuka(mysqli $db, array $ref, array $detail): ?array
+{
+    if (!$detail['sisa'] || $ref['history_id'] || count($detail['tunggakan']) !== 1) return null;
+    $p = salamFindPelangganById($db,$ref['id']);
+    if (!$p || $p['status_pelanggan'] !== 'Aktif' || substr($p['waktu'],0,7) !== $ref['periode']) return null;
+    $next = salamBillingPeriodMonth($p['waktu'])->modify('+1 month')->format('Y-m');
+    $check = $db->prepare("SELECT id FROM tagihan_samiran WHERE pelanggan_id=? AND DATE_FORMAT(periode,'%Y-%m')=?");
+    $check->execute([$p['id'],$next]);
+    if ($check->get_result()->num_rows) return null;
+    $tarif = (float)$p['tarif_langganan'];
+    $diskon = $db->prepare("SELECT periode,nominal_diskon,sumber FROM diskon_pelanggan_samiran
+        WHERE pelanggan_id=? AND periode IN (?,?) FOR UPDATE");
+    $diskon->execute([$p['id'],$ref['periode'],$next]);
+    $rows = $diskon->get_result()->fetch_all(MYSQLI_ASSOC);
+    $map = array_column($rows,null,'periode');
+    if (count($rows)!==count($map)) return null;
+    $d = $map[$ref['periode']] ?? [];
+    $potongan = ($d['sumber'] ?? '')==='manual' ? (float)$d['nominal_diskon'] : 0;
+    if (isset($map[$next]) && (float)$map[$next]['nominal_diskon'] !== $potongan) return null;
+    $amount = round($tarif-$potongan,2);
+    return $amount > 0 ? ['periode'=>$next,'history_id'=>0,'nominal'=>$amount,'dibayar'=>0] : null;
+}
+
+function salamBuatTagihanMuka(mysqli $db, int $id, array $next): void
+{
+    $p = salamFindPelangganById($db,$id);
+    $date = $next['periode'].'-01';
+    $invoice = 'ADV-'.salamBillingInvoiceCode($p,$date);
+    $stmt = $db->prepare("INSERT INTO tagihan_samiran
+        (pelanggan_id,periode,id_pelanggan_snapshot,nama_snapshot,alamat_snapshot,paket_snapshot,
+         tarif_snapshot,nominal_tagihan,status_bayar,tanggal_jatuh_tempo,nomor_invoice)
+        VALUES (?,?,?,?,?,?,?,?,'Belum Lunas',?,?)");
+    $stmt->execute([$id,$date,$p['id_pelanggan'] ?? '',$p['nama'],$p['alamat'],$p['paket'],
+        $p['tarif_langganan'],$next['nominal'],salamBillingEndDate($p,$date),$invoice]);
+}
+
 function salamPembayaran(mysqli $db, array $input, string $petugas): array
 {
     $id = (int) ($input['id'] ?? 0);
@@ -185,91 +223,186 @@ function salamPembayaran(mysqli $db, array $input, string $petugas): array
     }
     $db->begin_transaction();
     try {
-        // Kunci master sebelum membaca periode agar tidak berlomba dengan pergantian bulan.
-        $lock = $db->prepare('SELECT id FROM pelanggan_samiran WHERE id=? FOR UPDATE');
-        $lock->execute([$id]);
-        $lock->store_result();
-        $lock->close();
-        $lock = $db->prepare("SELECT id FROM tagihan_samiran WHERE pelanggan_id=?
-            AND periode >= ? AND periode < DATE_ADD(?, INTERVAL 1 MONTH) FOR UPDATE");
-        $lock->execute([$id, $periode.'-01', $periode.'-01']);
-        $lock->store_result();
-        $lock->close();
-        $lama = substr($periode, 0, 4) === '2025';
-        $row = salamFindTagihanPeriode($db, $id, $periode, $lama ? $history : 0);
-        if (!$row || ($history && (int)$row['tagihan_riwayat_id'] !== $history)) {
-            throw new DomainException('Tagihan tidak tersedia. Muat ulang dashboard.');
+        foreach (['SELECT id FROM pelanggan_samiran WHERE id=? FOR UPDATE',
+                  'SELECT id FROM tagihan_samiran WHERE pelanggan_id=? FOR UPDATE'] as $sql) {
+            $lock = $db->prepare($sql);
+            $lock->execute([$id]);
+            $lock->store_result();
+            $lock->close();
         }
-        $arsip = $lama ? (int)$row['tagihan_riwayat_id'] : 0;
-        $items = salamRiwayatBayar($db, $id, $periode, $arsip);
-        $total = (float)$row['nominal_tagihan_asli'];
-        $paid = (float)$row['nominal_dibayar'];
-        $left = $row['status_bayar'] === 'Lunas' ? 0 : max(0, round($total - $paid, 2));
-        // Sebagian arsip lama menyimpan nol setelah lunas.
-        if (!$total && $row['status_bayar'] === 'Lunas') $total = $paid;
-        if ($bayar || $batal) {
-            $amount = $input['nominal'] ?? null;
-            $token = $input['token'] ?? '';
-            if ($bayar && (!is_int($amount) || $amount <= 0 || $amount > $left || !preg_match('/^[a-f0-9]{64}$/D', $token))) {
-                throw new DomainException('Nominal harus berupa rupiah positif dan tidak melebihi sisa tagihan.');
+        $waktu = $db->query('SELECT NOW()')->fetch_row()[0];
+        $ref = ['id'=>$id,'periode'=>$periode,'history_id'=>$history];
+        $detail = salamProsesPeriode($db,$ref,$petugas,$waktu);
+        $muka = salamOpsiMuka($db,$ref,$detail);
+        if ($bayar && (!empty($input['gabung']) || !empty($input['muka']))) {
+            $remaining = $input['nominal'] ?? 0;
+            if (!is_int($remaining) || $remaining <= 0 || !$detail['sisa']) {
+                throw new DomainException('Periksa nominal dan sisa tagihan.');
             }
-            if (($input['sisa'] ?? null) != $left || ($input['dibayar'] ?? null) != $paid || !$petugas) {
-                throw new DomainException('Data berubah. Muat ulang sebelum membayar.');
+            $bills = array_filter($detail['tunggakan'],fn($b)=>$b['periode'] < $periode);
+            if (isset($input['pilihan'])) {
+                $bills = array_filter($bills,fn($b)=>in_array($b['periode'].'/'.$b['history_id'],$input['pilihan'],true));
             }
-            if ($items && (float)end($items)['sisa'] != $left) {
-                throw new DomainException('Saldo berbeda dari riwayat. Periksa tagihan terlebih dahulu.');
+            $bills[] = $ref + ['nominal'=>$detail['sisa'],'dibayar'=>$detail['dibayar']];
+            if (!empty($input['muka'])) {
+                if (!$muka || $remaining <= $detail['sisa']) throw new DomainException('Periksa tagihan bulan depan.');
+                $bills[] = $muka;
             }
-            $last = $items ? end($items) : null;
-            if ($batal && ($paid <= 0 || (int)($input['transaksi'] ?? -1) !== (int)($last['id'] ?? 0)
-                || ($input['tanggal'] ?? '') !== ($last['tanggal_bayar'] ?? $row['tanggal_bayar'])
-                || (float)($input['nominal'] ?? 0) !== (float)($last['nominal'] ?? $paid))) {
-                throw new DomainException('Transaksi sudah berubah. Periksa ulang riwayat pembayaran.');
+            $plan = [];
+            foreach ($bills as $bill) {
+                if (!$remaining) break;
+                $part = min($remaining,(int)$bill['nominal']);
+                if ($part <= 0) throw new DomainException('Periksa saldo tagihan.');
+                $plan[] = ['periode'=>$bill['periode'],'history_id'=>(int)$bill['history_id'],
+                    'sisa'=>(float)$bill['nominal'],'dibayar'=>(float)$bill['dibayar'],'nominal'=>$part];
+                $remaining -= $part;
             }
-            $insert = $db->prepare('INSERT INTO riwayat_pembayaran_samiran
-                (pelanggan_id,periode,arsip_id,token,petugas,nominal,tagihan,sisa,tanggal_bayar)
-                VALUES (?,?,?,?,?,?,?,?,COALESCE(?,NOW()))');
-            if (!$items && $paid > 0) {
-                if (!$row['tanggal_bayar']) throw new DomainException('Periksa tanggal pembayaran lama terlebih dahulu.');
-                $insert->execute([$id,$periode,$arsip,bin2hex(random_bytes(32)),'Data lama',$paid,$total,$left,$row['tanggal_bayar']]);
+            if ($remaining || $plan != ($input['alokasi'] ?? null)) {
+                throw new DomainException('Pembagian berubah. Buka ulang tagihan dan periksa nominal.');
             }
-            if ($batal) {
-                // Simpan jejak koreksi. Hanya transaksi aktif terakhir yang dapat dibatalkan.
-                $transaksi = $last['id'] ?? $insert->insert_id;
-                $void = $db->prepare('INSERT INTO pembatalan_pembayaran_samiran (transaksi_id,petugas) VALUES (?,?)');
-                $void->execute([$transaksi,$petugas]);
-                $paid = round($paid - (float)($last['nominal'] ?? $paid), 2);
-                $left = round($total - $paid, 2);
-            } else {
-                $left = round($left - $amount, 2);
-                $paid += $amount;
-                $insert->execute([$id,$periode,$arsip,$token,$petugas,$amount,$total,$left,null]);
+            if (!empty($input['muka'])) salamBuatTagihanMuka($db,$id,$muka);
+            $ids = [];
+            foreach ($plan as $index=>$part) {
+                $payment = $part + ['id'=>$id,'aksi'=>'bayar','token'=>$index ? bin2hex(random_bytes(32)) : ($input['token'] ?? '')];
+                $result = salamProsesPeriode($db,$payment,$petugas,$waktu);
+                $ids[] = end($result['riwayat'])['id'];
             }
-            $items = salamRiwayatBayar($db, $id, $periode, $arsip);
-            $date = $items ? end($items)['tanggal_bayar'] : null;
-            $status = $left > 0 ? 'Belum Lunas' : 'Lunas';
-            $table = $row['sumber_data'] === 'berjalan' ? 'pelanggan_samiran' : 'tagihan_samiran';
-            $column = $table === 'pelanggan_samiran' ? 'tagihan' : 'nominal_tagihan';
-            $update = $db->prepare("UPDATE $table SET $column=?, nominal_dibayar=?, tanggal_bayar=?, status_bayar=? WHERE id=?");
-            $update->execute([$total,$paid ?: null,$date,$status,$row['tagihan_riwayat_id'] ?? $id]);
-            if ($update->affected_rows !== 1) throw new RuntimeException('Update gagal');
-            // Beberapa pelanggan nonaktif sudah memiliki arsip periode berjalan.
-            if ($table === 'pelanggan_samiran') {
-                $sync = $db->prepare("UPDATE tagihan_samiran SET nominal_dibayar=?, tanggal_bayar=?, status_bayar=?
-                    WHERE pelanggan_id=? AND periode=?");
-                $sync->execute([$paid ?: null,$date,$status,$id,$periode.'-01']);
+            if (count($ids)>1) {
+                $link = $db->prepare('INSERT INTO alokasi_pembayaran_samiran (transaksi_id,resi_id) VALUES (?,?)');
+                foreach ($ids as $key) $link->execute([$key,$ids[0]]);
             }
+            $detail = salamProsesPeriode($db,$ref,$petugas,$waktu);
+            $detail['alokasi'] = $plan;
+        } elseif ($batal) {
+            $last = end($detail['riwayat']);
+            $group = salamAlokasiResi($db,$id,(int)($last['id'] ?? 0));
+            if ($group && (int)($input['resi_id'] ?? 0) !== (int)$group[0]['id']) {
+                throw new DomainException('Periksa semua periode pada resi sebelum membatalkan.');
+            }
+            salamProsesPeriode($db,$input,$petugas,$waktu);
+            foreach ($group as $part) {
+                if ($part['id']==$last['id']) continue;
+                $other = ['id'=>$id,'periode'=>$part['periode'],'history_id'=>$part['arsip_id']];
+                $state = salamProsesPeriode($db,$other,$petugas,$waktu);
+                if ((end($state['riwayat'])['id'] ?? null) != $part['id']) {
+                    throw new DomainException('Ada pembayaran lebih baru untuk '.$part['periode'].'. Batalkan pembayaran tersebut dahulu.');
+                }
+                salamProsesPeriode($db,$other + ['aksi'=>'batal','transaksi'=>$part['id'],'nominal'=>$part['nominal'],
+                    'tanggal'=>$part['tanggal_bayar'],'dibayar'=>$state['dibayar'],'sisa'=>$state['sisa']],$petugas,$waktu);
+            }
+            // Hanya hapus baris sementara yang seluruh uang mukanya sudah dibatalkan.
+            foreach ($group as $part) {
+                $clear = $db->prepare("DELETE t FROM tagihan_samiran t JOIN pelanggan_samiran p ON p.id=t.pelanggan_id
+                    WHERE p.id=? AND t.periode=? AND t.periode>p.waktu AND t.nomor_invoice LIKE 'ADV-%'
+                    AND t.nominal_dibayar IS NULL AND t.status_bayar='Belum Lunas'");
+                $clear->execute([$id,$part['periode'].'-01']);
+            }
+            $detail = salamProsesPeriode($db,$ref,$petugas,$waktu);
+        } elseif ($bayar) {
+            $detail = salamProsesPeriode($db,$input,$petugas,$waktu);
         }
-        if (!$items && $paid > 0) {
-            $items[] = ['id'=>null,'tanggal_bayar'=>$row['tanggal_bayar'],'petugas'=>'Data lama','nominal'=>$paid,'sisa'=>$left];
+        $detail['berikutnya'] = !$bayar && !$batal ? $muka : null;
+        foreach ($detail['riwayat'] as &$item) {
+            $item['alokasi'] = salamAlokasiResi($db,$id,(int)$item['id']);
         }
-        $outstanding = salamListTunggakanPelanggan($db, $id);
+        unset($item);
         $db->commit();
-        return ['nama'=>$row['nama'],'alamat'=>$row['alamat'],'id_pelanggan'=>$row['id_pelanggan'],
-            'paket'=>$row['paket'],'tunggakan'=>$outstanding,'periode'=>$periode,'tagihan'=>$total,'dibayar'=>$paid,'sisa'=>$left,
-            'status'=>$left > 0 ? ($paid > 0 ? 'Kurang Bayar' : 'Belum Bayar') : ($total > 0 ? 'Lunas' : 'Tanpa tagihan'),
-            'riwayat'=>$items,'token'=>bin2hex(random_bytes(32))];
+        return $detail;
     } catch (Throwable $e) {
         $db->rollback();
         throw $e;
     }
+}
+
+function salamAlokasiResi(mysqli $db, int $id, int $transaksi): array
+{
+    if (!$transaksi) return [];
+    $stmt = $db->prepare('SELECT r.id,r.periode,r.arsip_id,r.nominal,r.sisa,r.tanggal_bayar
+        FROM alokasi_pembayaran_samiran a JOIN alokasi_pembayaran_samiran b ON a.resi_id=b.resi_id
+        JOIN riwayat_pembayaran_samiran r ON r.id=b.transaksi_id
+        WHERE a.transaksi_id=? AND r.pelanggan_id=? ORDER BY r.id');
+    $stmt->execute([$transaksi,$id]);
+    return $stmt->get_result()->fetch_all(MYSQLI_ASSOC);
+}
+
+// Hanya dipanggil dalam transaksi setelah semua tagihan pelanggan dikunci.
+function salamProsesPeriode(mysqli $db, array $input, string $petugas, string $waktu): array
+{
+    $id = (int)$input['id'];
+    $periode = $input['periode'];
+    $history = (int)($input['history_id'] ?? 0);
+    $bayar = ($input['aksi'] ?? '') === 'bayar';
+    $batal = ($input['aksi'] ?? '') === 'batal';
+    $lama = substr($periode, 0, 4) === '2025';
+    $row = salamFindTagihanPeriode($db, $id, $periode, $lama ? $history : 0);
+    if (!$row || ($history && (int)$row['tagihan_riwayat_id'] !== $history)) {
+        throw new DomainException('Tagihan tidak tersedia. Muat ulang dashboard.');
+    }
+    $arsip = $lama ? (int)$row['tagihan_riwayat_id'] : 0;
+    $items = salamRiwayatBayar($db, $id, $periode, $arsip);
+    $total = (float)$row['nominal_tagihan_asli'];
+    $paid = (float)$row['nominal_dibayar'];
+    $left = $row['status_bayar'] === 'Lunas' ? 0 : max(0, round($total - $paid, 2));
+    // Sebagian arsip lama menyimpan nol setelah lunas.
+    if (!$total && $row['status_bayar'] === 'Lunas') $total = $paid;
+    if ($bayar || $batal) {
+        $amount = $input['nominal'] ?? null;
+        $token = $input['token'] ?? '';
+        if ($bayar && (!is_int($amount) || $amount <= 0 || $amount > $left || !preg_match('/^[a-f0-9]{64}$/D', $token))) {
+            throw new DomainException('Nominal harus berupa rupiah positif dan tidak melebihi sisa tagihan.');
+        }
+        if (($input['sisa'] ?? null) != $left || ($input['dibayar'] ?? null) != $paid || !$petugas) {
+            throw new DomainException('Data berubah. Muat ulang sebelum membayar.');
+        }
+        if ($items && (float)end($items)['sisa'] != $left) {
+            throw new DomainException('Saldo berbeda dari riwayat. Periksa tagihan terlebih dahulu.');
+        }
+        $last = $items ? end($items) : null;
+        if ($batal && ($paid <= 0 || (int)($input['transaksi'] ?? -1) !== (int)($last['id'] ?? 0)
+            || ($input['tanggal'] ?? '') !== ($last['tanggal_bayar'] ?? $row['tanggal_bayar'])
+            || (float)($input['nominal'] ?? 0) !== (float)($last['nominal'] ?? $paid))) {
+            throw new DomainException('Transaksi sudah berubah. Periksa ulang riwayat pembayaran.');
+        }
+        $insert = $db->prepare('INSERT INTO riwayat_pembayaran_samiran
+            (pelanggan_id,periode,arsip_id,token,petugas,nominal,tagihan,sisa,tanggal_bayar)
+            VALUES (?,?,?,?,?,?,?,?,COALESCE(?,NOW()))');
+        if (!$items && $paid > 0) {
+            if (!$row['tanggal_bayar']) throw new DomainException('Periksa tanggal pembayaran lama terlebih dahulu.');
+            $insert->execute([$id,$periode,$arsip,bin2hex(random_bytes(32)),'Data lama',$paid,$total,$left,$row['tanggal_bayar']]);
+        }
+        if ($batal) {
+            // Simpan jejak koreksi. Hanya transaksi aktif terakhir yang dapat dibatalkan.
+            $transaksi = $last['id'] ?? $insert->insert_id;
+            $void = $db->prepare('INSERT INTO pembatalan_pembayaran_samiran (transaksi_id,petugas) VALUES (?,?)');
+            $void->execute([$transaksi,$petugas]);
+            $paid = round($paid - (float)($last['nominal'] ?? $paid), 2);
+            $left = round($total - $paid, 2);
+        } else {
+            $left = round($left - $amount, 2);
+            $paid += $amount;
+            $insert->execute([$id,$periode,$arsip,$token,$petugas,$amount,$total,$left,$waktu]);
+        }
+        $items = salamRiwayatBayar($db, $id, $periode, $arsip);
+        $date = $items ? end($items)['tanggal_bayar'] : null;
+        $status = $left > 0 ? 'Belum Lunas' : 'Lunas';
+        $table = $row['sumber_data'] === 'berjalan' ? 'pelanggan_samiran' : 'tagihan_samiran';
+        $column = $table === 'pelanggan_samiran' ? 'tagihan' : 'nominal_tagihan';
+        $update = $db->prepare("UPDATE $table SET $column=?, nominal_dibayar=?, tanggal_bayar=?, status_bayar=? WHERE id=?");
+        $update->execute([$total,$paid ?: null,$date,$status,$row['tagihan_riwayat_id'] ?? $id]);
+        if ($update->affected_rows !== 1) throw new RuntimeException('Update gagal');
+        // Beberapa pelanggan nonaktif sudah memiliki arsip periode berjalan.
+        if ($table === 'pelanggan_samiran') {
+            $sync = $db->prepare("UPDATE tagihan_samiran SET nominal_dibayar=?, tanggal_bayar=?, status_bayar=?
+                WHERE pelanggan_id=? AND periode=?");
+            $sync->execute([$paid ?: null,$date,$status,$id,$periode.'-01']);
+        }
+    }
+    if (!$items && $paid > 0) {
+        $items[] = ['id'=>null,'tanggal_bayar'=>$row['tanggal_bayar'],'petugas'=>'Data lama','nominal'=>$paid,'sisa'=>$left];
+    }
+    $outstanding = salamListTunggakanPelanggan($db, $id);
+    return ['nama'=>$row['nama'],'alamat'=>$row['alamat'],'id_pelanggan'=>$row['id_pelanggan'],
+        'paket'=>$row['paket'],'tunggakan'=>$outstanding,'periode'=>$periode,'tagihan'=>$total,'dibayar'=>$paid,'sisa'=>$left,
+        'status'=>$left > 0 ? ($paid > 0 ? 'Kurang Bayar' : 'Belum Bayar') : ($total > 0 ? 'Lunas' : 'Tanpa tagihan'),
+        'riwayat'=>$items,'token'=>bin2hex(random_bytes(32))];
 }

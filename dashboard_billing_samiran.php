@@ -2842,13 +2842,18 @@ body.mode-biaya-instalasi #biaya-instalasi {
         }
         .badge-partial { background:#b45309 }
         .rekap-cicilan { font-size:14px; line-height:1.5; color:#334155; text-align:left }
+        .rekap-cicilan .judul-periode { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:6px; margin-bottom:6px; font-size:15px }
+        .judul-periode strong { color:#9a3412; background:#ffedd5; padding:2px 9px; border-radius:20px; font-size:12px }
+        .lunas .judul-periode strong { color:#166534; background:#dcfce7 }
+        .rekap-cicilan .keterangan { margin:6px 0 0; font-size:13px; color:#475569 }
+        .rekap-cicilan .subjudul, .riwayat-bayar .subjudul { display:block; margin:16px 0 4px; color:#1e293b; font-weight:700; font-size:14px }
         .rekap-cicilan .pasangan { display:flex; justify-content:space-between; gap:12px; align-items:baseline; padding:3px 0 }
         .rekap-cicilan .pasangan b { white-space:nowrap; font-variant-numeric:tabular-nums }
         .rekap-cicilan .periode-aktif { padding:12px 14px; border-radius:10px; background:#fff7ed }
         .rekap-cicilan .periode-aktif.lunas { background:#f0fdf4 }
         .rekap-cicilan .sisa-aktif { color:#9a3412; border-top:1px solid #fed7aa; margin-top:6px; padding-top:8px; font-weight:700 }
         .rekap-cicilan .terima { color:#047857 }
-        .rekap-cicilan .sebelum { margin-top:14px; max-height:145px; overflow:auto; padding:0 4px }
+        .rekap-cicilan .sebelum { margin-top:4px; max-height:145px; overflow:auto; padding:0 4px }
         .rekap-cicilan small { display:block; font-size:12px; color:#64748b }
         .rekap-cicilan .jumlah { margin-top:8px; border-top:1px solid #e2e8f0; padding:8px 4px 0; font-weight:600 }
         .riwayat-bayar { text-align:left; font-size:14px; line-height:1.5 }
@@ -2858,9 +2863,73 @@ body.mode-biaya-instalasi #biaya-instalasi {
         .riwayat-bayar .masuk { color:#047857; white-space:nowrap }
         .bayar-form { text-align:left; font-size:15px }
         .bayar-form .bayar-row { display:flex; justify-content:space-between; margin:8px 0 }
-        .bayar-form input { width:100%; box-sizing:border-box; border:1px solid #94a3b8; padding:12px;
+        .bayar-form details { margin-top:10px; padding:10px 12px; background:#f8fafc; border-radius:9px }
+        .bayar-form summary { color:#0369a1; cursor:pointer; font-weight:600 }
+        .bayar-form input[type=checkbox] { accent-color:#0369a1; width:16px; height:16px; vertical-align:middle }
+        .bayar-form label { cursor:pointer }
+        .bayar-form #bayar-sisa { margin-top:8px; line-height:1.5 }
+        .bayar-form #bayar-rp { width:100%; box-sizing:border-box; border:1px solid #94a3b8; padding:12px;
             font:inherit; font-size:18px; border-radius:8px; margin:8px 0 }
         .bayar-form button { color:#0369a1; background:none; border:0; cursor:pointer; font-weight:bold }
+        /* Ringkasan pelanggan, terpisah dari kartu biaya instalasi. */
+        .stats-cards.billing-summary {
+            grid-template-columns:repeat(7,minmax(0,1fr)) !important;
+            gap:clamp(6px, .8vw, 12px) !important;
+            margin-bottom:16px !important;
+        }
+        .billing-summary .stat-card {
+            min-width:0;
+            min-height:76px !important;
+            padding:10px 8px !important;
+            gap:clamp(6px,.7vw,12px) !important;
+            justify-content:center;
+            border-radius:11px;
+            box-shadow:0 2px 7px rgba(31,41,55,.06);
+        }
+        .billing-summary .stat-card .icon {
+            width:clamp(30px,2.6vw,40px);
+            aspect-ratio:1;
+            flex:none;
+            font-size:16px !important;
+            padding:0 !important;
+        }
+        .billing-summary h3 {
+            font-size:clamp(19px,1.6vw,24px) !important;
+            line-height:1.15;
+            font-variant-numeric:tabular-nums;
+        }
+        .billing-summary .stat-card p {
+            margin:3px 0 0;
+            font-size:12px;
+            line-height:1.25;
+            color:#526173;
+        }
+        .billing-summary .stat-card:is(:hover,.active-filter) { transform:translateY(-1px) }
+        .billing-summary .stat-card.active-filter {
+            border-color:var(--primary);
+            box-shadow:0 0 0 1px var(--primary);
+        }
+        @media (max-width:1199px) {
+            .billing-summary .stat-card {
+                display:grid;
+                grid-template-columns:auto auto;
+                gap:5px 7px !important;
+                align-content:center;
+            }
+            .billing-summary .stat-info { display:contents }
+            .billing-summary .stat-card p { grid-column:1/-1; text-align:center; margin:0 }
+        }
+        @media (max-width:820px) {
+            .stats-cards.billing-summary { grid-template-columns:repeat(4,minmax(0,1fr)) !important }
+            .billing-summary .stat-card:first-child { grid-row:span 2 }
+        }
+        @media (max-width:520px) {
+            .stats-cards.billing-summary { grid-template-columns:repeat(2,minmax(0,1fr)) !important }
+            .billing-summary .stat-card:first-child { grid-row:auto; grid-column:1/-1 }
+            .billing-summary .stat-card { display:flex; min-height:58px !important; padding:7px !important }
+            .billing-summary .stat-info { display:block }
+            .billing-summary .stat-card p { text-align:left }
+        }
     </style>
     <link rel="stylesheet" href="biaya_instalasi_form.css">
 </head>
@@ -2916,40 +2985,40 @@ body.mode-biaya-instalasi #biaya-instalasi {
 
     <div class="container">
 
-        <div class="stats-cards">
+        <div class="stats-cards billing-summary">
             <div class="stat-card" data-filter="all" onclick="filterByStatus('all')">
                 <div class="icon bg-primary"><i class="fas fa-users"></i></div>
                 <div class="stat-info">
                     <h3 id="total-pelanggan">...</h3>
-                    <p>Total Pelanggan</p>
+                    <p>Total</p>
                 </div>
             </div>
             <div class="stat-card" data-filter="aktif" onclick="filterByStatus('aktif')">
                 <div class="icon bg-active"><i class="fas fa-user-check"></i></div>
                 <div class="stat-info">
                     <h3 id="pelanggan-aktif">...</h3>
-                    <p>Pelanggan Aktif</p>
+                    <p>Aktif</p>
                 </div>
             </div>
             <div class="stat-card" data-filter="tidak aktif" onclick="filterByStatus('tidak aktif')">
                 <div class="icon bg-inactive"><i class="fas fa-user-slash"></i></div>
                 <div class="stat-info">
                     <h3 id="pelanggan-tidak-aktif">...</h3>
-                    <p>Pelanggan Tidak Aktif</p>
+                    <p>Tidak Aktif</p>
                 </div>
             </div>
             <div class="stat-card" data-filter="lunas" onclick="filterByStatus('lunas')">
                 <div class="icon bg-success"><i class="fas fa-check-circle"></i></div>
                 <div class="stat-info">
                     <h3 id="tagihan-lunas">...</h3>
-                    <p id="label-lunas-periode">Lunas Bulan Ini</p>
+                    <p id="label-lunas-periode">Lunas</p>
                 </div>
             </div>
             <div class="stat-card" data-filter="belum lunas" onclick="filterByStatus('belum lunas')">
                 <div class="icon bg-danger"><i class="fas fa-clock"></i></div>
                 <div class="stat-info">
                     <h3 id="tagihan-belum-lunas">...</h3>
-                    <p id="label-belum-lunas-periode">Belum Bayar Bulan Ini</p>
+                    <p id="label-belum-lunas-periode">Belum Bayar</p>
                 </div>
             </div>
             <div class="stat-card" data-filter="kurang bayar" onclick="filterByStatus('kurang bayar')">
@@ -2960,7 +3029,7 @@ body.mode-biaya-instalasi #biaya-instalasi {
                 <div class="icon" style="background: linear-gradient(135deg, #8e44ad, #9b59b6);"><i class="fas fa-tags"></i></div>
                 <div class="stat-info">
                     <h3 id="total-diskon" style="color: #6b21a8;">...</h3>
-                    <p>Pelanggan Diskon</p>
+                    <p>Diskon</p>
                 </div>
             </div>
         </div>
@@ -3837,55 +3906,100 @@ window.pulihkanBiayaInstalasi = async function(id) {
             const periode = bulan(data.periode);
             const sebelumnya = data.tunggakan.filter(item => item.periode < data.periode);
             let html = '<div class="rekap-cicilan"><div class="periode-aktif '+(data.sisa ? '' : 'lunas')+'">';
-            html += baris('Tagihan '+periode, data.tagihan);
+            html += '<div class="judul-periode"><b>'+periode+'</b><strong>'+
+                (data.sisa ? 'Kurang Bayar' : 'Lunas')+'</strong></div>';
+            html += baris('Nilai tagihan', data.tagihan);
             if (!detail) {
                 for (const item of data.riwayat) {
                     html += baris('Dibayar '+hari(item.tanggal_bayar),item.nominal,'terima');
                 }
             }
             if (detail || data.riwayat.length > 1) html += baris('Total dibayar',data.dibayar,'terima');
-            html += baris('Sisa '+periode,data.sisa,data.sisa ? 'sisa-aktif' : 'terima')+'</div>';
-            if (sebelumnya.length) {
+            if (data.sisa) html += baris('Sisa periode ini',data.sisa,'sisa-aktif');
+            html += '</div>';
+            if (detail && sebelumnya.length) {
                 let jumlah = Number(data.sisa);
-                html += '<div class="sebelum"><small>Tunggakan sebelumnya</small>';
+                html += '<div class="subjudul">Tunggakan bulan sebelumnya</div><div class="sebelum">';
                 for (const item of sebelumnya) {
                     jumlah += Number(item.nominal);
                     html += baris(bulan(item.periode),item.nominal);
                     if (item.dibayar > 0) html += '<small>Sudah dibayar '+uang(item.dibayar)+
                         ' &middot; Terakhir '+hari(item.tanggal_bayar)+'</small>';
                 }
-                html += '</div>'+baris('Total sisa sampai '+periode,jumlah,'jumlah');
+                html += '</div>'+baris(data.sisa ? 'Total yang masih perlu dibayar' : 'Total tunggakan lama',jumlah,'jumlah');
+                html += '<p class="keterangan">'+(data.sisa
+                    ? 'Termasuk sisa '+periode+' sebesar '+uang(data.sisa)+'.'
+                    : 'Tagihan '+periode+' sudah lunas. Yang tersisa hanya tunggakan dari bulan sebelumnya.')+'</p>';
             }
             return html+'</div>';
+        }
+
+        function tanggalPembayaran(waktu) {
+            if (!waktu) return 'Tanggal tidak tercatat';
+            const [hari,jam] = waktu.split(' ');
+            const date = new Date(hari+'T00:00:00');
+            if (Number.isNaN(date.getTime())) return hari;
+            return date.toLocaleDateString('id-ID',{day:'numeric',month:'long',year:'numeric'})
+                + (jam && jam !== '00:00:00' ? ' / '+jam.slice(0,5)+' WIB' : '');
+        }
+
+        async function konfirmasiKoreksi(ref,data) {
+            const last = data.riwayat.at(-1);
+            if (!last) return Swal.fire('Belum ada pembayaran','Muat ulang data tagihan.','info');
+            const bulan = new Date(ref.periode+'-01T00:00:00').toLocaleDateString('id-ID',{month:'long',year:'numeric'});
+            const uang = n => 'Rp' + Number(n).toLocaleString('id-ID');
+            const sisa = Number(data.sisa) + Number(last.nominal);
+            const status = data.riwayat.length > 1 ? 'Kurang Bayar' : 'Belum Bayar';
+            const grup = last.alokasi || [];
+            const confirm = await Swal.fire({
+                titleText:grup.length ? 'Batalkan seluruh pembayaran?' : 'Batalkan pembayaran terakhir?',
+                text:grup.length ? 'Seluruh pembayaran '+uang(grup.reduce((n,b)=>n+Number(b.nominal),0))+
+                    ' untuk '+data.nama+' akan dibatalkan. '+grup.map(b=>periodeLabelDashboard(b.periode)+' '+uang(b.nominal)).join(', ')+'.' :
+                    data.nama+' / '+bulan+'. Pembayaran '+uang(last.nominal)+' pada '+tanggalPembayaran(last.tanggal_bayar)+
+                    ' akan dibatalkan. Status menjadi '+status+' dengan sisa '+uang(sisa)+'.',
+                showCancelButton:true, cancelButtonText:'Kembali', focusCancel:true,
+                confirmButtonText:'Ya, batalkan', confirmButtonColor:'#b91c1c',
+                showLoaderOnConfirm:true, allowOutsideClick:()=>!Swal.isLoading(),
+                preConfirm:async () => {
+                    try {
+                        return await transaksiBilling({...ref,aksi:'batal',resi_id:grup[0]?.id,transaksi:last.id || 0,
+                            nominal:Number(last.nominal),tanggal:last.tanggal_bayar,sisa:data.sisa,dibayar:data.dibayar});
+                    } catch(e) { Swal.showValidationMessage(e.message); return false; }
+                }
+            });
+            if (confirm.isConfirmed) {
+                loadData(currentPage,currentSearch,currentFilter);
+                loadStats();
+                Swal.fire({toast:true,position:'top-end',icon:'success',timer:2600,showConfirmButton:false,
+                    titleText:'Pembayaran dibatalkan. Sisa '+uang(confirm.value.sisa)});
+            }
         }
 
         async function detailPembayaran(id, periode, history_id) {
             const ref = {id, periode, history_id};
             const uang = n => 'Rp' + Number(n).toLocaleString('id-ID');
-            const tanggal = waktu => {
-                if (!waktu) return 'Tanggal tidak tercatat';
-                const [hari,jam] = waktu.split(' ');
-                const date = new Date(hari+'T00:00:00');
-                if (Number.isNaN(date.getTime())) return hari;
-                return date.toLocaleDateString('id-ID',{day:'numeric',month:'long',year:'numeric'})
-                    + (jam && jam !== '00:00:00' ? ' / '+jam.slice(0,5)+' WIB' : '');
-            };
             try {
                 const data = await transaksiBilling({...ref,aksi:'detail'});
-                const last = data.riwayat.at(-1);
-                if (!last) return Swal.fire('Belum ada pembayaran','Muat ulang data tagihan.','info');
+                if (!data.riwayat.length) return Swal.fire('Belum ada pembayaran','Muat ulang data tagihan.','info');
                 const bulan = new Date(periode+'-01T00:00:00').toLocaleDateString('id-ID',{month:'long',year:'numeric'});
                 const panel = document.createElement('div');
                 panel.className = 'riwayat-bayar';
                 panel.innerHTML = ringkasanCicilan(data, true) +
-                    '<small style="margin-top:16px">Pembayaran untuk '+bulan+'</small>';
+                    '<div class="subjudul">Riwayat pembayaran '+bulan+'</div>';
                 for (const item of [...data.riwayat].reverse()) {
                     const row = document.createElement('div');
                     row.className = 'baris transaksi';
                     const info = document.createElement('div');
-                    info.textContent = tanggal(item.tanggal_bayar);
+                    const jenis = Number(item.sisa) === 0
+                        ? (data.riwayat.length > 1 ? 'Pelunasan' : 'Bayar penuh')
+                        : 'Cicilan';
+                    const label = document.createElement('b');
+                    label.textContent = jenis;
+                    const waktu = document.createElement('small');
+                    waktu.textContent = tanggalPembayaran(item.tanggal_bayar);
+                    info.append(label,waktu);
                     const admin = document.createElement('small');
-                    admin.textContent = item.petugas;
+                    admin.textContent = item.petugas === 'Data lama' ? 'Data lama' : 'Dicatat oleh '+item.petugas;
                     info.append(admin);
                     const amount = document.createElement('b');
                     amount.className = 'masuk';
@@ -3895,32 +4009,22 @@ window.pulihkanBiayaInstalasi = async function(id) {
                 }
                 const detail = await Swal.fire({
                     titleText:data.nama, html:panel, width:440, showDenyButton:true,
-                    denyButtonText:'Koreksi terakhir', denyButtonColor:'#64748b', confirmButtonText:'Tutup'
+                    denyButtonText:'Batal Bayar', denyButtonColor:'#64748b', confirmButtonText:'Tutup'
                 });
-                if (!detail.isDenied) return;
-                const sisa = data.sisa + Number(last.nominal);
-                const status = data.riwayat.length > 1 ? 'Kurang Bayar' : 'Belum Bayar';
-                const confirm = await Swal.fire({
-                    title:'Batalkan pembayaran terakhir?',
-                    text:data.nama+' / '+bulan+'. Pembayaran '+uang(last.nominal)+' pada '+tanggal(last.tanggal_bayar)+
-                        ' akan dibatalkan. Status menjadi '+status+' dengan sisa '+uang(sisa)+'.',
-                    showCancelButton:true, cancelButtonText:'Kembali', focusCancel:true,
-                    confirmButtonText:'Ya, batalkan pembayaran', confirmButtonColor:'#b91c1c',
-                    showLoaderOnConfirm:true, allowOutsideClick:()=>!Swal.isLoading(),
-                    preConfirm:async () => {
-                        try {
-                            return await transaksiBilling({...ref,aksi:'batal',transaksi:last.id || 0,
-                                nominal:Number(last.nominal),tanggal:last.tanggal_bayar,sisa:data.sisa,dibayar:data.dibayar});
-                        } catch(e) { Swal.showValidationMessage(e.message); return false; }
-                    }
-                });
-                if (confirm.isConfirmed) {
-                    loadData(currentPage,currentSearch,currentFilter);
-                    loadStats();
-                    Swal.fire({toast:true,position:'top-end',icon:'success',timer:2600,showConfirmButton:false,
-                        titleText:confirm.value.status+' / Sisa '+uang(confirm.value.sisa)});
-                }
+                if (detail.isDenied) await konfirmasiKoreksi(ref,data);
             } catch(e) { Swal.fire('Periksa riwayat',e.message,'error'); }
+        }
+
+        function alokasiBayar(bills, nominal) {
+            const rows = [];
+            for (const b of bills) {
+                if (nominal <= 0) break;
+                const part = Math.min(nominal, Number(b.nominal));
+                rows.push({periode:b.periode,history_id:Number(b.history_id),sisa:Number(b.nominal),
+                    dibayar:Number(b.dibayar),nominal:part});
+                nominal -= part;
+            }
+            return rows;
         }
 
         async function inputPembayaran(id, periode, history_id) {
@@ -3939,51 +4043,107 @@ window.pulihkanBiayaInstalasi = async function(id) {
                 const angka = document.getElementById('bayar-rp').value.replace(/\./g,'');
                 return /^\d+$/.test(angka) ? Number(angka) : 0;
             };
+            const lama = data.tunggakan.filter(b => b.periode < periode);
+            const aktif = {periode,history_id,nominal:data.sisa,dibayar:data.dibayar};
+            const depan = data.berikutnya;
+            const labelBulan = ym => new Date(ym+'-01T00:00:00').toLocaleDateString('id-ID',{month:'long',year:'numeric'});
+            const opsi = () => Array.from(document.querySelectorAll('.bayar-form .pilih-bulan'));
+            const pilihan = () => opsi().filter(el=>el.checked).map(el=>lama[Number(el.value)]);
+            const muka = () => Boolean(document.getElementById('bayar-depan')?.checked);
+            const bills = () => [...pilihan(),aktif,...(muka() ? [depan] : [])];
+            const batas = () => bills().reduce((sum,b)=>sum+Number(b.nominal),0);
+            const daftar = lama.map((b,i)=>'<label class="bayar-row"><span><input type="checkbox" class="pilih-bulan" value="'+i+'"> '+
+                labelBulan(b.periode)+'</span><b>'+uang(b.nominal)+'</b></label>').join('');
             const result = await Swal.fire({
                 titleText:data.nama,
                 html:'<div class="bayar-form">' +
                     (data.dibayar ? ringkasanCicilan(data) :
                         '<div class="bayar-row"><span>Tagihan '+periodeLabelDashboard(periode)+'</span><b>'+uang(data.tagihan)+'</b></div>') +
-                    '<hr style="border:0;border-top:1px solid #e2e8f0;margin:16px 0">' +
-                    '<div class="bayar-row"><label for="bayar-rp">Bayar '+periodeLabelDashboard(periode)+' (Rp)</label>' +
-                    '<button type="button" id="bayar-penuh">Lunasi periode ini</button></div>' +
+                    (lama.length ? '<details id="daftar-lama"><summary>Pilih tunggakan ('+lama.length+')</summary>'+
+                        '<div style="max-height:140px;overflow:auto">'+daftar+'</div></details>' : '') +
+                    '<hr style="border:0;border-top:1px solid #e2e8f0;margin:14px 0">' +
+                    '<div class="bayar-row"><label for="bayar-rp">Uang diterima (Rp)</label>' +
+                    '<button type="button" id="bayar-penuh">Bayar penuh</button></div>' +
                     '<input id="bayar-rp" inputmode="numeric" autocomplete="off" placeholder="0">' +
-                    '<div id="bayar-sisa" aria-live="polite"></div></div>',
+                    (depan ? '<label id="opsi-depan" hidden><input type="checkbox" id="bayar-depan"> Bayar lebih untuk '+labelBulan(depan.periode)+'</label>' : '') +
+                    '<div id="bayar-sisa" aria-live="polite" style="font-size:14px;color:#475569"></div></div>',
                 didOpen: () => {
                     const input = document.getElementById('bayar-rp');
+                    const previous = document.getElementById('daftar-lama');
+                    const future = document.getElementById('bayar-depan');
+                    const preview = document.getElementById('bayar-sisa');
+                    let manual = false;
+                    const render = () => {
+                        const n = nominalInput();
+                        if (future) {
+                            document.getElementById('opsi-depan').hidden = n <= data.sisa;
+                            if (n <= data.sisa) future.checked = false;
+                        }
+                        document.getElementById('bayar-penuh').textContent = 'Lunasi '+uang(batas());
+                        if (!input.value) {
+                            preview.textContent = pilihan().length ? 'Bulan terlama dibayar dulu.' : '';
+                        } else if (future && n > data.sisa && !muka()) {
+                            preview.textContent = 'Kelebihan '+uang(n-data.sisa)+'. Centang untuk membayar bulan depan.';
+                        } else if (!n || n > batas()) {
+                            preview.textContent = 'Maksimal '+uang(batas());
+                        } else if (pilihan().length || muka()) {
+                            preview.innerHTML = '<b>Pembagian pembayaran</b>'+alokasiBayar(bills(),n).map(b =>
+                                '<div class="bayar-row"><span>'+labelBulan(b.periode)+'</span><b>'+uang(b.nominal)+'</b></div>'
+                            ).join('')+'Sisa tagihan yang dipilih '+uang(batas()-n);
+                        } else {
+                            preview.textContent = 'Sisa '+labelBulan(periode)+' setelah bayar '+uang(data.sisa-n);
+                        }
+                    };
+                    if (future) future.onchange = render;
+                    for (const box of opsi()) box.onchange = () => { manual=true; render(); };
                     input.oninput = () => {
                         const n = nominalInput();
                         if (n) input.value = n.toLocaleString('id-ID');
-                        document.getElementById('bayar-sisa').textContent = !input.value ? '' :
-                            n > 0 && n <= data.sisa ? 'Sisa '+periodeLabelDashboard(periode)+' setelah bayar '+uang(data.sisa-n) : 'Periksa nominal';
+                        if (previous && !manual) {
+                            let lebih = n-data.sisa;
+                            if (lebih > 0) previous.open = true;
+                            for (const box of opsi()) {
+                                box.checked = lebih > 0;
+                                lebih -= Number(lama[Number(box.value)].nominal);
+                            }
+                        }
+                        render();
                     };
                     document.getElementById('bayar-penuh').onclick = () => {
-                        input.value = data.sisa;
-                        input.oninput();
+                        input.value = batas().toLocaleString('id-ID');
+                        render();
                     };
+                    render();
                     input.focus();
                 },
-                showCancelButton:true, cancelButtonText:'Batal', confirmButtonText:'Simpan pembayaran',
-                showDenyButton:data.dibayar > 0, denyButtonText:'Koreksi', denyButtonColor:'#64748b',
+                showCancelButton:true, cancelButtonText:'Tutup', confirmButtonText:'Simpan pembayaran',
+                showDenyButton:data.dibayar > 0, denyButtonText:'Batal Bayar', denyButtonColor:'#64748b',
                 showLoaderOnConfirm:true, allowOutsideClick:()=>!Swal.isLoading(),
                 preConfirm:async () => {
                     const nominal = nominalInput();
-                    if (!Number.isSafeInteger(nominal) || nominal <= 0 || nominal > data.sisa) {
-                        Swal.showValidationMessage('Isi nominal antara Rp1 dan ' + uang(data.sisa));
+                    if (depan && nominal > data.sisa && !muka()) {
+                        Swal.showValidationMessage('Centang bulan depan atau ubah nominal.');
+                        return false;
+                    }
+                    if (!Number.isSafeInteger(nominal) || nominal <= 0 || nominal > batas()) {
+                        Swal.showValidationMessage('Isi nominal antara Rp1 dan ' + uang(batas()));
                         return false;
                     }
                     try {
                         return await transaksiBilling({...ref,aksi:'bayar',nominal,token:data.token,
+                            gabung:pilihan().length>0,muka:muka(),pilihan:pilihan().map(b=>b.periode+'/'+b.history_id),
+                            alokasi:alokasiBayar(bills(),nominal),
                             sisa:data.sisa,dibayar:data.dibayar});
                     } catch(e) { Swal.showValidationMessage(e.message); return false; }
                 }
             });
-            if (result.isDenied) return detailPembayaran(id,periode,history_id);
+            if (result.isDenied) return konfirmasiKoreksi(ref,data);
             if (result.isConfirmed) {
                 loadData(currentPage,currentSearch,currentFilter);
                 loadStats();
                 Swal.fire({toast:true,position:'top-end',icon:'success',showConfirmButton:false,
-                    timer:2200,titleText:'Pembayaran tersimpan. ' + (result.value.sisa ? 'Sisa '+uang(result.value.sisa) : 'Lunas')});
+                    timer:2200,titleText:result.value.alokasi ? 'Tersimpan untuk '+result.value.alokasi.map(b=>periodeLabelDashboard(b.periode)).join(', ') :
+                        'Pembayaran tersimpan. ' + (result.value.sisa ? 'Sisa '+uang(result.value.sisa) : 'Lunas')});
             }
         }
 
@@ -4156,11 +4316,11 @@ window.pulihkanBiayaInstalasi = async function(id) {
             currentPeriode = periode.value;
             document.getElementById('periode-picker-trigger').textContent = formatPeriodPickerValue(currentPeriode);
             if (currentPeriode.startsWith('2025-')) {
-                document.getElementById('label-lunas-periode').textContent = 'Lunas Sisa Tagihan 2025';
-                document.getElementById('label-belum-lunas-periode').textContent = 'Belum Bayar Sisa Tagihan 2025';
+                document.getElementById('label-lunas-periode').parentElement.parentElement.title = 'Lunas Sisa Tagihan 2025';
+                document.getElementById('label-belum-lunas-periode').parentElement.parentElement.title = 'Belum Bayar Sisa Tagihan 2025';
             } else {
-                document.getElementById('label-lunas-periode').textContent = `Lunas ${periodeLabelDashboard(currentPeriode)}`;
-                document.getElementById('label-belum-lunas-periode').textContent = `Belum Bayar ${periodeLabelDashboard(currentPeriode)}`;
+                document.getElementById('label-lunas-periode').parentElement.parentElement.title = `Lunas ${periodeLabelDashboard(currentPeriode)}`;
+                document.getElementById('label-belum-lunas-periode').parentElement.parentElement.title = `Belum Bayar ${periodeLabelDashboard(currentPeriode)}`;
             }
             if (reload) {
                 if (arrearsTarget) arrearsTarget.history = 0;

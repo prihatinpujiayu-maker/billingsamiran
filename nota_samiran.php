@@ -49,7 +49,12 @@ $nomorNota = !empty($data['nomor_invoice']) ? (string) $data['nomor_invoice'] : 
 $tanggalCetak = salamTanggalWaktuIndonesia();
 $periodeTagihan = substr($periode, 0, 4) === '2025' || substr((string)($data['waktu'] ?? ''), 0, 4) === '2025' ? 'Sisa Tagihan 2025 ? ' . $data['waktu'] . ' ? #' . $data['tagihan_riwayat_id'] : salamBulananIndonesia($data['waktu'] ?? null, false);
 $masaAktif = salamBulananIndonesia($data['langganan_selesai'] ?? null, true);
-if ($transaksi) $nomorNota .= '-P'.$transaksi['id'];
+$grup = salamAlokasiResi($koneksi,$id,(int)($transaksi['id'] ?? 0));
+if ($grup) {
+    $nomorNota = 'P-'.$grup[0]['id'];
+    $periodeTagihan = 'Pembayaran gabungan';
+    $statusNota = array_sum(array_column($grup,'sisa')) > 0 ? 'Kurang Bayar' : 'Lunas';
+} elseif ($transaksi) $nomorNota .= '-P'.$transaksi['id'];
 $tanggalBayar = $adaBayar ? salamBulananIndonesia($data['tanggal_bayar'] ?? null, true) : '-';
 ?>
 <!doctype html>
@@ -311,6 +316,14 @@ $tanggalBayar = $adaBayar ? salamBulananIndonesia($data['tanggal_bayar'] ?? null
 
         <div class="line"></div>
         <table>
+            <?php if ($grup): ?>
+            <?php foreach ($grup as $bagian): ?>
+            <tr><td><?= salamBulananIndonesia($bagian['periode'].'-01',false) ?></td><td><?= salamRupiah($bagian['nominal']) ?></td></tr>
+            <?php if ($bagian['sisa'] > 0): ?><tr><td>Sisa bulan ini</td><td><?= salamRupiah($bagian['sisa']) ?></td></tr><?php endif; ?>
+            <?php endforeach; ?>
+            <tr><td class="total">Total diterima</td><td class="total"><?= salamRupiah(array_sum(array_column($grup,'nominal'))) ?></td></tr>
+            <tr><td>Petugas</td><td><?= htmlspecialchars($transaksi['petugas']) ?></td></tr>
+            <?php else: ?>
             <tr><td class="total">Total Tagihan</td><td class="total"><?= htmlspecialchars(salamRupiah($nominal)); ?></td></tr>
             <?php if ($isLunas || (float) ($data['nominal_dibayar'] ?? 0) > 0): ?>
             <?php if ($transaksi): ?>
@@ -320,6 +333,7 @@ $tanggalBayar = $adaBayar ? salamBulananIndonesia($data['tanggal_bayar'] ?? null
             <tr><td>Total dibayar</td><td><?= htmlspecialchars(salamRupiah($data['nominal_dibayar'] ?? 0)); ?></td></tr>
             <?php endif; ?>
             <tr><td>Sisa periode ini</td><td><?= htmlspecialchars(salamRupiah(max(0, $nominal - (float) ($data['nominal_dibayar'] ?? 0)))); ?></td></tr>
+        <?php endif; ?>
         </table>
         <div class="line"></div>
         <div class="foot">

@@ -110,6 +110,7 @@ try {
                     $stmt->bind_param('ssdsi', $periode, $akhirMasaAktif, $tarifAktif, $kodeInvoice, $id);
                     if (!$stmt->execute()) throw new RuntimeException($stmt->error);
                     $stmt->close();
+                    salamTerapkanUangMuka($koneksi,$id,$periode);
                     $buatSiklusSekarang = true;
                     $tagihanSiklusDibuat = true;
                 }

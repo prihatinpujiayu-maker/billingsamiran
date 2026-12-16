@@ -19,6 +19,7 @@ try {
     }
     $admin->query(file_get_contents(__DIR__.'/../database/migrasi_pembayaran_parsial.sql'));
     $admin->query(file_get_contents(__DIR__.'/../database/migrasi_koreksi_pembayaran.sql'));
+    $admin->query(file_get_contents(__DIR__.'/../database/migrasi_alokasi_pembayaran.sql'));
     putenv("BILLING_SAMIRAN_DB_NAME=$test");
     require __DIR__.'/../keuangan_bagihasil_helper.php';
     require __DIR__.'/../tagihan_periode_helper.php';
@@ -84,6 +85,67 @@ try {
     cekBayar($koneksi->query('SELECT COUNT(*) FROM pembatalan_pembayaran_samiran')->fetch_row()[0]==3,'jejak koreksi tersimpan');
     cekBayar(salamPembayaran($koneksi,array_replace($input,['token'=>bin2hex(random_bytes(32))]),'Iza')['dibayar']==50000,
         'pembayaran ulang setelah koreksi');
+    $koneksi->query('UPDATE tagihan_samiran SET nominal_tagihan=50000 WHERE id=1');
+    $gabung = $ref + ['aksi'=>'bayar','gabung'=>true,'nominal'=>150000,'token'=>bin2hex(random_bytes(32)),
+        'alokasi'=>[
+            ['periode'=>'2026-04','history_id'=>1,'sisa'=>50000,'dibayar'=>0,'nominal'=>50000],
+            ['periode'=>'2026-05','history_id'=>0,'sisa'=>100000,'dibayar'=>50000,'nominal'=>100000]
+        ]];
+    $stale = $gabung;
+    $stale['alokasi'][0]['sisa']=40000;
+    try { salamPembayaran($koneksi,$stale,'Iza'); throw new RuntimeException('alokasi usang'); }
+    catch (DomainException $e) { cekBayar(true,'tolak alokasi usang'); }
+    $full = salamPembayaran($koneksi,$gabung,'Iza');
+    $last = end($full['riwayat']);
+    cekBayar($full['sisa']==0 && count($last['alokasi'])===2 && array_sum(array_column($last['alokasi'],'nominal'))==150000,
+        'satu resi April 50 ribu dan Mei 100 ribu');
+    cekBayar(salamGetPemasukanBillingPeriode($koneksi,'2026-06','2026-06')==200000,'setoran gabungan sesuai tanggal diterima');
+    $void = $ref + ['aksi'=>'batal','transaksi'=>$last['id'],'resi_id'=>$last['alokasi'][0]['id'],
+        'nominal'=>$last['nominal'],'tanggal'=>$last['tanggal_bayar'],'sisa'=>0,'dibayar'=>150000];
+    $restored = salamPembayaran($koneksi,$void,'Iza');
+    cekBayar($restored['sisa']==100000 && $restored['tunggakan'][0]['nominal']==50000,'batal gabungan memulihkan dua saldo');
+    $gabung['token']=bin2hex(random_bytes(32));
+    $gabung['nominal']=120000;
+    $gabung['alokasi'][1]['nominal']=70000;
+    cekBayar(salamPembayaran($koneksi,$gabung,'Iza')['sisa']==30000,'FIFO menyisakan 30 ribu di Mei');
+    $koneksi->query("UPDATE pelanggan_samiran SET tarif_langganan=150000 WHERE id=1");
+    $koneksi->query("INSERT INTO tagihan_samiran
+        (pelanggan_id,nama_snapshot,paket_snapshot,alamat_snapshot,periode,tanggal_jatuh_tempo,nominal_tagihan,status_bayar)
+        VALUES (1,'Uji','Dasar','Samiran','2026-03-01','2026-03-31',50000,'Belum Lunas'),
+               (1,'Uji','Dasar','Samiran','2026-02-01','2026-02-28',50000,'Belum Lunas')");
+    $june = ['id'=>1,'periode'=>'2026-06','aksi'=>'detail'];
+    $bills = salamPembayaran($koneksi,$june,'Iza')['tunggakan'];
+    $march = $bills[1];
+    $select = ['aksi'=>'bayar','nominal'=>50000,'token'=>bin2hex(random_bytes(32)),'gabung'=>true,
+        'pilihan'=>['2026-03/'.$march['history_id']],'alokasi'=>[['periode'=>'2026-03','history_id'=>$march['history_id'],
+        'sisa'=>50000,'dibayar'=>0,'nominal'=>50000]]] + $june;
+    $result = salamPembayaran($koneksi,$select,'Iza');
+    cekBayar(array_column($result['tunggakan'],'periode')===['2026-02','2026-05','2026-06'],'pilih Maret tanpa membayar Februari');
+    $koneksi->query("INSERT INTO pelanggan_samiran
+        (id,nama,paket,alamat,waktu,langganan_selesai,tanggal_pasang,tagihan,tarif_langganan,status_bayar,status_pelanggan)
+        VALUES (2,'Uji2','Dasar','Samiran','2026-06-01','2026-06-30','2026-06-01',150000,150000,'Belum Lunas','Aktif')");
+    $ref2=['id'=>2,'periode'=>'2026-06'];
+    $opt=salamPembayaran($koneksi,$ref2,'Iza')['berikutnya'];
+    cekBayar($opt['periode']==='2026-07' && $opt['nominal']==150000,'opsi bulan berikutnya');
+    $advance = $ref2+['aksi'=>'bayar','nominal'=>200000,'token'=>bin2hex(random_bytes(32)),'muka'=>true,
+        'alokasi'=>[['periode'=>'2026-06','history_id'=>0,'sisa'=>150000,'dibayar'=>0,'nominal'=>150000],
+                    ['periode'=>'2026-07','history_id'=>0,'sisa'=>150000,'dibayar'=>0,'nominal'=>50000]]];
+    $before=salamGetPemasukanBillingPeriode($koneksi,'2026-06','2026-06');
+    $settled=salamPembayaran($koneksi,$advance,'Iza');
+    cekBayar(!$settled['tunggakan'] && salamGetPemasukanBillingPeriode($koneksi,'2026-06','2026-06')==$before+200000,'uang muka diterima Juni tanpa tunggakan Juli');
+    $last=end($settled['riwayat']);
+    $undo=$ref2+['aksi'=>'batal','transaksi'=>$last['id'],'resi_id'=>$last['alokasi'][0]['id'],
+        'nominal'=>$last['nominal'],'tanggal'=>$last['tanggal_bayar'],'sisa'=>0,'dibayar'=>150000];
+    $back=salamPembayaran($koneksi,$undo,'Iza');
+    cekBayar($back['sisa']==150000 && salamPembayaran($koneksi,$ref2,'Iza')['berikutnya']['nominal']==150000
+        && salamGetPemasukanBillingPeriode($koneksi,'2026-06','2026-06')==$before,'batalkan uang muka sebelum pergantian bulan');
+    $advance['token']=bin2hex(random_bytes(32));
+    $settled=salamPembayaran($koneksi,$advance,'Iza');
+    salamPastikanTagihanBulanBerjalan($koneksi,'2026-07-01');
+    $july=salamPembayaran($koneksi,['id'=>2,'periode'=>'2026-07'],'Iza');
+    cekBayar($july['sisa']==100000 && $july['dibayar']==50000,'saldo terbawa saat ganti bulan');
+    cekBayar(salamGetPemasukanBillingPeriode($koneksi,'2026-06','2026-06')==$before+200000 &&
+        salamGetPemasukanBillingPeriode($koneksi,'2026-07','2026-07')==0,'uang muka tidak dihitung dua kali');
 } finally {
     $admin->query("DROP DATABASE $test");
 }

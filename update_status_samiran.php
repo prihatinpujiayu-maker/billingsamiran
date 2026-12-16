@@ -36,6 +36,14 @@ try {
             ."\nTanggal: ".($item['tanggal_bayar'] ?? '-')."\nPetugas: ".$item['petugas']
             ."\nDiterima: ".salamRupiah($item['nominal'])."\nSisa saat transaksi: ".salamRupiah($item['sisa'])
             ."\nStatus saat transaksi: ".($item['sisa'] > 0 ? 'Kurang Bayar' : 'Lunas');
+        if ($item['alokasi']) {
+            $detail = 'Bukti pembayaran #P-'.$item['alokasi'][0]['id']."\nTanggal: ".$item['tanggal_bayar'];
+            foreach ($item['alokasi'] as $bagian) {
+                $detail .= "\n".salamBulananIndonesia($bagian['periode'].'-01',false).': '.salamRupiah($bagian['nominal'])
+                    . ($bagian['sisa'] > 0 ? ' (sisa '.salamRupiah($bagian['sisa']).')' : ' (Lunas)');
+            }
+            $detail .= "\nTotal diterima: ".salamRupiah(array_sum(array_column($item['alokasi'],'nominal')));
+        }
         $item['pesan'] = strtr($template, [
             '{nama}'=>$data['nama'],'{layanan}'=>salamNamaLayananUntukAlamat($data['alamat'] ?? ''),
             '{rincian}'=>$detail,
