@@ -830,6 +830,7 @@ $exportQuery = http_build_query([
         }
         .badge-success { background: var(--success); }
         .badge-danger { background: var(--danger); }
+        .badge-partial, .icon.bg-partial { background:#1d4ed8; color:#fff; }
         .badge-muted { background: #7f8c8d; }
         .empty-state {
             text-align: center;
@@ -1567,7 +1568,7 @@ $exportQuery = http_build_query([
                 <div class="stat-card"><div class="icon bg-primary"><i class="fas fa-users"></i></div><div><h3><?= $totalPelanggan; ?></h3><p>Total data</p></div></div>
                 <div class="stat-card"><div class="icon bg-success"><i class="fas fa-check-circle"></i></div><div><h3><?= $totalLunas; ?></h3><p>Lunas</p></div></div>
                 <div class="stat-card"><div class="icon bg-danger"><i class="fas fa-clock"></i></div><div><h3><?= $totalBelumLunas; ?></h3><p>Belum Bayar</p></div></div>
-                <div class="stat-card"><div class="icon bg-warning"><i class="fas fa-coins"></i></div><div><h3><?= count(array_filter($rows, fn($r)=>$r['status_bayar']==='Kurang Bayar')) ?></h3><p>Kurang Bayar</p></div></div>
+                <div class="stat-card"><div class="icon bg-partial"><i class="fas fa-coins"></i></div><div><h3><?= count(array_filter($rows, fn($r)=>$r['status_bayar']==='Kurang Bayar')) ?></h3><p>Kurang Bayar</p></div></div>
                 <div class="stat-card"><div class="icon bg-purple"><i class="fas fa-money-bill-wave"></i></div><div><h3><?= $filterMode === 'tanggal_bayar' ? count($rows) : salamRupiah($totalTagihan); ?></h3><p><?= $filterMode === 'tanggal_bayar' ? 'Transaksi diterima' : 'Total tagihan berjalan' ?></p></div></div>
                 <div class="stat-card"><div class="icon bg-warning"><i class="fas fa-receipt"></i></div><div><h3><?= salamRupiah($totalDibayar); ?></h3><p><?= $filterMode === 'tanggal_bayar' ? 'Penerimaan sesuai tanggal bayar' : 'Total dibayar untuk periode tagihan' ?></p></div></div>
             </div>
@@ -1668,7 +1669,7 @@ $exportQuery = http_build_query([
                                         <td><?= htmlspecialchars(salamBulananIndonesia($row['waktu'] ?? null, false)); ?></td>
                                         <td><?= htmlspecialchars(salamBulananIndonesia($row['langganan_selesai'] ?? null, true)); ?></td>
                                         <td><span class="money"><?= htmlspecialchars(salamRupiah($row['tarif_langganan'] ?? 0)); ?></span></td>
-                                        <td><span class="badge <?= ($row['status_bayar'] ?? '') === 'Lunas' ? 'badge-success' : 'badge-danger'; ?>"><?= htmlspecialchars($row['status_bayar'] ?? '-'); ?></span><?php if ($row['status_bayar']==='Kurang Bayar'): ?><small> Sisa <?= salamRupiah($row['sisa']) ?></small><?php endif; ?></td>
+                                        <td><span class="badge <?= ($row['status_bayar'] ?? '') === 'Lunas' ? 'badge-success' : ($row['status_bayar'] === 'Kurang Bayar' ? 'badge-partial' : 'badge-danger'); ?>"><?= htmlspecialchars($row['status_bayar'] ?? '-'); ?></span><?php if ($row['status_bayar']==='Kurang Bayar'): ?><small> Sisa <?= salamRupiah($row['sisa']) ?></small><?php endif; ?></td>
                                         <td><span class="badge <?= ($row['status_pelanggan'] ?? '') === 'Aktif' ? 'badge-success' : 'badge-muted'; ?>"><?= htmlspecialchars($row['status_pelanggan'] ?? '-'); ?></span></td>
                                         <td><?= htmlspecialchars(salamBulananIndonesia($row['tanggal_bayar'] ?? null, true)); ?></td>
                                         <td><span class="money"><?= htmlspecialchars(salamRupiah($row['nominal_dibayar'] ?? 0)); ?></span></td>
@@ -1697,7 +1698,7 @@ $exportQuery = http_build_query([
                                         <span class="report-card-id"><?= htmlspecialchars($row['id_pelanggan'] ?: '-'); ?> / <?= htmlspecialchars($row['kode_pelanggan'] ?: '-'); ?></span>
                                     </div>
                                     <div class="report-card-status">
-                                        <span class="badge <?= ($row['status_bayar'] ?? '') === 'Lunas' ? 'badge-success' : 'badge-danger'; ?>"><?= htmlspecialchars($row['status_bayar'] ?? '-'); ?></span><?php if ($row['status_bayar']==='Kurang Bayar'): ?><small> Sisa <?= salamRupiah($row['sisa']) ?></small><?php endif; ?>
+                                        <span class="badge <?= ($row['status_bayar'] ?? '') === 'Lunas' ? 'badge-success' : ($row['status_bayar'] === 'Kurang Bayar' ? 'badge-partial' : 'badge-danger'); ?>"><?= htmlspecialchars($row['status_bayar'] ?? '-'); ?></span><?php if ($row['status_bayar']==='Kurang Bayar'): ?><small> Sisa <?= salamRupiah($row['sisa']) ?></small><?php endif; ?>
                                         <span class="badge <?= ($row['status_pelanggan'] ?? '') === 'Aktif' ? 'badge-success' : 'badge-muted'; ?>"><?= htmlspecialchars($row['status_pelanggan'] ?? '-'); ?></span>
                                     </div>
                                 </div>

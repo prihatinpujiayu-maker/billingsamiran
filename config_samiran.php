@@ -494,6 +494,53 @@ function salamTemplatePesanBilling(string $jenis, array $config): string
     return $teks !== '' ? $teks : salamTemplatePesanDefault()[$jenis];
 }
 
+function salamKontakResi(array $config): string
+{
+    $nomor = salamNormalisasiNomorConfig($config['nomor_whatsapp'] ?? '');
+    return $nomor === '' ? '' : 'https://wa.me/'.$nomor;
+}
+
+function salamPetugasResi(array $item): string
+{
+    $nama = trim((string)($item['petugas'] ?? ''));
+    return in_array($nama, ['Data lama', '-'], true) ? '' : $nama;
+}
+
+function salamPesanResi(array $data, array $item, array $config): string
+{
+    $template = salamTemplatePesanBilling('teks_resi', $config);
+    if (!str_contains($template, '{rincian}')) $template .= "\n{rincian}";
+    $alokasi = $item['alokasi'] ?? [];
+    $id = $alokasi[0]['resi_id'] ?? $item['id'] ?? null;
+    $lines = ['Bukti pembayaran internet'.($id ? ' #P-'.$id : ''), 'ID Pelanggan: '.$data['id_pelanggan']];
+    $paket = trim((string)($data['paket'] ?? ''));
+    if ($paket !== '' && $paket !== '-') $lines[] = 'Paket: '.$paket;
+    if (!empty($item['tanggal_bayar'])) $lines[] = 'Tanggal bayar: '.salamBulananIndonesia($item['tanggal_bayar'],true);
+    $petugas = salamPetugasResi($item);
+    if ($petugas !== '') $lines[] = 'Petugas: '.$petugas;
+    if ($alokasi) {
+        foreach ($alokasi as $bagian) {
+            $lines[] = salamBulananIndonesia($bagian['periode'].'-01',false).': '.salamRupiah($bagian['nominal'])
+                . ($bagian['sisa'] > 0 ? ' (sisa '.salamRupiah($bagian['sisa']).')' : ' (Lunas)');
+        }
+        $lines[] = 'Total diterima: '.salamRupiah(array_sum(array_column($alokasi,'nominal')));
+    } else {
+        $lines[] = 'Periode: '.salamBulananIndonesia($data['periode'].'-01',false);
+        $lines[] = 'Tagihan: '.salamRupiah($item['tagihan'] ?? $data['tagihan']);
+        $lines[] = 'Diterima: '.salamRupiah($item['nominal']);
+        $lines[] = 'Sisa saat transaksi: '.salamRupiah($item['sisa']);
+        $lines[] = 'Status saat transaksi: '.($item['sisa'] > 0 ? 'Kurang Bayar' : 'Lunas');
+    }
+    $kontak = salamKontakResi($config);
+    if ($kontak !== '' && !str_contains($template, $kontak)) {
+        $lines[] = "\nUntuk konfirmasi lebih lanjut, hubungi admin melalui WhatsApp:\n".$kontak;
+    }
+    return strtr($template, [
+        '{nama}'=>$data['nama'], '{layanan}'=>salamNamaLayananUntukAlamat($data['alamat'] ?? ''),
+        '{rincian}'=>implode("\n",$lines),
+    ]);
+}
+
 function salamConfigPembayaranBilling(): array
 {
     $config = salamSemuaConfigWilayah()['samiran']

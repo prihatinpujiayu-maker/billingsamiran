@@ -274,30 +274,16 @@ function salamPembayaran(mysqli $db, array $input, string $petugas): array
             $detail = salamProsesPeriode($db,$ref,$petugas,$waktu);
             $detail['alokasi'] = $plan;
         } elseif ($batal) {
-            $last = end($detail['riwayat']);
-            $group = salamAlokasiResi($db,$id,(int)($last['id'] ?? 0));
-            if ($group && (int)($input['resi_id'] ?? 0) !== (int)$group[0]['id']) {
-                throw new DomainException('Periksa semua periode pada resi sebelum membatalkan.');
+            if (!empty($input['seluruh_resi'])) {
+                throw new DomainException('Muat ulang halaman. Pembatalan hanya berlaku untuk bulan yang dipilih.');
             }
-            salamProsesPeriode($db,$input,$petugas,$waktu);
-            foreach ($group as $part) {
-                if ($part['id']==$last['id']) continue;
-                $other = ['id'=>$id,'periode'=>$part['periode'],'history_id'=>$part['arsip_id']];
-                $state = salamProsesPeriode($db,$other,$petugas,$waktu);
-                if ((end($state['riwayat'])['id'] ?? null) != $part['id']) {
-                    throw new DomainException('Ada pembayaran lebih baru untuk '.$part['periode'].'. Batalkan pembayaran tersebut dahulu.');
-                }
-                salamProsesPeriode($db,$other + ['aksi'=>'batal','transaksi'=>$part['id'],'nominal'=>$part['nominal'],
-                    'tanggal'=>$part['tanggal_bayar'],'dibayar'=>$state['dibayar'],'sisa'=>$state['sisa']],$petugas,$waktu);
-            }
-            // Hanya hapus baris sementara yang seluruh uang mukanya sudah dibatalkan.
-            foreach ($group as $part) {
-                $clear = $db->prepare("DELETE t FROM tagihan_samiran t JOIN pelanggan_samiran p ON p.id=t.pelanggan_id
-                    WHERE p.id=? AND t.periode=? AND t.periode>p.waktu AND t.nomor_invoice LIKE 'ADV-%'
-                    AND t.nominal_dibayar IS NULL AND t.status_bayar='Belum Lunas'");
-                $clear->execute([$id,$part['periode'].'-01']);
-            }
-            $detail = salamProsesPeriode($db,$ref,$petugas,$waktu);
+            // Nomor resi hanya mengelompokkan bukti, bukan cakupan pembatalan.
+            $detail = salamProsesPeriode($db,$input,$petugas,$waktu);
+            // Bersihkan tagihan sementara hanya jika periode uang muka itu sendiri dibatalkan.
+            $clear = $db->prepare("DELETE t FROM tagihan_samiran t JOIN pelanggan_samiran p ON p.id=t.pelanggan_id
+                WHERE p.id=? AND t.periode=? AND t.periode>p.waktu AND t.nomor_invoice LIKE 'ADV-%'
+                AND t.nominal_dibayar IS NULL AND t.status_bayar='Belum Lunas'");
+            $clear->execute([$id,$periode.'-01']);
         } elseif ($bayar) {
             $detail = salamProsesPeriode($db,$input,$petugas,$waktu);
         }
@@ -317,10 +303,12 @@ function salamPembayaran(mysqli $db, array $input, string $petugas): array
 function salamAlokasiResi(mysqli $db, int $id, int $transaksi): array
 {
     if (!$transaksi) return [];
-    $stmt = $db->prepare('SELECT r.id,r.periode,r.arsip_id,r.nominal,r.sisa,r.tanggal_bayar
+    $stmt = $db->prepare('SELECT a.resi_id,r.id,r.periode,r.arsip_id,r.nominal,r.sisa,r.tanggal_bayar
         FROM alokasi_pembayaran_samiran a JOIN alokasi_pembayaran_samiran b ON a.resi_id=b.resi_id
         JOIN riwayat_pembayaran_samiran r ON r.id=b.transaksi_id
-        WHERE a.transaksi_id=? AND r.pelanggan_id=? ORDER BY r.id');
+        WHERE a.transaksi_id=? AND r.pelanggan_id=?
+        AND NOT EXISTS (SELECT 1 FROM pembatalan_pembayaran_samiran c WHERE c.transaksi_id=r.id)
+        ORDER BY r.id');
     $stmt->execute([$transaksi,$id]);
     return $stmt->get_result()->fetch_all(MYSQLI_ASSOC);
 }

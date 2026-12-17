@@ -5,6 +5,7 @@ date_default_timezone_set('Asia/Jakarta');
 session_start();
 require_once __DIR__ . '/db_samiran.php';
 require_once __DIR__ . '/helpers_samiran.php';
+require_once __DIR__ . '/config_samiran.php';
 require_once __DIR__ . '/tagihan_periode_helper.php';
 salamRequireLogin();
 
@@ -24,6 +25,7 @@ $periode = salamPeriodeYm($_GET['periode'] ?? date('Y-m'));
 $data = salamFindTagihanPeriode($koneksi, $id, $periode, max(0, (int) ($_GET['history_id'] ?? 0)));
 if (!$data) exit('Tagihan pada periode yang dipilih tidak ditemukan atau bukan wilayah akun ini.');
 
+$kontakResi = salamKontakResi(salamConfigPembayaranBilling());
 $transaksi = null;
 $pilihan = (int)($_GET['transaksi'] ?? 0);
 $arsip = substr($periode,0,4) === '2025' ? (int)$data['tagihan_riwayat_id'] : 0;
@@ -51,8 +53,8 @@ $periodeTagihan = substr($periode, 0, 4) === '2025' || substr((string)($data['wa
 $masaAktif = salamBulananIndonesia($data['langganan_selesai'] ?? null, true);
 $grup = salamAlokasiResi($koneksi,$id,(int)($transaksi['id'] ?? 0));
 if ($grup) {
-    $nomorNota = 'P-'.$grup[0]['id'];
-    $periodeTagihan = 'Pembayaran gabungan';
+    $nomorNota = 'P-'.$grup[0]['resi_id'];
+    if (count($grup)>1) $periodeTagihan = 'Pembayaran gabungan';
     $statusNota = array_sum(array_column($grup,'sisa')) > 0 ? 'Kurang Bayar' : 'Lunas';
 } elseif ($transaksi) $nomorNota .= '-P'.$transaksi['id'];
 $tanggalBayar = $adaBayar ? salamBulananIndonesia($data['tanggal_bayar'] ?? null, true) : '-';
@@ -275,7 +277,7 @@ $tanggalBayar = $adaBayar ? salamBulananIndonesia($data['tanggal_bayar'] ?? null
         <select aria-label="Pilih transaksi untuk dicetak" onchange="pilihTransaksi(this.value)">
             <?php foreach (array_reverse($riwayat) as $item): ?>
                 <option value="<?= (int)$item['id'] ?>" <?= $transaksi['id']===$item['id'] ? 'selected' : '' ?>>
-                    <?= htmlspecialchars('#'.$item['id'].' / '.$item['tanggal_bayar'].' / '.salamRupiah($item['nominal']).' / '.$item['petugas']) ?>
+                    <?= htmlspecialchars('#'.$item['id'].' / '.$item['tanggal_bayar'].' / '.salamRupiah($item['nominal']).(salamPetugasResi($item) ? ' / '.salamPetugasResi($item) : '')) ?>
                 </option>
             <?php endforeach; ?>
         </select>
@@ -322,12 +324,16 @@ $tanggalBayar = $adaBayar ? salamBulananIndonesia($data['tanggal_bayar'] ?? null
             <?php if ($bagian['sisa'] > 0): ?><tr><td>Sisa bulan ini</td><td><?= salamRupiah($bagian['sisa']) ?></td></tr><?php endif; ?>
             <?php endforeach; ?>
             <tr><td class="total">Total diterima</td><td class="total"><?= salamRupiah(array_sum(array_column($grup,'nominal'))) ?></td></tr>
-            <tr><td>Petugas</td><td><?= htmlspecialchars($transaksi['petugas']) ?></td></tr>
+            <?php if (salamPetugasResi($transaksi) !== ''): ?>
+            <tr><td>Petugas</td><td><?= htmlspecialchars(salamPetugasResi($transaksi)) ?></td></tr>
+            <?php endif; ?>
             <?php else: ?>
             <tr><td class="total">Total Tagihan</td><td class="total"><?= htmlspecialchars(salamRupiah($nominal)); ?></td></tr>
             <?php if ($isLunas || (float) ($data['nominal_dibayar'] ?? 0) > 0): ?>
             <?php if ($transaksi): ?>
-            <tr><td>Petugas</td><td><?= htmlspecialchars($transaksi['petugas']) ?></td></tr>
+            <?php if (salamPetugasResi($transaksi) !== ''): ?>
+            <tr><td>Petugas</td><td><?= htmlspecialchars(salamPetugasResi($transaksi)) ?></td></tr>
+            <?php endif; ?>
             <tr><td>Diterima kali ini</td><td><?= salamRupiah($transaksi['nominal']) ?></td></tr>
             <?php endif; ?>
             <tr><td>Total dibayar</td><td><?= htmlspecialchars(salamRupiah($data['nominal_dibayar'] ?? 0)); ?></td></tr>
@@ -337,6 +343,9 @@ $tanggalBayar = $adaBayar ? salamBulananIndonesia($data['tanggal_bayar'] ?? null
         </table>
         <div class="line"></div>
         <div class="foot">
+            <?php if ($adaBayar && $kontakResi !== ''): ?>
+            <div class="foot-line">Konfirmasi via WhatsApp admin<br><?= htmlspecialchars($kontakResi) ?></div>
+            <?php endif; ?>
             <div class="foot-line">Terima kasih.</div>
             <div class="foot-line">Nota ini dicetak dari aplikasi Billing.</div>
             <div class="support-sims" aria-label="Supported by SIMS">

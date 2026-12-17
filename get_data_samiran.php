@@ -217,26 +217,13 @@ if (!function_exists('salamPesanTagihanPeriode')) {
         return salamRenderPesanTagihan($row, $rincian);
     }
 }
-if (!function_exists('salamPesanRincianTagihan')) {
-function salamPesanRincianTagihan(array $row, array $tunggakan, string $pembuka, string $labelTotal): string {
-    $layanan = salamNamaLayananUntukAlamat($row['alamat'] ?? '');
-    $lines = [];
-    $total = 0.0;
-    foreach ($tunggakan as $item) {
-        $total += (float) ($item['nominal'] ?? 0);
-        $itemPeriode = (string) ($item['periode'] ?? '');
-        $lbl = substr($itemPeriode, 0, 4) === '2025' ? 'Sisa Tagihan 2025' : salamBulananIndonesia($itemPeriode . '-01', false);
-        $lines[] = '- ' . $lbl . ': sisa ' . salamRupiah($item['nominal'] ?? 0)
-            . (empty($item['dibayar']) ? '' : ' (sudah dibayar ' . salamRupiah($item['dibayar']) . ')');
-    }
-    $rincian = $pembuka . " layanan {$layanan} yang belum dilunasi.\n\n"
-        . "ID Pelanggan: " . ($row['id_pelanggan'] ?? '-') . "\n"
-        . "Paket: " . ($row['paket'] ?? '-') . "\n\n"
-        . "Rincian tagihan:\n"
-        . implode("\n", $lines) . "\n\n"
-        . $labelTotal . ": " . salamRupiah($total);
-    return salamRenderPesanTagihan($row, $rincian);
-}
+function salamTemplatePilihanTagihan(array $row): string
+{
+    $rincian = 'ID Pelanggan: '.($row['id_pelanggan'] ?? '-')
+        ."\nLayanan: ".salamNamaLayananUntukAlamat($row['alamat'] ?? '')
+        ."\n\nRincian tagihan:\n{bulan_dipilih}";
+    $pesan = salamRenderPesanTagihan($row, $rincian);
+    return str_contains($pesan,'{bulan_dipilih}') ? $pesan : $pesan."\n\n".$rincian;
 }
 
 ob_start();
@@ -262,7 +249,7 @@ ob_start();
     $partial = $statusBayar !== 'Lunas' && (float)$row['nominal_dibayar'] > 0;
     $label = $statusBayar === 'Lunas' ? 'Lunas' : ($partial ? 'Kurang Bayar' : 'Belum Bayar');
     $args = $pelangganId . ", '" . $rowPeriode . "', " . $historyId;
-    $isCurrentUnpaid = (float) $row['tagihan'] > 0;
+    $isCurrentUnpaid = $statusBayar !== 'Lunas' && (float)$row['tagihan'] > 0;
     $displayPeriodeLabel = (substr($rowPeriode, 0, 4) === '2025')
         ? 'Sisa Tagihan 2025'
         : salamBulananIndonesia($rowPeriode . '-01', false);
@@ -279,13 +266,14 @@ ob_start();
     }
     $jumlahTunggakanSebelumnya = count($tunggakanSebelumnya);
     $totalTunggakanSebelumnya = array_sum(array_map(static fn(array $item): float => (float) ($item['nominal'] ?? 0), $tunggakanSebelumnya));
-    $totalGabungan = array_sum(array_map(static fn(array $item): float => (float) ($item['nominal'] ?? 0), $tunggakanGabungan));
-    $pesanTunggakanSebelumnya = $jumlahTunggakanSebelumnya > 0
-        ? salamPesanRincianTagihan($row, $tunggakanSebelumnya, 'Kami informasikan bahwa masih terdapat tunggakan tagihan dari periode sebelumnya untuk', 'Total Tunggakan')
-        : '';
-    $pesanGabungan = count($tunggakanGabungan) > 0
-        ? salamPesanRincianTagihan($row, $tunggakanGabungan, 'Kami informasikan rincian tunggakan sebelumnya dan tagihan periode ' . $displayPeriodeLabel . ' untuk', 'Total yang Ditagihkan')
-        : $currentMessage;
+    $pilihanTagihan = [];
+    foreach (array_reverse($tunggakanGabungan) as $bill) {
+        $pilihanTagihan[] = [
+            'bulan'=>salamBulananIndonesia($bill['periode'].'-01',false),
+            'nominal'=>$bill['nominal'], 'dibayar'=>$bill['dibayar'] ?? 0,
+            'aktif'=>$bill['periode'] === $rowPeriode,
+        ];
+    }
 
     $displayPaket = salamNamaPaketTampilan($row['paket'] ?? null, (float) ($row['tarif_langganan'] ?? 0));
 ?>
@@ -399,24 +387,19 @@ ob_start();
 <?php endif; ?>
 </td>
 <td class="actions-cell"><div class="action-row">
-<?php if ($statusBayar === 'Lunas'): ?>
-<button type="button" class="action-btn btn-resi" onclick="kirimResi(<?= esc($args) ?>, '<?= esc($wa) ?>')">Kirim Resi</button>
-<?php elseif ($wa !== ''): ?>
+<?php if ($pilihanTagihan): ?>
 <button type="button" class="action-btn btn-tagihan" onclick="openTagihanChoice(this)"
-    data-wa="<?= esc($wa); ?>"
-    data-current-message="<?= esc(rawurlencode($currentMessage)); ?>"
-    data-arrears-message="<?= esc(rawurlencode($pesanTunggakanSebelumnya)); ?>"
-    data-combined-message="<?= esc(rawurlencode($pesanGabungan)); ?>"
-    data-arrears-count="<?= $jumlahTunggakanSebelumnya; ?>"
-    data-arrears-total="<?= esc((string) $totalTunggakanSebelumnya); ?>"
-    data-period-total="<?= esc((string) ($isCurrentUnpaid ? $nominalPeriodeIni : 0)); ?>"
-    data-combined-total="<?= esc((string) $totalGabungan); ?>"
-    data-current-unpaid="<?= $isCurrentUnpaid ? '1' : '0'; ?>"
-    data-period-label="<?= esc($displayPeriodeLabel); ?>">Kirim Tagihan</button>
-<?php else: ?>
-<button type="button" class="action-btn btn-tagihan" onclick="Swal.fire({icon:'warning',title:'Nomor WhatsApp belum valid',text:'Isi nomor pelanggan dengan format 08..., +62..., atau 62... terlebih dahulu.'})">Kirim Tagihan</button>
+    data-wa="<?= esc($wa) ?>"
+    data-bills="<?= esc(json_encode($pilihanTagihan, JSON_THROW_ON_ERROR)) ?>"
+    data-current-message="<?= $isCurrentUnpaid ? esc($currentMessage) : '' ?>"
+    data-template="<?= esc(salamTemplatePilihanTagihan($row)) ?>">Kirim Tagihan</button>
 <?php endif; ?>
-<button class="action-btn btn-print" onclick="window.open('nota_samiran.php?id=<?= $pelangganId; ?>&periode=<?= esc($rowPeriode); ?>&history_id=<?= $historyId; ?>', '_blank')"><?= $statusBayar === 'Lunas' ? 'Cetak Resi' : 'Cetak Nota' ?></button>
+<?php if ($statusBayar === 'Lunas' || $partial || $isCurrentUnpaid): ?>
+<button type="button" class="action-btn btn-resi"
+    title="<?= $partial ? 'Kirim bukti cicilan terakhir' : ($statusBayar === 'Lunas' ? 'Kirim ulang resi' : 'Lunasi periode ini dan kirim resi') ?>"
+    onclick="kirimResi(<?= esc($args) ?>, '<?= esc($wa) ?>', <?= $label === 'Belum Bayar' ? (float)$row['tagihan'] : 0 ?>)">Kirim Resi</button>
+<?php endif; ?>
+<button class="action-btn btn-print" title="<?= $partial ? 'Cetak bukti cicilan' : 'Cetak nota pembayaran' ?>" onclick="window.open('nota_samiran.php?id=<?= $pelangganId; ?>&periode=<?= esc($rowPeriode); ?>&history_id=<?= $historyId; ?>', '_blank')"><?= $statusBayar === 'Lunas' ? 'Cetak Resi' : 'Cetak Nota' ?></button>
 <button class="action-btn btn-edit icon-only" onclick="openEditModal(<?= $pelangganId; ?>, '<?= esc($rowPeriode); ?>', <?= $historyId; ?>)" title="Edit"><i class="fas fa-edit"></i></button>
 <?php if (salamIsSuperAdmin() && !$partial && $statusBayar === 'Belum Lunas'): ?>
 <button class="action-btn btn-delete icon-only" onclick="confirmDelete(<?= $pelangganId; ?>, '<?= esc($rowPeriode); ?>', '<?= $row['sumber_data'] === 'riwayat' ? 'riwayat' : 'pelanggan'; ?>')" title="Hapus"><i class="fas fa-trash-alt"></i></button>
