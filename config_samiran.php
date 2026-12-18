@@ -80,6 +80,10 @@ function salamNormalisasiJenisMetode(?string $value): string
     $jenis = strtolower(trim((string) $value));
     $jenis = str_replace(['-', '_', ' '], '', $jenis);
 
+    if (in_array($jenis, ['qris', 'qrindonesianstandard'], true)) {
+        return 'qris';
+    }
+
     return in_array($jenis, ['ewallet', 'dompetdigital'], true)
         ? 'ewallet'
         : 'bank';
@@ -89,7 +93,7 @@ function salamNormalisasiJenisMetode(?string $value): string
  * Mengubah format metode pembayaran baru maupun format config lama
  * menjadi array seragam:
  * [
- *   ['jenis' => 'bank|ewallet', 'nama' => '', 'nomor' => '', 'atas_nama' => '']
+ *   ['jenis' => 'bank|ewallet|qris', 'nama' => '', 'nomor' => '', 'atas_nama' => '']
  * ]
  */
 function salamNormalisasiMetodePembayaran(array $config): array
@@ -105,6 +109,16 @@ function salamNormalisasiMetodePembayaran(array $config): array
             $jenis = salamNormalisasiJenisMetode(
                 $metode['jenis'] ?? $metode['tipe'] ?? $metode['type'] ?? 'bank'
             );
+            if ($jenis === 'qris') {
+                $hasil[] = [
+                    'jenis' => 'qris',
+                    'nama' => 'QRIS',
+                    'nomor' => '',
+                    'atas_nama' => '',
+                ];
+                continue;
+            }
+
             $nama = trim((string) (
                 $metode['nama']
                 ?? $metode['nama_bank']
@@ -160,6 +174,40 @@ function salamNormalisasiMetodePembayaran(array $config): array
     }
 
     return array_values($hasil);
+}
+
+function salamPathFileQrCodePembayaran(array $config): string
+{
+    $namaFile = trim((string) ($config['qris_image'] ?? ''));
+    if (preg_match('/\A[a-f0-9]{32}\.(?:png|jpg|webp)\z/i', $namaFile) !== 1) {
+        return '';
+    }
+
+    $path = __DIR__ . '/uploads/qris/' . $namaFile;
+    return is_file($path) ? $path : '';
+}
+
+function salamUrlFileQrCodePembayaran(array $config): string
+{
+    $path = salamPathFileQrCodePembayaran($config);
+    $host = trim((string) ($_SERVER['HTTP_HOST'] ?? ''));
+    if ($path === '' || preg_match('/\A[a-z0-9.-]+(?::\d{1,5})?\z/i', $host) !== 1) {
+        return '';
+    }
+
+    $scriptPath = str_replace('\\', '/', (string) ($_SERVER['SCRIPT_NAME'] ?? ''));
+    if ($scriptPath !== '' && preg_match('/\A\/[a-z0-9._\/-]*\z/i', $scriptPath) !== 1) {
+        $scriptPath = '';
+    }
+    $basePath = $scriptPath === '' ? '' : rtrim(dirname($scriptPath), '/.');
+    if ($basePath === '/' || $basePath === '.') {
+        $basePath = '';
+    }
+
+    $isHttps = (!empty($_SERVER['HTTPS']) && strtolower((string) $_SERVER['HTTPS']) !== 'off')
+        || (int) ($_SERVER['SERVER_PORT'] ?? 0) === 443;
+    $scheme = $isHttps ? 'https' : 'http';
+    return $scheme . '://' . $host . $basePath . '/uploads/qris/' . rawurlencode(basename($path));
 }
 
 function salamConfigMemilikiDataPembayaranLama(array $config): bool
@@ -240,7 +288,13 @@ function salamBangunInfoPembayaran(array $config): string
 
     $bank = [];
     $ewallet = [];
+    $qrisDipilih = false;
     foreach ($metodePembayaran as $metode) {
+        if ($metode['jenis'] === 'qris') {
+            $qrisDipilih = true;
+            continue;
+        }
+
         $pemilik = $metode['atas_nama'] !== '' ? ' ' . $metode['atas_nama'] : '';
         if ($metode['jenis'] === 'ewallet') {
             $ewallet[] = (count($ewallet) + 1) . ') ' . $metode['nama']
@@ -257,6 +311,14 @@ function salamBangunInfoPembayaran(array $config): string
     }
     if ($catatan !== '') {
         $utama[] = $catatan;
+    }
+    if ($qrisDipilih) {
+        $urlQris = salamUrlFileQrCodePembayaran($config);
+        if ($urlQris !== '') {
+            $utama[] = "Pembayaran QRIS (buka tautan untuk melihat kode):\n" . $urlQris;
+        } else {
+            $utama[] = 'Pembayaran melalui QRIS dipilih, tetapi gambar kode QRIS belum tersedia. Silakan hubungi admin.';
+        }
     }
     if ($nomorWhatsApp !== '') {
         $utama[] = 'Konfirmasikan pembayaran ke nomor wa.me/' . $nomorWhatsApp;
@@ -428,6 +490,11 @@ function salamSimpanConfigWilayah(string $wilayah, array $values): bool
             ?? ('Billing ' . $wilayah)
         )),
         'metode_pembayaran' => $metodePembayaran,
+        'qris_image' => trim((string) (
+            $values['qris_image']
+            ?? $current['qris_image']
+            ?? ''
+        )),
         'nomor_whatsapp' => salamNormalisasiNomorConfig(
             $values['nomor_whatsapp'] ?? $current['nomor_whatsapp'] ?? ''
         ),

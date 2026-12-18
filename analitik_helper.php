@@ -94,6 +94,8 @@ function analitikResolvePeriodRange(array $source): array
 {
     $now = new DateTimeImmutable('first day of this month');
     $defaultEnd = $now->format('Y-m');
+    // Default analitik menampilkan statistik satu tahun penuh, Januari sampai
+    // bulan berjalan, agar grafik bulanan tetap terlihat.
     $defaultStart = $now->setDate((int) $now->format('Y'), 1, 1)->format('Y-m');
 
     $filterTipe = strtolower(trim((string) ($source['filter_tipe'] ?? 'bulan')));
@@ -298,43 +300,10 @@ function analitikTanggalAcuanTunggakan(?array $range = null): string
     return strcmp($candidate, $today) > 0 ? $today : $candidate;
 }
 
-/**
- * Sebuah tagihan disebut tunggakan hanya jika:
- * 1) status pada snapshot analitik masih Belum Lunas; dan
- * 2) tanggal jatuh tempo valid serta sudah tercapai/terlewati pada tanggal
- *    acuan analitik.
- *
- * Data tanpa tanggal jatuh tempo tidak dipaksakan menjadi tunggakan karena
- * tidak dapat diverifikasi waktunya.
- */
+/** Samakan status tunggakan dengan dashboard: setiap sisa tagihan adalah belum lunas. */
 function analitikIsOverdue(array $row, ?array $range = null): bool
 {
-    if (($row['status_bayar'] ?? '') === 'Lunas') return false;
-
-    $dueRaw = trim((string) ($row['tanggal_jatuh_tempo'] ?? ''));
-
-    // Fallback aman untuk data lama yang belum memiliki tanggal jatuh tempo:
-    // gunakan hari terakhir dari periode tagihannya. Ini hanya dipakai untuk
-    // membaca analitik; database tidak diubah dari fungsi ini.
-    if ($dueRaw === '' || $dueRaw === '0000-00-00' || $dueRaw === '0000-00-00 00:00:00') {
-        $periodeRaw = trim((string) ($row['periode_tanggal'] ?? $row['periode'] ?? ''));
-        if (preg_match('/^(\d{4})-(\d{2})/', $periodeRaw, $m)) {
-            $periodeDate = DateTimeImmutable::createFromFormat('!Y-m-d', $m[1] . '-' . $m[2] . '-01');
-            if ($periodeDate !== false) {
-                $dueRaw = $periodeDate->modify('last day of this month')->format('Y-m-d');
-            }
-        }
-    }
-
-    if ($dueRaw === '') return false;
-
-    $dueTs = strtotime($dueRaw);
-    if ($dueTs === false) return false;
-
-    $due = date('Y-m-d', $dueTs);
-    if ($due === '0000-00-00') return false;
-
-    return strcmp($due, analitikTanggalAcuanTunggakan($range)) <= 0;
+    return analitikSisaTagihan($row) > 0.0001;
 }
 
 function analitikFilterOverdueRecords(array $records, ?array $range = null): array
@@ -462,7 +431,8 @@ function analitikApplyArrearsCutoffState(array $records, ?array $range = null): 
 }
 
 /**
- * Ambil tunggakan dalam rentang terpilih sampai tanggal acuan.
+ * Ambil semua sisa tagihan sampai periode akhir pilihan, memakai status dan
+ * pembayaran terkini seperti Dashboard Billing.
  */
 function analitikLoadOverdueRecordsAsOf(
     mysqli $koneksi,
@@ -470,22 +440,16 @@ function analitikLoadOverdueRecordsAsOf(
     array $scope,
     ?array $range = null
 ): array {
-    $cutoff = analitikTanggalAcuanTunggakan($range);
-    $cutoffPeriod = substr($cutoff, 0, 7);
+    $cutoffPeriod = trim($periodeAkhir);
     if (!preg_match('/^\\d{4}-\\d{2}$/', $cutoffPeriod)) {
         $cutoffPeriod = $periodeAkhir;
     }
 
-    $earliest = trim((string) ($range['awal'] ?? $cutoffPeriod));
-    if (!preg_match('/^\d{4}-(0[1-9]|1[0-2])$/', $earliest)) {
-        $earliest = $cutoffPeriod;
-    }
+    $earliest = analitikEarliestBillingPeriod($koneksi, $scope, $cutoffPeriod);
     if (strcmp($earliest, $cutoffPeriod) > 0) return [];
 
     $records = analitikLoadRecords($koneksi, $earliest, $cutoffPeriod, $scope);
-    $records = analitikApplyArrearsCutoffState($records, $range);
-
-    return analitikFilterOverdueRecords($records, $range);
+    return analitikFilterOverdueRecords($records);
 }
 
 /**
@@ -534,6 +498,13 @@ function analitikApplySelectedRange(array $records, ?array $range = null): array
 
         if ($statusAsli !== 'Lunas') {
             // Tagihan yang memang belum lunas tetap relevan sampai akhir rentang.
+            $tanggalBayar = analitikTanggalBayarYmd($tanggalBayarAsli);
+            if ($nominalDibayarAsli > 0
+                && $tanggalBayar !== ''
+                && strcmp($tanggalBayar, $tanggalAwal) >= 0
+                && strcmp($tanggalBayar, $tanggalAkhir) <= 0) {
+                $row['pembayaran_dalam_rentang'] = true;
+            }
             $filtered[] = $row;
             continue;
         }
@@ -581,11 +552,11 @@ function analitikLoadRecords(mysqli $koneksi, string $awal, string $akhir, array
 
     $whereBerjalan = $filterTanggalBayar
         ? "WHERE (DATE_FORMAT(p.waktu, '%Y-%m') BETWEEN ? AND ?
-            OR (p.status_bayar = 'Lunas' AND p.tanggal_bayar >= ? AND p.tanggal_bayar < DATE_ADD(?, INTERVAL 1 DAY)))"
+            OR (COALESCE(p.nominal_dibayar, 0) > 0 AND p.tanggal_bayar >= ? AND p.tanggal_bayar < DATE_ADD(?, INTERVAL 1 DAY)))"
         : "WHERE DATE_FORMAT(p.waktu, '%Y-%m') BETWEEN ? AND ?";
     $whereRiwayat = $filterTanggalBayar
         ? "WHERE (DATE_FORMAT(t.periode, '%Y-%m') BETWEEN ? AND ?
-            OR (t.status_bayar = 'Lunas' AND t.tanggal_bayar >= ? AND t.tanggal_bayar < DATE_ADD(?, INTERVAL 1 DAY)))"
+            OR (COALESCE(t.nominal_dibayar, 0) > 0 AND t.tanggal_bayar >= ? AND t.tanggal_bayar < DATE_ADD(?, INTERVAL 1 DAY)))"
         : "WHERE DATE_FORMAT(t.periode, '%Y-%m') BETWEEN ? AND ?";
 
     $union = "
@@ -666,6 +637,8 @@ function analitikLoadRecords(mysqli $koneksi, string $awal, string $akhir, array
         $row['pelanggan_id'] = (int) ($row['pelanggan_id'] ?? 0);
         $row['nominal_tagihan'] = (float) ($row['nominal_tagihan'] ?? 0);
         $row['nominal_dibayar'] = (float) ($row['nominal_dibayar'] ?? 0);
+        // Dashboard menentukan lunas dari sisa nominal, bukan kolom status lama.
+        $row['status_bayar'] = analitikSisaTagihan($row) <= 0.0001 ? 'Lunas' : 'Belum Lunas';
         $row['wilayah'] = analitikWilayahDariAlamat(
             $row['wilayah'] ?? '',
             $row['kode_pelanggan'] ?? ''
@@ -853,7 +826,7 @@ function analitikBuildTop5(array $records, string $awal, string $akhir): array
     return array_slice($ranking, 0, 5);
 }
 
-function analitikBuildRegionFinancialComparison(array $records): array
+function analitikBuildRegionFinancialComparison(array $records, ?array $range = null): array
 {
     $regions = [];
     foreach ($records as $row) {
@@ -877,10 +850,13 @@ function analitikBuildRegionFinancialComparison(array $records): array
         $regions[$key]['total_tagihan']++;
         if (($row['status_bayar'] ?? '') === 'Lunas') {
             $regions[$key]['tagihan_lunas']++;
-            $regions[$key]['pendapatan'] += (float) ($row['nominal_dibayar'] ?? 0);
         } else {
             $regions[$key]['tagihan_belum']++;
             $regions[$key]['tunggakan'] += analitikSisaTagihan($row);
+        }
+        if (($range['filter_tipe'] ?? 'bulan') !== 'tanggal'
+            || !empty($row['pembayaran_dalam_rentang'])) {
+            $regions[$key]['pendapatan'] += max(0, (float) ($row['nominal_dibayar'] ?? 0));
         }
     }
 
@@ -931,7 +907,7 @@ function analitikBuild(mysqli $koneksi, string $awal, string $akhir, array $scop
     $paidCount = 0;
     $unpaidCount = 0;
     $totalPaid = 0.0;
-    $totalOutstanding = 0.0; // hanya tagihan yang sudah jatuh tempo
+    $totalOutstanding = 0.0;
 
     $trend = [];
     foreach ($periods as $p) {
@@ -968,13 +944,19 @@ function analitikBuild(mysqli $koneksi, string $awal, string $akhir, array $scop
             $nominalTagihan = max(0, (float) ($row['nominal_tagihan'] ?? 0));
             $nominalDibayar = max(0, (float) ($row['nominal_dibayar'] ?? 0));
             $trend[$periode]['kewajiban'] += $nominalTagihan;
-            $trend[$periode]['dibayar'] += $nominalDibayar;
+            if (($range['filter_tipe'] ?? 'bulan') !== 'tanggal'
+                || !empty($row['pembayaran_dalam_rentang'])) {
+                $trend[$periode]['dibayar'] += $nominalDibayar;
+            }
+        }
+
+        if (($range['filter_tipe'] ?? 'bulan') !== 'tanggal'
+            || !empty($row['pembayaran_dalam_rentang'])) {
+            $totalPaid += max(0, (float) ($row['nominal_dibayar'] ?? 0));
         }
 
         if (($row['status_bayar'] ?? '') === 'Lunas') {
             $paidCount++;
-            $amount = (float) ($row['nominal_dibayar'] ?? 0);
-            $totalPaid += $amount;
             if (isset($trend[$periode])) {
                 $trend[$periode]['lunas']++;
             }
@@ -1015,10 +997,10 @@ function analitikBuild(mysqli $koneksi, string $awal, string $akhir, array $scop
         return $percentageOrder !== 0 ? $percentageOrder : strcasecmp($a['wilayah'], $b['wilayah']);
     });
 
-    // Tunggakan mengikuti rentang terpilih dan statusnya dinilai pada tanggal
-    // acuan akhir rentang. Tagihan sebelum periode awal tidak ikut dijumlahkan.
+    // Total tunggakan mencakup semua sisa tagihan belum lunas sampai periode
+    // akhir filter, sama seperti daftar tunggakan di Dashboard Billing.
     $overdueRecords = analitikLoadOverdueRecordsAsOf($koneksi, $akhir, $scope, $range);
-    $cutoffPeriod = substr(analitikTanggalAcuanTunggakan($range), 0, 7);
+    $cutoffPeriod = $akhir;
     if (!preg_match('/^\d{4}-\d{2}$/', $cutoffPeriod)) $cutoffPeriod = $akhir;
 
     foreach ($overdueRecords as $row) {
@@ -1066,8 +1048,8 @@ function analitikBuild(mysqli $koneksi, string $awal, string $akhir, array $scop
         }
     }
 
-    // Daftar belum bayar dan daftar tunggakan memakai rentang periode yang sama;
-    // daftar tunggakan juga mensyaratkan tanggal jatuh tempo sudah tercapai.
+    // Daftar belum bayar berisi periode pilihan; prioritas tunggakan mencakup
+    // semua periode yang masih memiliki sisa sampai batas akhir filter.
     $unpaidCustomers = analitikBuildCustomerUnpaid($records, $akhir);
 
     $overdueCustomers = analitikBuildCustomerUnpaid($overdueRecords, $cutoffPeriod);
@@ -1096,7 +1078,7 @@ function analitikBuild(mysqli $koneksi, string $awal, string $akhir, array $scop
         if (!$scope['is_all']) {
             $comparisonRecords = analitikApplySelectedRange($comparisonRecords, $range);
         }
-        $regionComparison = analitikBuildRegionFinancialComparison($comparisonRecords);
+        $regionComparison = analitikBuildRegionFinancialComparison($comparisonRecords, $range);
     }
 
     return [

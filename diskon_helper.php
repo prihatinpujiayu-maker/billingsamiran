@@ -135,6 +135,92 @@ function salamCatatDiskonPelanggan(mysqli $koneksi, array $data): bool
     return $ok;
 }
 
+/** Hitung tarif periode setelah potongan diskon yang tercatat. */
+function salamHitungTagihanSetelahDiskon(?array $diskon, float $tagihanNormal): float
+{
+    $tagihanNormal = max(0, $tagihanNormal);
+    if (!$diskon) {
+        return round($tagihanNormal, 2);
+    }
+
+    $nominalDiskon = max(0, (float) ($diskon['nominal_diskon'] ?? 0));
+    if ($nominalDiskon <= 0) {
+        return round($tagihanNormal, 2);
+    }
+
+    $tarifNormalDiskon = max(0, (float) ($diskon['tarif_normal'] ?? 0));
+    if ($tarifNormalDiskon <= 0) {
+        $tarifNormalDiskon = $tagihanNormal;
+    }
+
+    return round(max(0, $tarifNormalDiskon - $nominalDiskon), 2);
+}
+
+/** Ambil rincian diskon untuk satu pelanggan dan periode tagihan. */
+function salamGetDiskonTagihanPeriode(mysqli $koneksi, int $pelangganId, string $periodeYm): ?array
+{
+    if ($pelangganId <= 0 || !preg_match('/^\d{4}-(0[1-9]|1[0-2])$/D', $periodeYm)) {
+        return null;
+    }
+    $table = $koneksi->query("SHOW TABLES LIKE 'diskon_pelanggan_samiran'");
+    if (!$table instanceof mysqli_result || $table->num_rows === 0) {
+        return null;
+    }
+
+    $stmt = $koneksi->prepare(
+        'SELECT nominal_diskon, tarif_normal, tarif_setelah_diskon
+         FROM diskon_pelanggan_samiran
+         WHERE pelanggan_id = ? AND periode = ?
+         ORDER BY id DESC LIMIT 1'
+    );
+    if (!$stmt) {
+        return null;
+    }
+
+    $stmt->bind_param('is', $pelangganId, $periodeYm);
+    if (!$stmt->execute()) {
+        $stmt->close();
+        return null;
+    }
+    $diskon = $stmt->get_result()->fetch_assoc() ?: null;
+    $stmt->close();
+    return $diskon;
+}
+
+/** Ambil seluruh diskon pelanggan sekaligus untuk menghitung daftar tunggakan. */
+function salamGetDiskonPelangganMap(mysqli $koneksi, int $pelangganId): array
+{
+    if ($pelangganId <= 0) {
+        return [];
+    }
+    $table = $koneksi->query("SHOW TABLES LIKE 'diskon_pelanggan_samiran'");
+    if (!$table instanceof mysqli_result || $table->num_rows === 0) {
+        return [];
+    }
+
+    $stmt = $koneksi->prepare(
+        'SELECT periode, nominal_diskon, tarif_normal, tarif_setelah_diskon
+         FROM diskon_pelanggan_samiran
+         WHERE pelanggan_id = ?
+         ORDER BY id DESC'
+    );
+    if (!$stmt) {
+        return [];
+    }
+    $stmt->bind_param('i', $pelangganId);
+    if (!$stmt->execute()) {
+        $stmt->close();
+        return [];
+    }
+    $result = $stmt->get_result();
+    $map = [];
+    while ($row = $result->fetch_assoc()) {
+        $map[(string) $row['periode']] ??= $row;
+    }
+    $stmt->close();
+    return $map;
+}
+
 /** Bawa diskon manual dari tagihan berjalan ke tagihan berikutnya. */
 function salamTeruskanDiskonTagihan(
     mysqli $koneksi,

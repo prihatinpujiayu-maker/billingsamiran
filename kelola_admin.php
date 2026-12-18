@@ -36,6 +36,63 @@ function kelolaPanjang(string $value): int
     return function_exists('mb_strlen') ? mb_strlen($value, 'UTF-8') : strlen($value);
 }
 
+function kelolaNamaFileQrisValid(?string $namaFile): string
+{
+    $namaFile = trim((string) $namaFile);
+    return preg_match('/\A[a-f0-9]{32}\.(?:png|jpg|webp)\z/i', $namaFile) === 1
+        ? $namaFile
+        : '';
+}
+
+function kelolaSimpanUploadQris(array $upload): string
+{
+    if (($upload['error'] ?? UPLOAD_ERR_NO_FILE) !== UPLOAD_ERR_OK) {
+        throw new RuntimeException('Upload gambar QRIS gagal. Silakan pilih ulang filenya.');
+    }
+
+    $tmpPath = (string) ($upload['tmp_name'] ?? '');
+    $ukuran = (int) ($upload['size'] ?? 0);
+    if ($tmpPath === '' || !is_uploaded_file($tmpPath) || $ukuran < 1 || $ukuran > 5 * 1024 * 1024) {
+        throw new RuntimeException('Ukuran gambar QRIS harus maksimal 5 MB.');
+    }
+
+    $infoGambar = @getimagesize($tmpPath);
+    $mime = is_array($infoGambar) ? (string) ($infoGambar['mime'] ?? '') : '';
+    $ekstensi = [
+        'image/png' => 'png',
+        'image/jpeg' => 'jpg',
+        'image/webp' => 'webp',
+    ][$mime] ?? '';
+    if ($ekstensi === '') {
+        throw new RuntimeException('Format gambar QRIS harus PNG, JPG, atau WebP.');
+    }
+
+    $direktori = __DIR__ . '/uploads/qris';
+    if (!is_dir($direktori) && !mkdir($direktori, 0755, true) && !is_dir($direktori)) {
+        throw new RuntimeException('Folder penyimpanan QRIS tidak dapat dibuat.');
+    }
+
+    $namaFile = bin2hex(random_bytes(16)) . '.' . $ekstensi;
+    if (!move_uploaded_file($tmpPath, $direktori . '/' . $namaFile)) {
+        throw new RuntimeException('Gambar QRIS tidak dapat disimpan. Periksa izin folder uploads/qris.');
+    }
+
+    return $namaFile;
+}
+
+function kelolaHapusFileQris(string $namaFile): void
+{
+    $namaValid = kelolaNamaFileQrisValid($namaFile);
+    if ($namaValid === '') {
+        return;
+    }
+
+    $path = __DIR__ . '/uploads/qris/' . $namaValid;
+    if (is_file($path)) {
+        @unlink($path);
+    }
+}
+
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $postedToken = (string) ($_POST['csrf_token'] ?? '');
     if (!hash_equals($csrfToken, $postedToken)) {
@@ -239,12 +296,28 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             count($atasNamaList)
         );
         $metodePembayaran = [];
+        $qrisDipilih = false;
 
         for ($i = 0; $i < $jumlahMetode; $i++) {
             $jenis = salamNormalisasiJenisMetode($jenisList[$i] ?? 'bank');
             $nama = trim((string) ($namaList[$i] ?? ''));
             $nomor = trim((string) ($nomorList[$i] ?? ''));
             $atasNama = trim((string) ($atasNamaList[$i] ?? ''));
+
+            if ($jenis === 'qris') {
+                if ($qrisDipilih) {
+                    kelolaSetFlash('error', 'Metode QRIS cukup ditambahkan satu kali.');
+                    kelolaRedirect('#config-wilayah');
+                }
+                $qrisDipilih = true;
+                $metodePembayaran[] = [
+                    'jenis' => 'qris',
+                    'nama' => 'QRIS',
+                    'nomor' => '',
+                    'atas_nama' => '',
+                ];
+                continue;
+            }
 
             if ($nama === '' && $nomor === '' && $atasNama === '') {
                 continue;
@@ -275,6 +348,29 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             ];
         }
 
+        $configLama = salamConfigPembayaranBilling();
+        $namaQrisLama = kelolaNamaFileQrisValid($configLama['qris_image'] ?? '');
+        $namaQrisBaru = $namaQrisLama;
+        $uploadQrisBaru = '';
+        $uploadQris = $_FILES['qris_image'] ?? null;
+        if (is_array($uploadQris) && (int) ($uploadQris['error'] ?? UPLOAD_ERR_NO_FILE) !== UPLOAD_ERR_NO_FILE) {
+            try {
+                $uploadQrisBaru = kelolaSimpanUploadQris($uploadQris);
+                $namaQrisBaru = $uploadQrisBaru;
+            } catch (Throwable $error) {
+                kelolaSetFlash('error', $error->getMessage());
+                kelolaRedirect('#config-wilayah');
+            }
+        }
+
+        if ($qrisDipilih && salamPathFileQrCodePembayaran(['qris_image' => $namaQrisBaru]) === '') {
+            if ($uploadQrisBaru !== '') {
+                kelolaHapusFileQris($uploadQrisBaru);
+            }
+            kelolaSetFlash('error', 'Upload gambar kode QRIS sebelum memilih QRIS sebagai metode pembayaran.');
+            kelolaRedirect('#config-wilayah');
+        }
+
         $ok = salamSimpanConfigWilayah($wilayah, [
             'nama_layanan' => $namaLayanan,
             'metode_pembayaran' => $metodePembayaran,
@@ -282,11 +378,19 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             'catatan_pembayaran' => $catatan,
             'teks_tagihan' => $teksTagihan,
             'teks_resi' => $teksResi,
+            'qris_image' => $namaQrisBaru,
         ]);
 
         if (!$ok) {
+            if ($uploadQrisBaru !== '') {
+                kelolaHapusFileQris($uploadQrisBaru);
+            }
             kelolaSetFlash('error', 'Config gagal disimpan. Pastikan file config_wilayah.json dapat ditulis oleh aplikasi.');
             kelolaRedirect('#config-wilayah');
+        }
+
+        if ($uploadQrisBaru !== '' && $namaQrisLama !== '' && $namaQrisLama !== $uploadQrisBaru) {
+            kelolaHapusFileQris($namaQrisLama);
         }
 
         kelolaSetFlash('success', 'Pengaturan pembayaran berhasil disimpan.');
@@ -312,7 +416,17 @@ if ($adminResult) {
 }
 
 $selectedConfig = salamConfigPembayaranBilling();
+$qrisImagePath = salamPathFileQrCodePembayaran($selectedConfig);
+$qrisImageName = $qrisImagePath !== '' ? basename($qrisImagePath) : '';
 $selectedMetodePembayaran = salamNormalisasiMetodePembayaran($selectedConfig);
+$qrisDipilihDiConfig = false;
+foreach ($selectedMetodePembayaran as $metodeTersimpan) {
+    if (($metodeTersimpan['jenis'] ?? '') === 'qris') {
+        $qrisDipilihDiConfig = true;
+        break;
+    }
+}
+$qrisAktif = $qrisDipilihDiConfig && $qrisImageName !== '';
 if ($selectedMetodePembayaran === []) {
     $selectedMetodePembayaran[] = [
         'jenis' => 'bank',
@@ -750,6 +864,12 @@ $editWilayahTetap = $editAdmin && ($editAdmin['role'] === 'superadmin' || salamI
             gap:14px;
             align-items:end;
         }
+        .payment-row[data-method-kind="qris"] .payment-grid { grid-template-columns:minmax(220px, .8fr); }
+        .payment-method-note {
+            margin:10px 0 0;
+            color:var(--muted);
+            font-size:12px;
+        }
         .payment-remove { padding:8px 11px; }
         .payment-empty-note {
             color:var(--muted);
@@ -767,6 +887,23 @@ $editWilayahTetap = $editAdmin && ($editAdmin['role'] === 'superadmin' || salamI
             font-size:13px;
             line-height:1.65;
             min-height:100px;
+        }
+        .qris-preview-wrap {
+            display:flex;
+            align-items:center;
+            gap:14px;
+            margin-top:14px;
+            color:var(--muted);
+            font-size:13px;
+        }
+        .qris-preview {
+            width:150px;
+            height:150px;
+            padding:8px;
+            object-fit:contain;
+            border:1px solid var(--border);
+            border-radius:10px;
+            background:#fff;
         }
         .save-bar {
             display:flex;
@@ -1048,7 +1185,7 @@ $editWilayahTetap = $editAdmin && ($editAdmin['role'] === 'superadmin' || salamI
                 </div>
             </div>
             <div class="section-body">
-                <form method="post" autocomplete="off">
+                <form method="post" enctype="multipart/form-data" autocomplete="off">
                     <input type="hidden" name="csrf_token" value="<?= kelolaEsc($csrfToken); ?>">
                     <input type="hidden" name="action" value="save_config">
 
@@ -1088,8 +1225,9 @@ $editWilayahTetap = $editAdmin && ($editAdmin['role'] === 'superadmin' || salamI
                                 <?php
                                 $jenisMetode = salamNormalisasiJenisMetode($metode['jenis'] ?? 'bank');
                                 $isEwallet = $jenisMetode === 'ewallet';
+                                $isQris = $jenisMetode === 'qris';
                                 ?>
-                                <div class="payment-row" data-payment-row>
+                                <div class="payment-row" data-payment-row data-method-kind="<?= kelolaEsc($jenisMetode); ?>">
                                     <div class="payment-row-head">
                                         <div class="payment-row-title">
                                             <span class="payment-index" data-payment-index><?= $index + 1; ?></span>
@@ -1103,27 +1241,53 @@ $editWilayahTetap = $editAdmin && ($editAdmin['role'] === 'superadmin' || salamI
                                         <div class="field">
                                             <label>Jenis Pembayaran</label>
                                             <select name="metode_jenis[]" data-method-type>
-                                                <option value="bank" <?= !$isEwallet ? 'selected' : ''; ?>>Bank</option>
+                                                <option value="bank" <?= !$isEwallet && !$isQris ? 'selected' : ''; ?>>Bank</option>
                                                 <option value="ewallet" <?= $isEwallet ? 'selected' : ''; ?>>E-Wallet</option>
+                                                <option value="qris" <?= $isQris ? 'selected' : ''; ?>>QRIS</option>
                                             </select>
                                         </div>
-                                        <div class="field">
+                                        <div class="field" data-method-detail <?= $isQris ? 'hidden' : ''; ?>>
                                             <label data-name-label><?= $isEwallet ? 'Nama E-Wallet' : 'Nama Bank'; ?></label>
                                             <input name="metode_nama[]" type="text" maxlength="100" data-method-name placeholder="<?= $isEwallet ? 'contoh: DANA' : 'contoh: BCA'; ?>" value="<?= kelolaEsc($metode['nama'] ?? ''); ?>">
                                         </div>
-                                        <div class="field">
+                                        <div class="field" data-method-detail <?= $isQris ? 'hidden' : ''; ?>>
                                             <label data-number-label><?= $isEwallet ? 'Nomor E-Wallet' : 'Nomor Rekening'; ?></label>
                                             <input name="metode_nomor[]" type="text" maxlength="100" data-method-number placeholder="<?= $isEwallet ? 'contoh: 081234567890' : 'Masukkan nomor rekening'; ?>" value="<?= kelolaEsc($metode['nomor'] ?? ''); ?>">
                                         </div>
-                                        <div class="field">
+                                        <div class="field" data-method-detail <?= $isQris ? 'hidden' : ''; ?>>
                                             <label>Atas Nama</label>
                                             <input name="metode_atas_nama[]" type="text" maxlength="150" placeholder="Nama pemilik" value="<?= kelolaEsc($metode['atas_nama'] ?? ''); ?>">
                                         </div>
                                     </div>
+                                    <p class="payment-method-note" data-qris-note <?= $isQris ? '' : 'hidden'; ?>>Kode QRIS diambil dari gambar yang diunggah pada bagian Kode QRIS di bawah.</p>
                                 </div>
                             <?php endforeach; ?>
                         </div>
 
+                    </div>
+
+                    <div class="config-block">
+                        <div class="config-block-head">
+                            <div class="config-block-title">
+                                <div>
+                                    <h4>Kode QRIS</h4>
+                                    <p><?= $qrisAktif ? 'QRIS sudah aktif.' : 'QRIS belum aktif. Pilih QRIS pada Jenis Pembayaran di atas dan unggah gambarnya untuk menggunakannya.'; ?> Gambar kode disertakan sebagai tautan pada pesan tagihan jika QRIS aktif.</p>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="field">
+                            <label for="qris_image">Upload Foto Kode QRIS</label>
+                            <input id="qris_image" name="qris_image" type="file" accept="image/png,image/jpeg,image/webp">
+                            <span class="hint">Format PNG, JPG, atau WebP. Maksimal 5 MB. Kosongkan jika tidak ingin mengganti gambar saat ini.</span>
+                        </div>
+                        <?php if ($qrisImageName !== ''): ?>
+                            <div class="qris-preview-wrap">
+                                <img class="qris-preview" src="<?= kelolaEsc('uploads/qris/' . rawurlencode($qrisImageName)); ?>" alt="Kode QRIS pembayaran">
+                                <span>Kode QRIS yang saat ini digunakan</span>
+                            </div>
+                        <?php else: ?>
+                            <p class="hint">Belum ada kode QRIS yang diunggah.</p>
+                        <?php endif; ?>
                     </div>
 
                     <div class="config-block">
@@ -1309,21 +1473,23 @@ $editWilayahTetap = $editAdmin && ($editAdmin['role'] === 'superadmin' || salamI
                 <select name="metode_jenis[]" data-method-type>
                     <option value="bank" selected>Bank</option>
                     <option value="ewallet">E-Wallet</option>
+                    <option value="qris">QRIS</option>
                 </select>
             </div>
-            <div class="field">
+            <div class="field" data-method-detail>
                 <label data-name-label>Nama Bank</label>
                 <input name="metode_nama[]" type="text" maxlength="100" data-method-name placeholder="contoh: BCA">
             </div>
-            <div class="field">
+            <div class="field" data-method-detail>
                 <label data-number-label>Nomor Rekening</label>
                 <input name="metode_nomor[]" type="text" maxlength="100" data-method-number placeholder="Masukkan nomor rekening">
             </div>
-            <div class="field">
+            <div class="field" data-method-detail>
                 <label>Atas Nama</label>
                 <input name="metode_atas_nama[]" type="text" maxlength="150" placeholder="Nama pemilik">
             </div>
         </div>
+        <p class="payment-method-note" data-qris-note hidden>Kode QRIS diambil dari gambar yang diunggah pada bagian Kode QRIS di bawah.</p>
     </div>
 </template>
 
@@ -1354,15 +1520,20 @@ document.addEventListener('DOMContentLoaded', function () {
         const nameInput = row.querySelector('[data-method-name]');
         const numberInput = row.querySelector('[data-method-number]');
 
-        if (!typeSelect || !nameLabel || !numberLabel || !nameInput || !numberInput) {
-            return;
-        }
-
+        if (!typeSelect) return;
         const isEwallet = typeSelect.value === 'ewallet';
-        nameLabel.textContent = isEwallet ? 'Nama E-Wallet' : 'Nama Bank';
-        numberLabel.textContent = isEwallet ? 'Nomor E-Wallet' : 'Nomor Rekening';
-        nameInput.placeholder = isEwallet ? 'contoh: DANA' : 'contoh: BCA';
-        numberInput.placeholder = isEwallet ? 'contoh: 081234567890' : 'Masukkan nomor rekening';
+        const isQris = typeSelect.value === 'qris';
+        row.dataset.methodKind = typeSelect.value;
+        row.querySelectorAll('[data-method-detail]').forEach(function (detail) {
+            detail.hidden = isQris;
+        });
+        const qrisNote = row.querySelector('[data-qris-note]');
+        if (qrisNote) qrisNote.hidden = !isQris;
+
+        if (nameLabel) nameLabel.textContent = isEwallet ? 'Nama E-Wallet' : 'Nama Bank';
+        if (numberLabel) numberLabel.textContent = isEwallet ? 'Nomor E-Wallet' : 'Nomor Rekening';
+        if (nameInput) nameInput.placeholder = isEwallet ? 'contoh: DANA' : 'contoh: BCA';
+        if (numberInput) numberInput.placeholder = isEwallet ? 'contoh: 081234567890' : 'Masukkan nomor rekening';
     }
 
     function addMethodRow() {

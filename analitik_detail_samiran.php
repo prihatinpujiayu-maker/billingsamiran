@@ -30,12 +30,12 @@ try {
             $row['status_bayar'] ?? '-',
             salamRupiah((float) ($row['nominal_tagihan'] ?? 0)),
             salamRupiah((float) ($row['nominal_dibayar'] ?? 0)),
+            salamRupiah(analitikSisaTagihan($row)),
             salamBulananIndonesia($row['tanggal_bayar'] ?? null, true),
         ];
     };
 
-    // Khusus rincian tunggakan: tanggal bayar tidak ditampilkan karena
-    // baris yang masuk di sini memang tagihan yang masih menunggak.
+    // Tampilkan sisa setelah pembayaran sebagian agar sama dengan angka tunggakan.
     $formatOutstandingRow = static function (array $row): array {
         return [
             $row['id_pelanggan'] ?? '-',
@@ -45,6 +45,7 @@ try {
             $row['status_bayar'] ?? '-',
             salamRupiah((float) ($row['nominal_tagihan'] ?? 0)),
             salamRupiah((float) ($row['nominal_dibayar'] ?? 0)),
+            salamRupiah(analitikSisaTagihan($row)),
         ];
     };
 
@@ -53,8 +54,13 @@ try {
         $filtered = array_values(array_filter($records, fn($r) => ($r['periode'] ?? '') === $key));
         $paid = count(array_filter($filtered, fn($r) => ($r['status_bayar'] ?? '') === 'Lunas'));
         $unpaid = count($filtered) - $paid;
-        $paidAmount = array_sum(array_map(fn($r) => (float) ($r['nominal_dibayar'] ?? 0), $filtered));
-        $outstanding = array_sum(array_map(fn($r) => ($r['status_bayar'] ?? '') === 'Belum Lunas' ? (float) ($r['nominal_tagihan'] ?? 0) : 0, $filtered));
+        $paidAmount = array_sum(array_map(
+            fn($r) => ($range['filter_tipe'] ?? 'bulan') !== 'tanggal' || !empty($r['pembayaran_dalam_rentang'])
+                ? (float) ($r['nominal_dibayar'] ?? 0)
+                : 0.0,
+            $filtered
+        ));
+        $outstanding = array_sum(array_map(fn($r) => analitikIsOverdue($r, $range) ? analitikSisaTagihan($r) : 0, $filtered));
         $title = ($range['filter_tipe'] ?? 'bulan') === 'tanggal'
             ? 'Tagihan ' . analitikPeriodLabel($key) . ' (dibayar pada rentang tanggal)'
             : 'Pembayaran ' . analitikPeriodLabel($key);
@@ -63,14 +69,13 @@ try {
             ['label' => 'Sudah Dibayar', 'value' => $paid . ' data'],
             ['label' => 'Belum Dibayar', 'value' => $unpaid . ' data'],
             ['label' => 'Nominal Dibayar', 'value' => salamRupiah($paidAmount)],
-            ['label' => 'Belum Dibayar', 'value' => salamRupiah($outstanding)],
+            ['label' => 'Sisa Tagihan Belum Dibayar', 'value' => salamRupiah($outstanding)],
         ];
-        $columns = ['ID', 'Nama', 'Wilayah', 'Periode', 'Status', 'Tagihan', 'Dibayar', 'Tanggal Bayar'];
+        $columns = ['ID', 'Nama', 'Wilayah', 'Periode', 'Status', 'Tagihan', 'Dibayar', 'Sisa Belum Dibayar', 'Tanggal Bayar'];
         $rows = array_map($formatBillRow, $filtered);
     } elseif ($type === 'unpaid') {
         // Tombol "Lihat semua pelanggan belum bayar" memakai key "unpaid".
-        // Panel ringkasan menampilkan tunggakan yang sudah jatuh tempo, jadi
-        // detailnya harus memakai dataset overdue yang sama.
+        // Detail memakai dataset sisa tagihan yang sama dengan ringkasan.
         $showAllOverdue = $key === 'unpaid';
         $customers = $showAllOverdue
             ? ($data['overdue_customers'] ?? [])
@@ -129,14 +134,14 @@ try {
             return $scope['is_all'] ? (($r['wilayah'] ?? '') === $key) : (($r['periode'] ?? '') === $key);
         }));
         $title = $scope['is_all'] ? 'Rincian Tunggakan - ' . $key : 'Rincian Tunggakan - ' . analitikPeriodLabel($key);
-        $amount = array_sum(array_map(fn($r) => (float) ($r['nominal_tagihan'] ?? 0), $filtered));
+        $amount = array_sum(array_map('analitikSisaTagihan', $filtered));
         $ids = [];
         foreach ($filtered as $r) $ids[(int) ($r['pelanggan_id'] ?? 0)] = true;
         $summary = [
             ['label' => 'Total Tunggakan', 'value' => salamRupiah($amount)],
             ['label' => 'Pelanggan', 'value' => count(array_filter(array_keys($ids))) . ' orang'],
         ];
-        $columns = ['ID', 'Nama', 'Wilayah', 'Periode', 'Status', 'Tagihan', 'Dibayar'];
+        $columns = ['ID', 'Nama', 'Wilayah', 'Periode', 'Status', 'Tagihan', 'Dibayar', 'Sisa Belum Dibayar'];
         $rows = array_map($formatOutstandingRow, $filtered);
     } elseif ($type === 'aging') {
         $customers = array_values($data['overdue_customers'] ?? []);
@@ -200,7 +205,7 @@ try {
         $first = $filtered[0];
         $unpaidRows = array_values(array_filter($filtered, fn($r) => ($r['status_bayar'] ?? '') !== 'Lunas'));
         $overdueRows = $customerOverdue;
-        $outstanding = array_sum(array_map(fn($r) => (float) ($r['nominal_tagihan'] ?? 0), $overdueRows));
+        $outstanding = array_sum(array_map('analitikSisaTagihan', $overdueRows));
         $title = 'Detail Pembayaran - ' . ($first['nama'] ?? '-');
         $summary = [
             ['label' => 'ID Pelanggan', 'value' => $first['id_pelanggan'] ?? '-'],
@@ -209,7 +214,7 @@ try {
             ['label' => 'Belum Lunas', 'value' => count($unpaidRows) . ' data'],
             ['label' => 'Total Tunggakan', 'value' => salamRupiah($outstanding)],
         ];
-        $columns = ['ID', 'Nama', 'Wilayah', 'Periode', 'Status', 'Tagihan', 'Dibayar', 'Tanggal Bayar'];
+        $columns = ['ID', 'Nama', 'Wilayah', 'Periode', 'Status', 'Tagihan', 'Dibayar', 'Sisa Belum Dibayar', 'Tanggal Bayar'];
         $rows = array_map($formatBillRow, $filtered);
     } elseif ($type === 'top') {
         $customerId = (int) $key;

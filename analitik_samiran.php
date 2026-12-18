@@ -600,7 +600,7 @@ $maxOutstanding = max(1, ...array_map(fn($r)=>(float)$r['value'], $outstanding ?
                     <a class="btn btn-reset" href="analitik_samiran.php"><i class="fas fa-rotate-left" style="margin-right:6px"></i> Reset</a>
                     <button class="btn btn-export-all" type="button" data-export-all title="Unduh semua hasil analitik beserta rinciannya dalam satu file Excel"><i class="fas fa-file-excel"></i> Export Semua Analitik</button>
                 </div>
-                <div class="date-filter-note <?= $range['filter_tipe']==='tanggal'?'':'filter-field-hidden' ?>" data-filter-tanggal-note>Rentang tanggal memakai tanggal pembayaran aktual. Tagihan yang dibayar dalam rentang tetap muncul meski periode tagihannya berbeda; grafik dikelompokkan menurut periode tagihan.</div>
+                <div class="date-filter-note <?= $range['filter_tipe']==='tanggal'?'':'filter-field-hidden' ?>" data-filter-tanggal-note>Filter tanggal memakai tanggal pembayaran terakhir yang tercatat. Nominal pembayaran tersimpan sebagai total per tagihan, jadi pembayaran sebagian beberapa kali tidak dapat dipisahkan per tanggal.</div>
             </div>
         </form>
     </div>
@@ -608,7 +608,7 @@ $maxOutstanding = max(1, ...array_map(fn($r)=>(float)$r['value'], $outstanding ?
     <section class="analytics-summary" aria-label="Ringkasan angka utama">
         <div class="analytics-summary-card">
             <span class="analytics-summary-icon"><i class="fas fa-users"></i></span>
-            <div class="analytics-summary-copy"><b><?= number_format((int)($analitik['summary']['pelanggan'] ?? 0)); ?></b><span>Pelanggan pada periode</span></div>
+            <div class="analytics-summary-copy"><b><?= number_format((int)($analitik['summary']['pelanggan'] ?? 0)); ?></b><span>Pelanggan dengan tagihan pada periode</span></div>
         </div>
         <div class="analytics-summary-card">
             <span class="analytics-summary-icon"><i class="fas fa-circle-check"></i></span>
@@ -616,11 +616,11 @@ $maxOutstanding = max(1, ...array_map(fn($r)=>(float)$r['value'], $outstanding ?
         </div>
         <div class="analytics-summary-card">
             <span class="analytics-summary-icon"><i class="fas fa-wallet"></i></span>
-            <div class="analytics-summary-copy"><b><?= htmlspecialchars(analitikRupiahCompact((float)($analitik['summary']['total_dibayar'] ?? 0))); ?></b><span>Pembayaran diterima</span></div>
+            <div class="analytics-summary-copy"><b><?= htmlspecialchars(analitikRupiahCompact((float)($analitik['summary']['total_dibayar'] ?? 0))); ?></b><span>Dibayar pada tagihan terpilih</span></div>
         </div>
         <div class="analytics-summary-card">
             <span class="analytics-summary-icon"><i class="fas fa-clock"></i></span>
-            <div class="analytics-summary-copy"><b><?= htmlspecialchars(analitikRupiahCompact((float)($analitik['summary']['total_tunggakan'] ?? 0))); ?></b><span>Total tunggakan</span></div>
+            <div class="analytics-summary-copy"><b><?= htmlspecialchars(analitikRupiahCompact((float)($analitik['summary']['total_tunggakan'] ?? 0))); ?></b><span>Sisa tunggakan s.d. <?= htmlspecialchars(analitikPeriodLabel($range['akhir'])); ?></span></div>
         </div>
     </section>
 
@@ -659,7 +659,7 @@ $maxOutstanding = max(1, ...array_map(fn($r)=>(float)$r['value'], $outstanding ?
             <div class="panel-head">
                 <div>
                     <h3>Pelanggan Perlu Ditagih</h3>
-                    <div class="panel-sub">4 pelanggan teratas berdasarkan tunggakan terlama</div>
+                    <div class="panel-sub">4 pelanggan dengan tunggakan tertua hingga <?= htmlspecialchars(analitikPeriodLabel($range['akhir'])); ?></div>
                 </div>
                 <i class="fas fa-user-clock" style="color:#e74c3c"></i>
             </div>
@@ -675,7 +675,7 @@ $maxOutstanding = max(1, ...array_map(fn($r)=>(float)$r['value'], $outstanding ?
                     </div>
                 </div>
                 <?php if (!$priorityCustomers): ?>
-                    <div class="empty" style="padding:20px 8px">Tidak ada pelanggan yang memiliki tunggakan pada periode ini.</div>
+                    <div class="empty" style="padding:20px 8px">Tidak ada sisa tagihan yang belum lunas hingga <?= htmlspecialchars(analitikPeriodLabel($range['akhir'])); ?>.</div>
                 <?php else: ?>
                     <div class="priority-list">
                         <?php foreach ($priorityCustomers as $customer): ?>
@@ -696,10 +696,10 @@ $maxOutstanding = max(1, ...array_map(fn($r)=>(float)$r['value'], $outstanding ?
             </div>
         </section>
         <section class="panel outstanding-panel">
-            <div class="panel-head"><div><h3><?= $scope['is_all'] ? 'Total Tunggakan per Wilayah' : 'Tunggakan per Bulan' ?></h3></div><i class="fas fa-chart-column" style="color:#8e44ad"></i></div>
+            <div class="panel-head"><div><h3><?= $scope['is_all'] ? 'Total Tunggakan per Wilayah' : 'Tunggakan per Bulan' ?></h3><div class="panel-sub">Sisa dari semua tagihan belum lunas hingga <?= htmlspecialchars(analitikPeriodLabel($range['akhir'])); ?></div></div><i class="fas fa-chart-column" style="color:#8e44ad"></i></div>
             <div class="chart-area">
                 <?php if (!$outstanding): ?>
-                    <div class="empty">Belum ada data tunggakan pada periode ini.</div>
+                    <div class="empty">Tidak ada sisa tagihan yang belum lunas hingga <?= htmlspecialchars(analitikPeriodLabel($range['akhir'])); ?>.</div>
                 <?php else: ?>
                     <div class="vertical-chart-frame">
                         <div class="vertical-axis" aria-hidden="true">
@@ -736,7 +736,7 @@ $maxOutstanding = max(1, ...array_map(fn($r)=>(float)$r['value'], $outstanding ?
                     <div class="map-head-icon"><i class="fas fa-map-location-dot"></i></div>
                     <div>
                         <h3>Peta Wilayah</h3>
-                        <div class="map-meta">Status pelanggan dan tunggakan per wilayah</div>
+                        <div class="map-meta">Status pelanggan dan sisa tunggakan hingga <?= htmlspecialchars(analitikPeriodLabel($range['akhir'])); ?></div>
                     </div>
                 </div>
                 <div class="map-legend" aria-label="Legenda status peta">

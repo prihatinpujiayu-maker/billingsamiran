@@ -1,5 +1,6 @@
 <?php
 require_once __DIR__ . '/tagihan_nominal_helper.php';
+require_once __DIR__ . '/diskon_helper.php';
 /**
  * Helper periode tagihan untuk Dashboard Billing.
  * Tidak mengubah struktur database. Data bulan berjalan tetap berasal dari
@@ -74,7 +75,14 @@ function salamFindTagihanPeriode(mysqli $koneksi, int $pelangganId, string $peri
         $stmt->execute();
         $row = $stmt->get_result()->fetch_assoc() ?: null;
         $stmt->close();
-        if ($row) return $row;
+        if ($row) {
+            $diskon = salamGetDiskonTagihanPeriode($koneksi, $pelangganId, $periodeYm);
+            $nominalBersih = salamHitungTagihanSetelahDiskon($diskon, (float) ($row['nominal_tagihan_asli'] ?? 0));
+            $row['nominal_tagihan_asli'] = $nominalBersih;
+            $row['tagihan'] = round(max(0, $nominalBersih - (float) ($row['nominal_dibayar'] ?? 0)), 2);
+            $row['status_bayar'] = $row['tagihan'] <= 0.0001 ? 'Lunas' : 'Belum Lunas';
+            return $row;
+        }
     }
 
     $scopeHistory = salamScopeCondition($koneksi, 't.alamat_snapshot');
@@ -114,6 +122,13 @@ function salamFindTagihanPeriode(mysqli $koneksi, int $pelangganId, string $peri
     $result = $stmt->get_result();
     $row = $result->num_rows === 1 ? $result->fetch_assoc() : null;
     $stmt->close();
+    if ($row) {
+        $diskon = salamGetDiskonTagihanPeriode($koneksi, $pelangganId, $periodeYm);
+        $nominalBersih = salamHitungTagihanSetelahDiskon($diskon, (float) ($row['nominal_tagihan_asli'] ?? 0));
+        $row['nominal_tagihan_asli'] = $nominalBersih;
+        $row['tagihan'] = round(max(0, $nominalBersih - (float) ($row['nominal_dibayar'] ?? 0)), 2);
+        $row['status_bayar'] = $row['tagihan'] <= 0.0001 ? 'Lunas' : 'Belum Lunas';
+    }
     return $row;
 }
 
@@ -124,16 +139,22 @@ function salamListTunggakanPelanggan(mysqli $koneksi, int $pelangganId): array
     if (!$master) return [];
 
     $rows = [];
+    $diskonPelanggan = salamGetDiskonPelangganMap($koneksi, $pelangganId);
     $nominalTagihanBerjalan = (float) ($master['tagihan'] ?? 0);
     if (($master['status_bayar'] ?? '') === 'Lunas' && $nominalTagihanBerjalan <= 0) {
         $nominalTagihanBerjalan = (float) ($master['nominal_dibayar'] ?? 0);
     }
+    $periodeBerjalan = salamPeriodeYm((string) ($master['waktu'] ?? ''));
+    $diskonBerjalan = $diskonPelanggan[$periodeBerjalan] ?? null;
+    $nominalTagihanBerjalan = salamHitungTagihanSetelahDiskon($diskonBerjalan, $nominalTagihanBerjalan);
     $nominalDibayarBerjalan = max(0, (float) ($master['nominal_dibayar'] ?? 0));
     $nominal = round(max(0, $nominalTagihanBerjalan - $nominalDibayarBerjalan), 2);
     if ($nominal > 0.0001 && !empty($master['waktu'])) {
         $rows[] = [
             'periode' => salamPeriodeYm((string) $master['waktu']),
             'nominal' => $nominal,
+            'nominal_tagihan' => $nominalTagihanBerjalan,
+            'nominal_dibayar' => $nominalDibayarBerjalan,
             'sumber_data' => 'berjalan',
             'history_id' => 0,
         ];
@@ -141,6 +162,7 @@ function salamListTunggakanPelanggan(mysqli $koneksi, int $pelangganId): array
 
     $scope = salamScopeCondition($koneksi, 't.alamat_snapshot');
     $stmt = $koneksi->prepare("SELECT t.id AS history_id, DATE_FORMAT(t.periode,'%Y-%m') AS periode,
+        t.nominal_tagihan, COALESCE(t.nominal_dibayar, 0) AS nominal_dibayar,
         GREATEST(0, ROUND(t.nominal_tagihan - COALESCE(t.nominal_dibayar, 0), 2)) AS nominal
         FROM tagihan_samiran t
         WHERE t.pelanggan_id=? AND {$scope}
@@ -151,9 +173,19 @@ function salamListTunggakanPelanggan(mysqli $koneksi, int $pelangganId): array
     $stmt->execute();
     $result = $stmt->get_result();
     while ($r = $result->fetch_assoc()) {
+        $periodeRiwayat = salamPeriodeYm((string) ($r['periode'] ?? ''));
+        $diskonRiwayat = $diskonPelanggan[$periodeRiwayat] ?? null;
+        $nominalTagihanRiwayat = salamHitungTagihanSetelahDiskon($diskonRiwayat, (float) ($r['nominal_tagihan'] ?? 0));
+        $nominalDibayarRiwayat = max(0, (float) ($r['nominal_dibayar'] ?? 0));
+        $sisaRiwayat = round(max(0, $nominalTagihanRiwayat - $nominalDibayarRiwayat), 2);
+        if ($sisaRiwayat <= 0.0001) {
+            continue;
+        }
         $rows[] = [
-            'periode' => salamPeriodeYm((string) $r['periode']),
-            'nominal' => (float) ($r['nominal'] ?? 0),
+            'periode' => $periodeRiwayat,
+            'nominal' => $sisaRiwayat,
+            'nominal_tagihan' => $nominalTagihanRiwayat,
+            'nominal_dibayar' => $nominalDibayarRiwayat,
             'sumber_data' => 'riwayat',
             'history_id' => (int) $r['history_id'],
         ];
@@ -216,6 +248,8 @@ function salamCatatPembayaranTagihanPeriode(
         $stmt->close();
         if (!$tagihan) throw new DomainException('Tagihan tidak ditemukan atau tidak dapat diakses.');
         $nominalTagihan = max(0, (float) ($tagihan['nominal_tagihan'] ?? 0));
+        $diskon = salamGetDiskonTagihanPeriode($koneksi, $pelangganId, $periodeYm);
+        $nominalTagihan = salamHitungTagihanSetelahDiskon($diskon, $nominalTagihan);
         $nominalSebelumnya = max(0, (float) ($tagihan['nominal_dibayar'] ?? 0));
         $sisaSebelumnya = round(max(0, $nominalTagihan - $nominalSebelumnya), 2);
         if ($sisaSebelumnya <= 0.0001) {
@@ -281,10 +315,11 @@ function salamUpdateStatusTagihanPeriode(mysqli $koneksi, int $pelangganId, stri
 
     if (($record['sumber_data'] ?? '') === 'berjalan') {
         if ($status === 'Lunas') {
+            $nominalLunas = max(0, (float) ($record['nominal_tagihan_asli'] ?? 0));
             $stmt = $koneksi->prepare("UPDATE pelanggan_samiran
-                SET status_bayar='Lunas', nominal_dibayar=tagihan, tanggal_bayar=NOW()
+                SET status_bayar='Lunas', nominal_dibayar=?, tanggal_bayar=NOW()
                 WHERE id=? AND DATE_FORMAT(waktu,'%Y-%m')=? AND status_bayar='Belum Lunas'");
-            $stmt->bind_param('is', $pelangganId, $periodeYm);
+            $stmt->bind_param('dis', $nominalLunas, $pelangganId, $periodeYm);
         } else {
             $stmt = $koneksi->prepare("UPDATE pelanggan_samiran
                 SET tagihan=" . salamSqlNominalTagihanBerjalan('pelanggan_samiran') . ",
@@ -296,10 +331,11 @@ function salamUpdateStatusTagihanPeriode(mysqli $koneksi, int $pelangganId, stri
         $historyId = (int) ($record['tagihan_riwayat_id'] ?? 0);
         if ($historyId <= 0) return false;
         if ($status === 'Lunas') {
+            $nominalLunas = max(0, (float) ($record['nominal_tagihan_asli'] ?? 0));
             $stmt = $koneksi->prepare("UPDATE tagihan_samiran
-                SET status_bayar='Lunas', nominal_dibayar=nominal_tagihan, tanggal_bayar=NOW()
+                SET status_bayar='Lunas', nominal_dibayar=?, tanggal_bayar=NOW()
                 WHERE id=? AND status_bayar='Belum Lunas'");
-            $stmt->bind_param('i', $historyId);
+            $stmt->bind_param('di', $nominalLunas, $historyId);
         } else {
             $stmt = $koneksi->prepare("UPDATE tagihan_samiran
                 SET status_bayar='Belum Lunas', nominal_dibayar=NULL, tanggal_bayar=NULL
