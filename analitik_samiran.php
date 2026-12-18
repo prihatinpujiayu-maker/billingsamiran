@@ -690,7 +690,7 @@ $maxOutstanding = max(1, ...array_map(fn($r)=>(float)$r['value'], $outstanding ?
                         <?php endforeach; ?>
                     </div>
                     <div class="priority-footer">
-                        <button type="button" class="priority-all" data-detail="unpaid" data-key="unpaid"><i class="fas fa-list" style="margin-right:5px"></i>Lihat semua pelanggan belum bayar</button>
+                        <button type="button" class="priority-all" data-detail="unpaid" data-key="unpaid"><i class="fas fa-list" style="margin-right:5px"></i>Lihat semua pelanggan belum lunas</button>
                     </div>
                 <?php endif; ?>
             </div>

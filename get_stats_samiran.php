@@ -27,12 +27,12 @@ $isYear2025 = (substr($periode, 0, 4) === '2025');
 $isYearFilter = $isYear2025 || preg_match('/^\d{4}$/', $periode) === 1;
 $periodeYear = (int) substr($periode, 0, 4);
 
-$nominalTagihan = salamSqlNominalTagihanBerjalan('p');
+$nominalTagihanBerjalan = salamSqlNominalTagihanBerjalan('p');
 $sourceSql = "
     SELECT p.id AS pelanggan_id,
-           CASE WHEN GREATEST(0, {$nominalTagihan} - COALESCE(p.nominal_dibayar, 0)) <= 0.0001
+           CASE WHEN GREATEST(0, {$nominalTagihanBerjalan} - COALESCE(p.nominal_dibayar, 0)) <= 0.0001
                 THEN 'Lunas' ELSE 'Belum Lunas' END AS status_bayar,
-           p.alamat
+           p.nominal_dibayar, p.alamat
     FROM pelanggan_samiran p
     WHERE " . ($isYear2025 ? "1=0" : "p.waktu >= '{$periodeMulai}' AND p.waktu < '{$periodeSelesai}'") . "
 
@@ -41,7 +41,7 @@ $sourceSql = "
     SELECT t.pelanggan_id,
            CASE WHEN GREATEST(0, t.nominal_tagihan - COALESCE(t.nominal_dibayar, 0)) <= 0.0001
                 THEN 'Lunas' ELSE 'Belum Lunas' END AS status_bayar,
-           t.alamat_snapshot AS alamat
+           t.nominal_dibayar, t.alamat_snapshot AS alamat
     FROM tagihan_samiran t
     WHERE " . ($isYear2025 ? "YEAR(t.periode)=2025" : "t.periode >= '{$periodeMulai}' AND t.periode < '{$periodeSelesai}' AND NOT EXISTS (
           SELECT 1 FROM pelanggan_samiran p2
@@ -58,6 +58,7 @@ $periodScope = implode(' AND ', $periodScopeConditions);
 
 $lunas = (int) ($koneksi->query("SELECT COUNT(*) total FROM ({$sourceSql}) q WHERE {$periodScope} AND q.status_bayar='Lunas'")?->fetch_assoc()['total'] ?? 0);
 $belum = (int) ($koneksi->query("SELECT COUNT(*) total FROM ({$sourceSql}) q WHERE {$periodScope} AND q.status_bayar='Belum Lunas'")?->fetch_assoc()['total'] ?? 0);
+$kurang = (int) ($koneksi->query("SELECT COUNT(*) total FROM ({$sourceSql}) q WHERE {$periodScope} AND q.status_bayar='Belum Lunas' AND q.nominal_dibayar>0")?->fetch_assoc()['total'] ?? 0);
 
 require_once __DIR__ . '/diskon_helper.php';
 $diskonCount = 0;
@@ -74,7 +75,8 @@ $koneksi->close();
 echo json_encode([
     'total_pelanggan' => $total,
     'lunas_bulan_ini' => $lunas,
-    'belum_lunas_bulan_ini' => $belum,
+    'belum_lunas_bulan_ini' => $belum - $kurang,
+    'kurang_bayar' => $kurang,
     'total_diskon' => $diskonCount,
     'periode' => $periode,
 ]);

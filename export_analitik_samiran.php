@@ -41,13 +41,13 @@ try {
     $summarySheet = static function () use ($data, $meta): array {
         $summary = $data['summary'] ?? [];
         $rows = [
-            ['Pelanggan dengan Tagihan pada Periode', (string) number_format((int)($summary['pelanggan'] ?? 0)) . ' orang'],
+            ['Pelanggan Terdata', (string) number_format((int)($summary['pelanggan'] ?? 0)) . ' orang'],
             ['Jumlah Tagihan', (string) number_format((int)($summary['tagihan'] ?? 0)) . ' tagihan'],
             ['Tagihan Lunas', (string) number_format((int)($summary['lunas'] ?? 0)) . ' tagihan'],
             ['Tagihan Belum Lunas', (string) number_format((int)($summary['belum'] ?? 0)) . ' tagihan'],
             ['Tingkat Tagihan Lunas', number_format((float)($summary['tingkat_bayar'] ?? 0), 1, ',', '.') . '%'],
-            ['Dibayar pada Tagihan Terpilih', salamRupiah((float)($summary['total_dibayar'] ?? 0))],
-            ['Sisa Tunggakan hingga Akhir Periode', salamRupiah((float)($summary['total_tunggakan'] ?? 0))],
+            ['Pembayaran Masuk', salamRupiah((float)($summary['total_dibayar'] ?? 0))],
+            ['Total Tunggakan', salamRupiah((float)($summary['total_tunggakan'] ?? 0))],
         ];
         return [
             'name' => 'Ringkasan',
@@ -117,16 +117,16 @@ try {
                 ];
             }
             return [
-                'name' => 'Belum Bayar per Wilayah',
-                'title' => 'Belum Bayar per Wilayah',
+                'name' => 'Belum Lunas per Wilayah',
+                'title' => 'Belum Lunas per Wilayah',
                 'subtitle' => 'Perbandingan pelanggan yang masih memiliki tunggakan di setiap wilayah',
                 'meta' => $meta,
                 'columns' => [
                     ['label' => 'Wilayah', 'type' => 'text', 'width' => 20],
                     ['label' => 'Total Pelanggan', 'type' => 'integer', 'width' => 17],
-                    ['label' => 'Pelanggan Belum Bayar', 'type' => 'integer', 'width' => 22],
+                    ['label' => 'Pelanggan Belum Lunas', 'type' => 'integer', 'width' => 22],
                     ['label' => 'Tanpa Tunggakan', 'type' => 'integer', 'width' => 18],
-                    ['label' => 'Persentase Belum Bayar', 'type' => 'percent', 'width' => 23],
+                    ['label' => 'Persentase Belum Lunas', 'type' => 'percent', 'width' => 23],
                 ],
                 'rows' => $rows,
             ];
@@ -147,8 +147,8 @@ try {
         }
         $total = array_sum(array_map(static fn($r) => (float)($r['total_tunggakan'] ?? 0), $customers));
         return [
-            'name' => 'Prioritas Belum Bayar',
-            'title' => 'Prioritas Pelanggan Belum Bayar',
+            'name' => 'Prioritas Belum Lunas',
+            'title' => 'Prioritas Pelanggan Belum Lunas',
             'subtitle' => 'Daftar pelanggan yang perlu diprioritaskan untuk penagihan',
             'meta' => $meta,
             'summary' => [
@@ -194,7 +194,7 @@ try {
         return [
             'name' => !empty($scope['is_all']) ? 'Tunggakan per Wilayah' : 'Tunggakan per Bulan',
             'title' => $title,
-            'subtitle' => 'Sisa nominal dari semua tagihan yang belum lunas hingga akhir periode pilihan',
+            'subtitle' => 'Rincian nominal yang masih belum dibayar',
             'meta' => $meta,
             'summary' => [
                 ['label' => 'Total Tunggakan', 'value' => (float)($data['summary']['total_tunggakan'] ?? 0), 'type' => 'money'],
@@ -315,9 +315,9 @@ try {
                 (string)($r['nama'] ?? '-'),
                 (string)($r['wilayah'] ?? '-'),
                 analitikPeriodLabel((string)($r['periode'] ?? '')),
-                (string)($r['status_bayar'] ?? '-'),
+                (string)(analitikLabelBayar($r)),
                 (float)($r['nominal_tagihan'] ?? 0),
-                (float)($r['nominal_dibayar'] ?? 0),
+                (float)($r['penerimaan'] ?? $r['nominal_dibayar'] ?? 0),
                 analitikSisaTagihan($r),
                 salamBulananIndonesia($r['tanggal_bayar'] ?? null, true),
             ];
@@ -327,12 +327,7 @@ try {
             if (!preg_match('/^\d{4}-\d{2}$/', $key)) throw new RuntimeException('Periode detail tidak valid.');
             $filtered = array_values(array_filter($records, static fn($r) => ($r['periode'] ?? '') === $key));
             $paid = count(array_filter($filtered, static fn($r) => ($r['status_bayar'] ?? '') === 'Lunas'));
-            $paidAmount = array_sum(array_map(
-                static fn($r) => ($range['filter_tipe'] ?? 'bulan') !== 'tanggal' || !empty($r['pembayaran_dalam_rentang'])
-                    ? (float)($r['nominal_dibayar'] ?? 0)
-                    : 0.0,
-                $filtered
-            ));
+            $paidAmount = array_sum(array_map(static fn($r) => (float)($r['penerimaan'] ?? $r['nominal_dibayar'] ?? 0), $filtered));
             $outstanding = array_sum(array_map(static fn($r) => analitikIsOverdue($r, $range) ? analitikSisaTagihan($r) : 0, $filtered));
             $title = 'Pembayaran ' . analitikPeriodLabel($key);
             $sheetName = 'Detail Perkembangan Bayar';
@@ -341,7 +336,7 @@ try {
                 ['label' => 'Sudah Lunas', 'value' => $paid, 'type' => 'integer'],
                 ['label' => 'Belum Lunas', 'value' => count($filtered) - $paid, 'type' => 'integer'],
                 ['label' => 'Pembayaran Masuk', 'value' => $paidAmount, 'type' => 'money'],
-                ['label' => 'Sisa Tagihan Belum Dibayar', 'value' => $outstanding, 'type' => 'money'],
+                ['label' => 'Tunggakan', 'value' => $outstanding, 'type' => 'money'],
             ];
             $columns = [
                 ['label'=>'ID Pelanggan','type'=>'text','width'=>18], ['label'=>'Nama Pelanggan','type'=>'text','width'=>25],
@@ -357,8 +352,8 @@ try {
                 $region = salamWilayahResmiDariInput($key, false);
                 if ($region === null) throw new RuntimeException('Wilayah detail tidak valid.');
                 $customers = array_filter($customers, static fn($r) => ($r['wilayah'] ?? '') === $region);
-                $title = 'Pelanggan Belum Membayar - ' . $region;
-                $sheetName = 'Detail Belum Bayar';
+                $title = 'Pelanggan Belum Lunas - ' . $region;
+                $sheetName = 'Detail Belum Lunas';
             } else {
                 if ($key === 'clear') {
                     $allIds = [];
@@ -379,19 +374,19 @@ try {
                     $rows = array_map(static fn($r) => [(string)($r['id_pelanggan'] ?? '-'), (string)($r['nama'] ?? '-'), (string)($r['wilayah'] ?? '-'), (string)($r['paket'] ?? '-')], $clear);
                     return ['name'=>$sheetName,'title'=>$title,'subtitle'=>'Detail sesuai pilihan pada dashboard analitik','meta'=>$meta,'summary'=>$summary,'columns'=>$columns,'rows'=>$rows];
                 }
-                $title = 'Pelanggan Belum Membayar - ' . $scope['label'];
-                $sheetName = 'Detail Belum Bayar';
+                $title = 'Pelanggan Belum Lunas - ' . $scope['label'];
+                $sheetName = 'Detail Belum Lunas';
             }
             $customers = array_values($customers);
             $total = array_sum(array_map(static fn($r) => (float)($r['total_tunggakan'] ?? 0), $customers));
             $summary = [
                 ['label' => 'Pelanggan', 'value' => count($customers), 'type' => 'integer'],
-                ['label' => 'Total Belum Dibayar', 'value' => $total, 'type' => 'money'],
+                ['label' => 'Total Tunggakan', 'value' => $total, 'type' => 'money'],
             ];
             $columns = [
                 ['label'=>'ID Pelanggan','type'=>'text','width'=>18], ['label'=>'Nama Pelanggan','type'=>'text','width'=>25],
                 ['label'=>'Wilayah','type'=>'text','width'=>18], ['label'=>'Tagihan Tertua','type'=>'text','width'=>18],
-                ['label'=>'Periode Belum Lunas','type'=>'integer','width'=>20], ['label'=>'Total Belum Dibayar','type'=>'money','width'=>20],
+                ['label'=>'Periode Belum Lunas','type'=>'integer','width'=>20], ['label'=>'Total Tunggakan','type'=>'money','width'=>20],
             ];
             $rows = array_map(static fn($r) => [
                 (string)($r['id_pelanggan'] ?? '-'), (string)($r['nama'] ?? '-'), (string)($r['wilayah'] ?? '-'),
@@ -404,7 +399,7 @@ try {
             }));
             $title = !empty($scope['is_all']) ? 'Rincian Tunggakan - ' . $key : 'Rincian Tunggakan - ' . analitikPeriodLabel($key);
             $sheetName = 'Detail Tunggakan';
-            $amount = array_sum(array_map('analitikSisaTagihan', $filtered));
+            $amount = array_sum(array_map(static fn($r) => analitikSisaTagihan($r), $filtered));
             $ids = [];
             foreach ($filtered as $r) {
                 $id = (int)($r['pelanggan_id'] ?? 0);
@@ -418,16 +413,16 @@ try {
                 ['label'=>'ID Pelanggan','type'=>'text','width'=>18], ['label'=>'Nama Pelanggan','type'=>'text','width'=>25],
                 ['label'=>'Wilayah','type'=>'text','width'=>18], ['label'=>'Periode','type'=>'text','width'=>16],
                 ['label'=>'Status','type'=>'status','width'=>15], ['label'=>'Tagihan','type'=>'money','width'=>18],
-                ['label'=>'Dibayar','type'=>'money','width'=>18], ['label'=>'Sisa Belum Dibayar','type'=>'money','width'=>21],
+                ['label'=>'Dibayar','type'=>'money','width'=>18],
             ];
             $rows = array_map(static fn($r) => [
                 (string)($r['id_pelanggan'] ?? '-'),
                 (string)($r['nama'] ?? '-'),
                 (string)($r['wilayah'] ?? '-'),
                 analitikPeriodLabel((string)($r['periode'] ?? '')),
-                (string)($r['status_bayar'] ?? '-'),
+                (string)(analitikLabelBayar($r)),
                 (float)($r['nominal_tagihan'] ?? 0),
-                (float)($r['nominal_dibayar'] ?? 0),
+                (float)($r['penerimaan'] ?? $r['nominal_dibayar'] ?? 0),
                 analitikSisaTagihan($r),
             ], $filtered);
         } elseif ($type === 'customer' || $type === 'top') {
@@ -459,7 +454,7 @@ try {
             $total = count($filtered);
             $unpaid = $total - $paid;
             $outstanding = $type === 'customer'
-                ? array_sum(array_map('analitikSisaTagihan', $customerOverdue))
+                ? array_sum(array_map(static fn($r) => analitikSisaTagihan($r), $customerOverdue))
                 : array_sum(array_map(static fn($r) => analitikIsOverdue($r, $range) ? analitikSisaTagihan($r) : 0, $filtered));
             $summary = [
                 ['label'=>'ID Pelanggan','value'=>(string)($first['id_pelanggan'] ?? '-'),'type'=>'text'],
@@ -472,12 +467,11 @@ try {
             $columns = [
                 ['label'=>'Periode','type'=>'text','width'=>18], ['label'=>'Status','type'=>'status','width'=>16],
                 ['label'=>'Tagihan','type'=>'money','width'=>18], ['label'=>'Dibayar','type'=>'money','width'=>18],
-                ['label'=>'Sisa Belum Dibayar','type'=>'money','width'=>21], ['label'=>'Tanggal Bayar','type'=>'text','width'=>18],
+                ['label'=>'Tanggal Bayar','type'=>'text','width'=>18],
             ];
             $rows = array_map(static fn($r) => [
-                analitikPeriodLabel((string)($r['periode'] ?? '')), (string)($r['status_bayar'] ?? '-'),
-                (float)($r['nominal_tagihan'] ?? 0), (float)($r['nominal_dibayar'] ?? 0),
-                analitikSisaTagihan($r), salamBulananIndonesia($r['tanggal_bayar'] ?? null, true),
+                analitikPeriodLabel((string)($r['periode'] ?? '')), (string)(analitikLabelBayar($r)),
+                (float)($r['nominal_tagihan'] ?? 0), (float)($r['penerimaan'] ?? $r['nominal_dibayar'] ?? 0), salamBulananIndonesia($r['tanggal_bayar'] ?? null, true),
             ], $filtered);
         } elseif ($type === 'aging') {
             $customers = array_values($data['overdue_customers'] ?? []);
@@ -505,7 +499,7 @@ try {
             $allowed = ['before','on','late','unpaid','unknown'];
             if (!in_array($key,$allowed,true)) throw new RuntimeException('Kategori detail tidak valid.');
             $filtered = array_values(array_filter($records, static fn($r) => analitikClassifyTimeliness($r) === $key));
-            $labels = ['before'=>'Bayar Sebelum Jatuh Tempo','on'=>'Bayar Pada Jatuh Tempo','late'=>'Bayar Terlambat','unpaid'=>'Belum Membayar','unknown'=>'Tanggal Tidak Lengkap'];
+            $labels = ['before'=>'Bayar Sebelum Jatuh Tempo','on'=>'Bayar Pada Jatuh Tempo','late'=>'Bayar Terlambat','unpaid'=>'Belum Lunas','unknown'=>'Tanggal Tidak Lengkap'];
             $title = $labels[$key];
             $sheetName = 'Detail Ketepatan Bayar';
             $summary = [['label'=>'Jumlah Data','value'=>count($filtered),'type'=>'integer']];
@@ -571,9 +565,9 @@ try {
         $items = $sortBillingRecords(array_values($items));
         $rows = [];
         foreach ($items as $r) {
-            $status = (string)($r['status_bayar'] ?? '-');
+            $status = (string)(analitikLabelBayar($r));
             $tagihan = (float)($r['nominal_tagihan'] ?? 0);
-            $dibayar = (float)($r['nominal_dibayar'] ?? 0);
+            $dibayar = (float)($r['penerimaan'] ?? $r['nominal_dibayar'] ?? 0);
             $sisa = analitikSisaTagihan($r);
             $rows[] = [
                 analitikPeriodLabel((string)($r['periode'] ?? '')),
@@ -605,7 +599,7 @@ try {
                 ['label'=>'Paket','type'=>'text','width'=>20],
                 ['label'=>'Status','type'=>'status','width'=>16],
                 ['label'=>'Tagihan','type'=>'money','width'=>18],
-                ['label'=>'Dibayar','type'=>'money','width'=>18],
+                ['label'=>'Dibayar','type'=>'money','width'=>18], ['label'=>'Sisa Belum Dibayar','type'=>'money','width'=>21],
                 ['label'=>'Sisa Belum Dibayar','type'=>'money','width'=>21],
                 ['label'=>'Tanggal Bayar','type'=>'text','width'=>18],
             ],
@@ -626,8 +620,8 @@ try {
     $unpaidDetailSheet = static function () use ($records, $meta, $billingDetailSheet): array {
         $items = array_values(array_filter($records, static fn($r) => (string)($r['status_bayar'] ?? '') !== 'Lunas'));
         return $billingDetailSheet(
-            'Detail Belum Bayar',
-            'Rincian Pelanggan Belum Bayar',
+            'Detail Belum Lunas',
+            'Rincian Pelanggan Belum Lunas',
             'Daftar tagihan yang masih belum lunas pada periode yang dipilih',
             $items,
             $meta
@@ -638,9 +632,9 @@ try {
         $items = $sortBillingRecords(array_values($data['overdue_records'] ?? []));
         $rows = [];
         foreach ($items as $r) {
-            $status = (string)($r['status_bayar'] ?? '-');
+            $status = (string)(analitikLabelBayar($r));
             $tagihan = (float)($r['nominal_tagihan'] ?? 0);
-            $dibayar = (float)($r['nominal_dibayar'] ?? 0);
+            $dibayar = (float)($r['penerimaan'] ?? $r['nominal_dibayar'] ?? 0);
             $rows[] = [
                 analitikPeriodLabel((string)($r['periode'] ?? '')),
                 (string)($r['id_pelanggan'] ?? '-'),
@@ -710,9 +704,9 @@ try {
                 (string)($r['nama'] ?? ($nameByCustomer[$id] ?? '-')),
                 (string)($r['wilayah'] ?? '-'),
                 analitikPeriodLabel((string)($r['periode'] ?? '')),
-                (string)($r['status_bayar'] ?? '-'),
+                (string)(analitikLabelBayar($r)),
                 (float)($r['nominal_tagihan'] ?? 0),
-                (float)($r['nominal_dibayar'] ?? 0),
+                (float)($r['penerimaan'] ?? $r['nominal_dibayar'] ?? 0),
                 salamBulananIndonesia($r['tanggal_bayar'] ?? null, true),
             ];
         }
@@ -817,7 +811,7 @@ try {
         $detailSheetForPanel = $detailBuilders[$analytic]();
         $nameMap = [
             'trend' => 'Perkembangan Pembayaran',
-            'unpaid' => !empty($scope['is_all']) ? 'Belum Bayar per Wilayah' : 'Prioritas Belum Bayar',
+            'unpaid' => !empty($scope['is_all']) ? 'Belum Lunas per Wilayah' : 'Prioritas Belum Lunas',
             'outstanding' => !empty($scope['is_all']) ? 'Tunggakan per Wilayah' : 'Tunggakan per Bulan',
             'top' => 'Pelanggan Rajin Bayar',
             'financial' => 'Kondisi Pembayaran',
@@ -844,9 +838,9 @@ try {
         $withSheetName($trendDetailSheet(), 'Detail Perkembangan Bayar'),
         $withSheetName(
             $unpaidSheet(),
-            !empty($scope['is_all']) ? 'Belum Bayar per Wilayah' : 'Prioritas Belum Bayar'
+            !empty($scope['is_all']) ? 'Belum Lunas per Wilayah' : 'Prioritas Belum Lunas'
         ),
-        $withSheetName($unpaidDetailSheet(), 'Detail Belum Bayar'),
+        $withSheetName($unpaidDetailSheet(), 'Detail Belum Lunas'),
         $withSheetName(
             $outstandingSheet(),
             !empty($scope['is_all']) ? 'Tunggakan per Wilayah' : 'Tunggakan per Bulan'

@@ -9,6 +9,17 @@ require_once __DIR__ . '/tagihan_nominal_helper.php';
 require_once __DIR__ . '/diskon_helper.php';
 require_once __DIR__ . '/riwayat_status_pelanggan_helper.php';
 
+// Salin saldo yang sudah diterima tanpa mencatat pemasukan baru.
+function salamTerapkanUangMuka(mysqli $db, int $id, string $periode): void
+{
+    $stmt = $db->prepare("UPDATE pelanggan_samiran p JOIN tagihan_samiran t
+        ON t.pelanggan_id=p.id AND t.periode=p.waktu
+        SET p.tagihan=t.nominal_tagihan,p.nominal_dibayar=t.nominal_dibayar,
+            p.status_bayar=t.status_bayar,p.tanggal_bayar=t.tanggal_bayar,p.nomor_invoice=t.nomor_invoice
+        WHERE p.id=? AND p.waktu=? AND t.nomor_invoice LIKE 'ADV-%' AND t.nominal_dibayar>0");
+    $stmt->execute([$id,$periode]);
+}
+
 function salamArsipkanTagihanSaatIni(mysqli $koneksi, int $pelangganId): void
 {
     $nominalTagihan = salamSqlNominalTagihanBerjalan();
@@ -109,6 +120,7 @@ function salamPastikanTagihanBulanBerjalan(mysqli $koneksi, ?string $today = nul
                     throw new RuntimeException($error);
                 }
                 $advance->close();
+                salamTerapkanUangMuka($koneksi,$id,$nextPeriod);
 
                 $periode = $nextPeriod;
                 $jatuhTempo = $nextEnd;

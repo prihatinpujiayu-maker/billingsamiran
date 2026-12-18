@@ -138,29 +138,15 @@ function salamNormalisasiRentangTanggal(string $periodeAwal, string $periodeAkhi
 }
 
 /**
- * Menghitung Total Pemasukan Aktual dari Tagihan Internet yang Lunas pada rentang periode
+ * Menghitung Total Pemasukan Aktual dari Tagihan Internet berdasarkan tanggal penerimaan
  */
 function salamGetPemasukanBillingPeriode(mysqli $koneksi, string $periodeAwal, string $periodeAkhir, string $filterMode = 'periode'): float
 {
-    $arsipUnik = salamSqlRiwayatTanpaDuplikat();
-    if ($filterMode === 'tanggal_bayar') {
-        [$awal, $akhir] = salamNormalisasiRentangTanggal($periodeAwal, $periodeAkhir);
-        $kriteria = "tanggal_bayar >= ? AND tanggal_bayar < DATE_ADD(?, INTERVAL 1 DAY)";
-    } else {
-        $awal = substr($periodeAwal, 0, 7);
-        $akhir = substr($periodeAkhir, 0, 7);
-        $kriteria = "periode BETWEEN ? AND ?";
-    }
-
-    $stmt = $koneksi->prepare("SELECT COALESCE(SUM(q.nominal_dibayar), 0) AS total
-        FROM (
-            SELECT p.nominal_dibayar, p.tanggal_bayar, DATE_FORMAT(p.waktu, '%Y-%m') AS periode
-            FROM pelanggan_samiran p WHERE p.status_bayar='Lunas'
-            UNION ALL
-            SELECT t.nominal_dibayar, t.tanggal_bayar, DATE_FORMAT(t.periode, '%Y-%m') AS periode
-            FROM tagihan_samiran t WHERE t.status_bayar='Lunas' AND {$arsipUnik}
-        ) q WHERE {$kriteria}");
-    $stmt->execute([$awal, $akhir]);
+    // Setoran dan bagi hasil mengikuti tanggal uang diterima, termasuk cicilan.
+    [$awal, $akhir] = salamNormalisasiRentangTanggal($periodeAwal, $periodeAkhir);
+    $sql = salamSqlLaporanBilling(true);
+    $stmt = $koneksi->prepare("SELECT COALESCE(SUM(q.nominal_dibayar),0) AS total FROM ($sql) q");
+    $stmt->execute([$awal,$akhir,$awal,$akhir]);
     $total = (float) $stmt->get_result()->fetch_assoc()['total'];
     $stmt->close();
     return $total;

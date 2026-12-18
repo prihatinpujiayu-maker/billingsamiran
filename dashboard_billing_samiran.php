@@ -4,6 +4,7 @@ require_once __DIR__ . '/db_samiran.php';
 require_once __DIR__ . '/samiran_bootstrap.php';
 require_once __DIR__ . '/pelanggan_detail_helper.php';
 salamRequireLogin();
+$_SESSION['csrf_bayar'] ??= bin2hex(random_bytes(32));
 header('Cache-Control: no-store, no-cache, must-revalidate, max-age=0');
 header('Pragma: no-cache');
 $isSuperAdminSalam = salamIsSuperAdmin();
@@ -356,7 +357,7 @@ body.mode-biaya-instalasi #biaya-instalasi {
     .modern-table th:nth-child(9) { width: 9%; }    /* Masa Aktif Sampai */
     .modern-table th:nth-child(10) { width: 8%; }    /* Tagihan Bulan */
     .modern-table th:nth-child(11) { width: 8%; }   /* Tagihan */
-    .modern-table th:nth-child(12) { width: 11%; }  /* Tunggakan Periode Sebelumnya */
+    .modern-table th:nth-child(12) { width: 11%; }  /* Tunggakan Sebelumnya */
     .modern-table th:nth-child(13) { width: 7%; }   /* Status Bayar */
     .modern-table th:nth-child(14) { width: 16%; min-width: 250px; text-align: center; } /* Aksi */
         .modern-table td { padding: 14px 18px; border-bottom: 1px solid var(--light-gray); vertical-align: middle; color: #333; word-wrap: break-word; }
@@ -518,44 +519,11 @@ body.mode-biaya-instalasi #biaya-instalasi {
         .status-history-change-title { color: #243b53; font-weight: 700; }
         .status-history-change-meta, .status-history-change-detail { margin-top: 3px; color: #64748b; font-size: 13px; line-height: 1.5; }
         .status-history-empty { padding: 10px 0; color: #64748b; font-size: 13px; }
-        .billing-payment-summary { margin-bottom: 14px; padding: 12px 14px; border: 1px solid #e2e8f0; border-radius: 9px; background: #f7f9fc; text-align: left; }
-        .billing-payment-section + .billing-payment-section { margin-top: 12px; padding-top: 10px; border-top: 1px solid #dfe7ef; }
-        .billing-payment-section-title { margin: 0 0 5px; color: #334e68; font-size: 13px; font-weight: 700; }
-        .billing-payment-summary-row { display: flex; justify-content: space-between; gap: 14px; padding: 4px 0; color: #526579; font-size: 14px; }
-        .billing-payment-summary-row span { line-height: 1.45; }
-        .billing-payment-summary-row strong { color: #243b53; white-space: nowrap; }
-        .billing-payment-summary-row.is-subtotal { border-top: 1px dashed #d5dee8; margin-top: 4px; padding-top: 8px; }
-        .billing-payment-summary-row.is-total { margin-top: 5px; padding-top: 9px; border-top: 1px solid #dfe7ef; font-weight: 700; }
-        .billing-payment-help { margin: 0; color: #64748b; font-size: 13px; line-height: 1.5; }
-        .billing-choice-details { max-height: 155px; overflow-y: auto; margin: 7px 0 0 22px; padding-right: 4px; color: #526579; font-size: 13px; }
-        .billing-choice-detail-row { display: flex; justify-content: space-between; gap: 10px; padding: 3px 0; }
-        .billing-choice-detail-row strong { color: #243b53; white-space: nowrap; }
-        .billing-choice-subtotal { margin-top: 4px; padding-top: 6px; border-top: 1px solid #dfe7ef; font-weight: 700; }
-        .billing-whatsapp-popup { width: min(560px, calc(100vw - 24px)) !important; padding: 22px !important; }
-        .billing-whatsapp-popup .swal2-html-container { margin: 0; }
-        .billing-whatsapp-options { display: grid; gap: 9px; text-align: left; }
-        .billing-whatsapp-option { padding: 11px 13px; border: 1px solid #d9e3ed; border-radius: 9px; background: #fff; transition: border-color 140ms ease, background 140ms ease; }
-        .billing-whatsapp-option.is-selected { border-color: #3498db; background: #f2f8fd; box-shadow: 0 0 0 1px rgba(52, 152, 219, .12); }
-        .billing-whatsapp-option-label { display: grid; grid-template-columns: 18px minmax(0, 1fr) auto; align-items: start; gap: 9px; cursor: pointer; }
-        .billing-whatsapp-option-label input { margin: 4px 0 0; accent-color: #168bd2; }
-        .billing-whatsapp-option-title { display: block; color: #334e68; font-size: 15px; font-weight: 700; line-height: 1.35; }
-        .billing-whatsapp-option-note { display: block; margin-top: 3px; color: #64748b; font-size: 12px; line-height: 1.4; }
-        .billing-whatsapp-option-amount { color: #243b53; font-size: 15px; white-space: nowrap; }
-        .billing-whatsapp-option-details { margin: 8px 0 0 27px; color: #526579; font-size: 12px; }
-        .billing-whatsapp-option-details summary { color: #2678b7; cursor: pointer; font-weight: 600; }
-        .billing-whatsapp-option-details .billing-choice-details { max-height: 105px; margin: 5px 0 0; padding-right: 3px; font-size: 12px; }
-        .billing-whatsapp-option-details .billing-choice-detail-row { padding: 2px 0; }
         @media (max-width: 540px) {
             .status-history-popup { padding: 18px 14px !important; }
-            .status-history-popup .swal2-title { font-size: 18px; }
             .status-history-summary { grid-template-columns: 1fr 1fr; }
             .status-history-period-row { grid-template-columns: minmax(0, 1fr); gap: 7px; }
             .status-history-period-result { justify-content: space-between; }
-            .billing-whatsapp-popup { padding: 18px 14px !important; }
-            .billing-whatsapp-popup .swal2-title { font-size: 20px; }
-            .billing-whatsapp-option { padding: 10px; }
-            .billing-whatsapp-option-label { grid-template-columns: 18px minmax(0, 1fr); }
-            .billing-whatsapp-option-amount { grid-column: 2; }
         }
     .action-btn { padding: 8px 12px; border: none; border-radius: 6px; cursor: pointer; font-weight: 600; display: inline-flex; align-items: center; gap: 8px; transition: all 140ms ease; color: #fff; text-decoration: none; margin: 6px 4px; }
     .action-btn:hover { transform: translateY(-2px); box-shadow: 0 8px 20px rgba(0,0,0,0.1); }
@@ -671,7 +639,6 @@ body.mode-biaya-instalasi #biaya-instalasi {
     #add-modal label.small { display: block; color: #6c757d; font-size: 13px; margin-bottom: 6px; }
     #add-modal input[type="text"],
     #add-modal input[type="number"],
-    #add-modal #add-tanggal-pasang,
     #add-modal #add-merek-router {
         width: 100%;
         padding: 10px 12px;
@@ -2731,7 +2698,7 @@ body.mode-biaya-instalasi #biaya-instalasi {
     background: transparent;
     color: #172b4d;
     font: inherit;
-    text-align: center;
+    text-align: left;
     white-space: nowrap;
     cursor: pointer;
 }
@@ -2853,7 +2820,7 @@ body.mode-biaya-instalasi #biaya-instalasi {
     box-sizing: border-box;
     width: max-content;
     max-width: min(320px, calc(100vw - 16px));
-    padding: 9px;
+    padding: 4px;
     overflow-y: auto;
     overscroll-behavior: contain;
     background: #fff;
@@ -2862,7 +2829,6 @@ body.mode-biaya-instalasi #biaya-instalasi {
     border-radius: 8px;
     box-shadow: 0 8px 24px rgba(15, 23, 42, .16);
 }
-.arrears-popover-list { padding: 4px 0; }
 .arrears-item {
     display: grid;
     grid-template-columns: minmax(0, 1fr) auto;
@@ -2906,7 +2872,101 @@ body.mode-biaya-instalasi #biaya-instalasi {
     }
 }
 
-</style>
+        button.badge { border:0; cursor:pointer }
+        #table-container .modern-table button.status-billing {
+            font-family:inherit; color:#fff; white-space:nowrap; text-align:center;
+        }
+        .badge-partial { background:#b45309 }
+        .rekap-cicilan { font-size:14px; line-height:1.5; color:#334155; text-align:left }
+        .rekap-cicilan .judul-periode { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:6px; margin-bottom:6px; font-size:15px }
+        .judul-periode strong { color:#9a3412; background:#ffedd5; padding:2px 9px; border-radius:20px; font-size:12px }
+        .lunas .judul-periode strong { color:#166534; background:#dcfce7 }
+        .rekap-cicilan .keterangan { margin:6px 0 0; font-size:13px; color:#475569 }
+        .rekap-cicilan .subjudul, .riwayat-bayar .subjudul { display:block; margin:16px 0 4px; color:#1e293b; font-weight:700; font-size:14px }
+        .rekap-cicilan .pasangan { display:flex; justify-content:space-between; gap:12px; align-items:baseline; padding:3px 0 }
+        .rekap-cicilan .pasangan b { white-space:nowrap; font-variant-numeric:tabular-nums }
+        .rekap-cicilan .periode-aktif { padding:12px 14px; border-radius:10px; background:#fff7ed }
+        .rekap-cicilan .periode-aktif.lunas { background:#f0fdf4 }
+        .rekap-cicilan .sisa-aktif { color:#9a3412; border-top:1px solid #fed7aa; margin-top:6px; padding-top:8px; font-weight:700 }
+        .rekap-cicilan .terima { color:#047857 }
+        .rekap-cicilan .sebelum { margin-top:4px; max-height:145px; overflow:auto; padding:0 4px }
+        .rekap-cicilan small { display:block; font-size:12px; color:#64748b }
+        .rekap-cicilan .jumlah { margin-top:8px; border-top:1px solid #e2e8f0; padding:8px 4px 0; font-weight:600 }
+        .riwayat-bayar { text-align:left; font-size:14px; line-height:1.5 }
+        .riwayat-bayar .baris { display:flex; justify-content:space-between; gap:12px; align-items:center }
+        .riwayat-bayar .transaksi { padding:12px 2px; border-bottom:1px solid #e2e8f0 }
+        .riwayat-bayar small { display:block; font-size:12px; color:#64748b }
+        .riwayat-bayar .masuk { color:#047857; white-space:nowrap }
+        .bayar-form { text-align:left; font-size:15px }
+        .bayar-form .bayar-row { display:flex; justify-content:space-between; margin:8px 0 }
+        .bayar-form details { margin-top:10px; padding:10px 12px; background:#f8fafc; border-radius:9px }
+        .bayar-form summary { color:#0369a1; cursor:pointer; font-weight:600 }
+        .bayar-form input[type=checkbox] { accent-color:#0369a1; width:16px; height:16px; vertical-align:middle }
+        .bayar-form label { cursor:pointer }
+        .bayar-form #bayar-sisa { margin-top:8px; line-height:1.5 }
+        .bayar-form #bayar-rp { width:100%; box-sizing:border-box; border:1px solid #94a3b8; padding:12px;
+            font:inherit; font-size:18px; border-radius:8px; margin:8px 0 }
+        .bayar-form button { color:#0369a1; background:none; border:0; cursor:pointer; font-weight:bold }
+        /* Ringkasan pelanggan, terpisah dari kartu biaya instalasi. */
+        .stats-cards.billing-summary {
+            grid-template-columns:repeat(7,minmax(0,1fr)) !important;
+            gap:clamp(6px, .8vw, 12px) !important;
+            margin-bottom:16px !important;
+        }
+        .billing-summary .stat-card {
+            min-width:0;
+            min-height:76px !important;
+            padding:10px 8px !important;
+            gap:clamp(6px,.7vw,12px) !important;
+            justify-content:center;
+            border-radius:11px;
+            box-shadow:0 2px 7px rgba(31,41,55,.06);
+        }
+        .billing-summary .stat-card .icon {
+            width:clamp(30px,2.6vw,40px);
+            aspect-ratio:1;
+            flex:none;
+            font-size:16px !important;
+            padding:0 !important;
+        }
+        .billing-summary h3 {
+            font-size:clamp(19px,1.6vw,24px) !important;
+            line-height:1.15;
+            font-variant-numeric:tabular-nums;
+        }
+        .billing-summary .stat-card p {
+            margin:3px 0 0;
+            font-size:12px;
+            line-height:1.25;
+            color:#526173;
+        }
+        .billing-summary .stat-card:is(:hover,.active-filter) { transform:translateY(-1px) }
+        .billing-summary .stat-card.active-filter {
+            border-color:var(--primary);
+            box-shadow:0 0 0 1px var(--primary);
+        }
+        @media (max-width:1199px) {
+            .billing-summary .stat-card {
+                display:grid;
+                grid-template-columns:auto auto;
+                gap:5px 7px !important;
+                align-content:center;
+            }
+            .billing-summary .stat-info { display:contents }
+            .billing-summary .stat-card p { grid-column:1/-1; text-align:center; margin:0 }
+        }
+        @media (max-width:820px) {
+            .stats-cards.billing-summary { grid-template-columns:repeat(4,minmax(0,1fr)) !important }
+            .billing-summary .stat-card:first-child { grid-row:span 2 }
+        }
+        @media (max-width:520px) {
+            .stats-cards.billing-summary { grid-template-columns:repeat(2,minmax(0,1fr)) !important }
+            .billing-summary .stat-card:first-child { grid-row:auto; grid-column:1/-1 }
+            .billing-summary .stat-card { display:flex; min-height:58px !important; padding:7px !important }
+            .billing-summary .stat-info { display:block }
+            .billing-summary .stat-card p { text-align:left }
+        }
+    </style>
     <link rel="stylesheet" href="biaya_instalasi_form.css">
 </head>
 <body>
@@ -2961,47 +3021,51 @@ body.mode-biaya-instalasi #biaya-instalasi {
 
     <div class="container">
 
-        <div class="stats-cards">
+        <div class="stats-cards billing-summary">
             <div class="stat-card" data-filter="all" onclick="filterByStatus('all')">
                 <div class="icon bg-primary"><i class="fas fa-users"></i></div>
                 <div class="stat-info">
                     <h3 id="total-pelanggan">...</h3>
-                    <p>Total Pelanggan</p>
+                    <p>Total</p>
                 </div>
             </div>
             <div class="stat-card" data-filter="aktif" onclick="filterByStatus('aktif')">
                 <div class="icon bg-active"><i class="fas fa-user-check"></i></div>
                 <div class="stat-info">
                     <h3 id="pelanggan-aktif">...</h3>
-                    <p>Pelanggan Aktif</p>
+                    <p>Aktif</p>
                 </div>
             </div>
             <div class="stat-card" data-filter="tidak aktif" onclick="filterByStatus('tidak aktif')">
                 <div class="icon bg-inactive"><i class="fas fa-user-slash"></i></div>
                 <div class="stat-info">
                     <h3 id="pelanggan-tidak-aktif">...</h3>
-                    <p>Pelanggan Tidak Aktif</p>
+                    <p>Tidak Aktif</p>
                 </div>
             </div>
             <div class="stat-card" data-filter="lunas" onclick="filterByStatus('lunas')">
                 <div class="icon bg-success"><i class="fas fa-check-circle"></i></div>
                 <div class="stat-info">
                     <h3 id="tagihan-lunas">...</h3>
-                    <p id="label-lunas-periode">Lunas Bulan Ini</p>
+                    <p id="label-lunas-periode">Lunas</p>
                 </div>
             </div>
             <div class="stat-card" data-filter="belum lunas" onclick="filterByStatus('belum lunas')">
                 <div class="icon bg-danger"><i class="fas fa-clock"></i></div>
                 <div class="stat-info">
                     <h3 id="tagihan-belum-lunas">...</h3>
-                    <p id="label-belum-lunas-periode">Belum Lunas Bulan Ini</p>
+                    <p id="label-belum-lunas-periode">Belum Bayar</p>
                 </div>
+            </div>
+            <div class="stat-card" data-filter="kurang bayar" onclick="filterByStatus('kurang bayar')">
+                <div class="icon" style="background:#b45309"><i class="fas fa-coins"></i></div>
+                <div class="stat-info"><h3 id="tagihan-kurang">...</h3><p>Kurang Bayar</p></div>
             </div>
             <div class="stat-card" data-filter="diskon" onclick="filterByStatus('diskon')" title="Klik untuk menampilkan pelanggan dengan potongan diskon">
                 <div class="icon" style="background: linear-gradient(135deg, #8e44ad, #9b59b6);"><i class="fas fa-tags"></i></div>
                 <div class="stat-info">
                     <h3 id="total-diskon" style="color: #6b21a8;">...</h3>
-                    <p>Pelanggan Diskon</p>
+                    <p>Diskon</p>
                 </div>
             </div>
         </div>
@@ -3115,8 +3179,8 @@ body.mode-biaya-instalasi #biaya-instalasi {
                                     <input type="number" id="add-tarif-langganan" name="tagihan" value="" min="0" step="0.01" required>
                                 </div>
                                 <div class="col">
-                                    <label class="small" for="add-tanggal-pasang">Tanggal Pasang</label>
-                                    <input type="date" id="add-tanggal-pasang" name="tanggal_pasang" lang="id">
+                                    <label class="small">Tanggal Pasang</label>
+                                    <input type="text" name="tanggal_pasang" placeholder="">
                                 </div>
                             </div>
                             <div class="grid" style="margin-top:12px;background:#faf5ff;padding:12px;border-radius:8px;border:1px solid #f3e8ff;">
@@ -3177,7 +3241,7 @@ body.mode-biaya-instalasi #biaya-instalasi {
                                 </div>
                                 <div class="note">Maksimal foto 5 MB (JPG/PNG/WEBP).</div>
                             </div>
-                            <div class="note">status pelanggan otomatis menjadi "Belum Lunas" jika tagihan > 0</div>
+                            <div class="note">status pelanggan otomatis menjadi "Belum Lunas" jika taguhan > 0</div>
 
                             <div class="actions">
                                 <button type="button" class="btn btn-muted" onclick="closeAddModal()">Batal</button>
@@ -3772,6 +3836,7 @@ window.pulihkanBiayaInstalasi = async function(id) {
                     document.getElementById('total-pelanggan').innerText = data.total_pelanggan;
                     document.getElementById('tagihan-lunas').innerText = data.lunas_bulan_ini;
                     document.getElementById('tagihan-belum-lunas').innerText = data.belum_lunas_bulan_ini;
+                    document.getElementById('tagihan-kurang').innerText = data.kurang_bayar;
                     const totalDiskonEl = document.getElementById('total-diskon');
                     if (totalDiskonEl) totalDiskonEl.innerText = data.total_diskon ?? 0;
                 })
@@ -3835,168 +3900,288 @@ window.pulihkanBiayaInstalasi = async function(id) {
                 });
         }
         
-        function formatNominalBilling(value) {
-            return `Rp${new Intl.NumberFormat('id-ID').format(Math.max(0, Number(value) || 0))}`;
+        const csrfBayar = <?= json_encode($_SESSION['csrf_bayar']) ?>;
+        async function transaksiBilling(payload) {
+            const res = await fetch('update_status_samiran.php', {
+                method:'POST', headers:{'Content-Type':'application/json'},
+                body:JSON.stringify({...payload, csrf:csrfBayar})
+            });
+            const data = await res.json();
+            if (!data.success) throw new Error(data.message);
+            return data;
         }
 
-        function mintaNominalPembayaran(periodeLabel, tagihanTersisa, tunggakanSebelumnya, rincianTunggakan = [], nominalAwal = tagihanTersisa, sudahDibayar = 0, opsi = {}) {
-            const tagihan = Math.max(0, Number(tagihanTersisa) || 0);
-            const tunggakan = Math.max(0, Number(tunggakanSebelumnya) || 0);
-            const awal = Math.max(0, Number(nominalAwal) || 0);
-            const dibayar = Math.max(0, Number(sudahDibayar) || 0);
-            const modeTunggakan = opsi?.mode === 'arrears';
-            const itemTunggakan = Array.isArray(rincianTunggakan)
-                ? rincianTunggakan.filter(item => Number(item?.nominal) > 0)
-                : [];
-            const barisTunggakan = itemTunggakan.length
-                ? itemTunggakan.map(item => `<div class="billing-payment-summary-row"><span>${escapeStatusHistoryHtml(item.periode || 'Periode sebelumnya')}</span><strong>${formatNominalBilling(item.nominal)}</strong></div>`).join('')
-                : '<div class="billing-payment-summary-row"><span>Tidak ada tunggakan sebelumnya</span><strong>Rp0</strong></div>';
-            const rumusTunggakan = itemTunggakan.length
-                ? itemTunggakan.map(item => formatNominalBilling(item.nominal)).join(' + ')
-                : 'Rp0';
-            const minimum = tagihan > 0 ? '1' : '0';
-            const ringkasanTarget = modeTunggakan
-                ? `<div class="billing-payment-section">
-                        <div class="billing-payment-section-title">Tunggakan yang akan dibayar: ${escapeStatusHistoryHtml(periodeLabel || 'periode terpilih')}</div>
-                        <div class="billing-payment-summary-row"><span>Tagihan awal periode ini</span><strong>${formatNominalBilling(awal)}</strong></div>
-                        <div class="billing-payment-summary-row"><span>Dikurangi pembayaran yang sudah masuk</span><strong>- ${formatNominalBilling(dibayar)}</strong></div>
-                        <div class="billing-payment-summary-row is-subtotal"><span>Sisa tunggakan periode ini</span><strong>${formatNominalBilling(tagihan)}</strong></div>
-                    </div>
-                    <div class="billing-payment-section">
-                        <div class="billing-payment-section-title">Tunggakan periode lainnya</div>
-                        ${barisTunggakan}
-                        <div class="billing-payment-summary-row is-subtotal"><span>Jumlah tunggakan lainnya (${rumusTunggakan})</span><strong>${formatNominalBilling(tunggakan)}</strong></div>
-                    </div>
-                    <div class="billing-payment-summary-row is-total"><span>Total kewajiban yang belum dibayar</span><strong>${formatNominalBilling(tagihan + tunggakan)}</strong></div>`
-                : `<div class="billing-payment-section">
-                        <div class="billing-payment-section-title">Tagihan periode ${escapeStatusHistoryHtml(periodeLabel || 'ini')}</div>
-                        <div class="billing-payment-summary-row"><span>Tagihan awal</span><strong>${formatNominalBilling(awal)}</strong></div>
-                        <div class="billing-payment-summary-row"><span>Dikurangi pembayaran yang sudah masuk untuk periode ini</span><strong>- ${formatNominalBilling(dibayar)}</strong></div>
-                        <div class="billing-payment-summary-row is-subtotal"><span>Sisa tagihan (${formatNominalBilling(awal)} - ${formatNominalBilling(dibayar)})</span><strong>${formatNominalBilling(tagihan)}</strong></div>
-                    </div>
-                    <div class="billing-payment-section">
-                        <div class="billing-payment-section-title">Tunggakan periode sebelumnya</div>
-                        ${barisTunggakan}
-                        <div class="billing-payment-summary-row is-subtotal"><span>Jumlah tunggakan (${rumusTunggakan})</span><strong>${formatNominalBilling(tunggakan)}</strong></div>
-                    </div>
-                    <div class="billing-payment-summary-row is-total"><span>Total seluruh tagihan belum dibayar (${formatNominalBilling(tunggakan)} + ${formatNominalBilling(tagihan)})</span><strong>${formatNominalBilling(tagihan + tunggakan)}</strong></div>`;
-            const labelTarget = modeTunggakan ? `tunggakan periode ${periodeLabel || 'terpilih'}` : `tagihan periode ${periodeLabel || 'ini'}`;
-            return Swal.fire({
-                title: 'Catat Pembayaran',
-                html: `<div class="billing-payment-summary">${ringkasanTarget}</div><p class="billing-payment-help">Nominal yang dimasukkan hanya mengurangi ${escapeStatusHistoryHtml(labelTarget)}. Tunggakan periode lain tidak berubah. Jika pembayaran kurang dari sisa periode ini, sisanya tetap tercatat sebagai tunggakan.</p>`,
-                input: 'number',
-                inputLabel: `Nominal untuk ${labelTarget} (Rp)`,
-                inputValue: tagihan,
-                inputPlaceholder: 'Maksimal ' + formatNominalBilling(tagihan),
-                inputAttributes: { min: minimum, max: String(tagihan), step: '1', inputmode: 'numeric' },
-                showCancelButton: true,
-                confirmButtonText: 'Simpan Pembayaran',
-                cancelButtonText: 'Batal',
-                confirmButtonColor: '#27ae60',
-                preConfirm: value => {
-                    const nominal = Number(value);
-                    if (!Number.isFinite(nominal) || nominal < 0 || (tagihan > 0 && nominal <= 0)) {
-                        Swal.showValidationMessage('Masukkan nominal pembayaran yang valid.');
-                        return false;
-                    }
-                    if (nominal > tagihan + 0.0001) {
-                        Swal.showValidationMessage(`Nominal tidak boleh melebihi sisa ${labelTarget}.`);
-                        return false;
-                    }
-                    return nominal;
+        async function bukaResiWA(wa, item, ringkasan) {
+            const pesan = item.pesan + (ringkasan ? '\n\n' + ringkasan : '');
+            const ok = await Swal.fire({
+                title:'Pratinjau resi', text:pesan, showCancelButton:true, cancelButtonText:'Batal',
+                confirmButtonText:'Buka WhatsApp', showDenyButton:Boolean(ringkasan),
+                denyButtonText:'Hanya resi', denyButtonColor:'#475569',
+                didOpen:()=>{ Swal.getHtmlContainer().style.cssText = 'text-align:left;white-space:pre-line'; }
+            });
+            if (ok.isConfirmed || ok.isDenied) openWhatsAppTagihan(wa,ok.isDenied ? item.pesan : pesan);
+        }
+
+        async function kirimResi(id, periode, history_id, wa) {
+            if (!wa) return Swal.fire('Nomor WhatsApp belum valid','Lengkapi nomor pelanggan terlebih dahulu.','warning');
+            try {
+                const data = await transaksiBilling({id,periode,history_id,aksi:'detail'});
+                const last = data.riwayat.at(-1);
+                if (!last) throw new Error('Belum ada pembayaran untuk periode ini.');
+                await bukaResiWA(wa,last,data.ringkasan);
+            } catch(e) { Swal.fire('Periksa resi', e.message, 'error'); }
+        }
+
+        function ringkasanCicilan(data, detail = false) {
+            const uang = n => 'Rp' + Number(n).toLocaleString('id-ID');
+            const bulan = ym => new Date(ym+'-01T00:00:00').toLocaleDateString('id-ID',{month:'long',year:'numeric'});
+            const hari = waktu => waktu ? new Date(waktu.split(' ')[0]+'T00:00:00')
+                .toLocaleDateString('id-ID',{day:'numeric',month:'long',year:'numeric'}) : 'Tanggal tidak tercatat';
+            const baris = (label, nilai, gaya = '') => '<div class="pasangan '+gaya+'"><span>'+label+
+                '</span><b>'+uang(nilai)+'</b></div>';
+            const periode = bulan(data.periode);
+            const sebelumnya = data.tunggakan.filter(item => item.periode < data.periode);
+            let html = '<div class="rekap-cicilan"><div class="periode-aktif '+(data.sisa ? '' : 'lunas')+'">';
+            html += '<div class="judul-periode"><b>'+periode+'</b><strong>'+
+                (data.sisa ? 'Kurang Bayar' : 'Lunas')+'</strong></div>';
+            html += baris('Nilai tagihan', data.tagihan);
+            if (!detail) {
+                for (const item of data.riwayat) {
+                    html += baris('Dibayar '+hari(item.tanggal_bayar),item.nominal,'terima');
+                }
+            }
+            if (detail || data.riwayat.length > 1) html += baris('Total dibayar',data.dibayar,'terima');
+            if (data.sisa) html += baris('Sisa periode ini',data.sisa,'sisa-aktif');
+            html += '</div>';
+            if (detail && sebelumnya.length) {
+                let jumlah = Number(data.sisa);
+                html += '<div class="subjudul">Tunggakan bulan sebelumnya</div><div class="sebelum">';
+                for (const item of sebelumnya) {
+                    jumlah += Number(item.nominal);
+                    html += baris(bulan(item.periode),item.nominal);
+                    if (item.dibayar > 0) html += '<small>Sudah dibayar '+uang(item.dibayar)+
+                        ' &middot; Terakhir '+hari(item.tanggal_bayar)+'</small>';
+                }
+                html += '</div>'+baris(data.sisa ? 'Total yang masih perlu dibayar' : 'Total tunggakan lama',jumlah,'jumlah');
+                html += '<p class="keterangan">'+(data.sisa
+                    ? 'Termasuk sisa '+periode+' sebesar '+uang(data.sisa)+'.'
+                    : 'Tagihan '+periode+' sudah lunas. Yang tersisa hanya tunggakan dari bulan sebelumnya.')+'</p>';
+            }
+            return html+'</div>';
+        }
+
+        function tanggalPembayaran(waktu) {
+            if (!waktu) return 'Tanggal tidak tercatat';
+            const [hari,jam] = waktu.split(' ');
+            const date = new Date(hari+'T00:00:00');
+            if (Number.isNaN(date.getTime())) return hari;
+            return date.toLocaleDateString('id-ID',{day:'numeric',month:'long',year:'numeric'})
+                + (jam && jam !== '00:00:00' ? ' / '+jam.slice(0,5)+' WIB' : '');
+        }
+
+        async function konfirmasiKoreksi(ref,data) {
+            const last = data.riwayat.at(-1);
+            if (!last) return Swal.fire('Belum ada pembayaran','Muat ulang data tagihan.','info');
+            const bulan = new Date(ref.periode+'-01T00:00:00').toLocaleDateString('id-ID',{month:'long',year:'numeric'});
+            const uang = n => 'Rp' + Number(n).toLocaleString('id-ID');
+            const sisa = Number(data.sisa) + Number(last.nominal);
+            const status = data.riwayat.length > 1 ? 'Kurang Bayar' : 'Belum Bayar';
+            const grup = last.alokasi || [];
+            const confirm = await Swal.fire({
+                titleText:grup.length ? 'Batalkan seluruh pembayaran?' : 'Batalkan pembayaran terakhir?',
+                text:grup.length ? 'Seluruh pembayaran '+uang(grup.reduce((n,b)=>n+Number(b.nominal),0))+
+                    ' untuk '+data.nama+' akan dibatalkan. '+grup.map(b=>periodeLabelDashboard(b.periode)+' '+uang(b.nominal)).join(', ')+'.' :
+                    data.nama+' / '+bulan+'. Pembayaran '+uang(last.nominal)+' pada '+tanggalPembayaran(last.tanggal_bayar)+
+                    ' akan dibatalkan. Status menjadi '+status+' dengan sisa '+uang(sisa)+'.',
+                showCancelButton:true, cancelButtonText:'Kembali', focusCancel:true,
+                confirmButtonText:'Ya, batalkan', confirmButtonColor:'#b91c1c',
+                showLoaderOnConfirm:true, allowOutsideClick:()=>!Swal.isLoading(),
+                preConfirm:async () => {
+                    try {
+                        return await transaksiBilling({...ref,aksi:'batal',resi_id:grup[0]?.id,transaksi:last.id || 0,
+                            nominal:Number(last.nominal),tanggal:last.tanggal_bayar,sisa:data.sisa,dibayar:data.dibayar});
+                    } catch(e) { Swal.showValidationMessage(e.message); return false; }
                 }
             });
-        }
-
-        function mintaPembayaranTunggakan(rincianTunggakan) {
-            const tunggakan = (Array.isArray(rincianTunggakan) ? rincianTunggakan : [])
-                .filter(item => Number(item?.nominal) > 0 && /^\d{4}-(0[1-9]|1[0-2])$/.test(String(item?.periode_ym || '')))
-                .sort((a, b) => String(a.periode_ym).localeCompare(String(b.periode_ym)));
-            const target = tunggakan[0];
-            if (!target) {
-                Swal.fire({icon:'info', title:'Tidak ada tunggakan', text:'Tidak ditemukan periode tunggakan yang masih memiliki sisa tagihan. Muat ulang daftar lalu coba lagi.'});
-                return Promise.resolve({isConfirmed:false, target:null});
+            if (confirm.isConfirmed) {
+                loadData(currentPage,currentSearch,currentFilter);
+                loadStats();
+                Swal.fire({toast:true,position:'top-end',icon:'success',timer:2600,showConfirmButton:false,
+                    titleText:'Pembayaran dibatalkan. Sisa '+uang(confirm.value.sisa)});
             }
-            const lainnya = tunggakan.slice(1);
-            const totalLainnya = lainnya.reduce((total, item) => total + (Number(item.nominal) || 0), 0);
-            return mintaNominalPembayaran(
-                target.periode || target.periode_ym,
-                target.nominal,
-                totalLainnya,
-                lainnya,
-                target.nominal_tagihan ?? target.nominal,
-                target.nominal_dibayar ?? 0,
-                {mode:'arrears'}
-            ).then(result => ({isConfirmed:result.isConfirmed, value:result.value, target}));
         }
 
-        function catatPembayaranTunggakan(id, target, nominalBayar) {
-            return fetch('update_status_samiran.php', {
-                method: 'POST', headers: {'Content-Type':'application/json'},
-                body: JSON.stringify({id, status:'Lunas', periode:target.periode_ym, history_id:target.history_id || 0, nominal_bayar:nominalBayar})
-            }).then(response => response.json()).then(data => {
-                if (!data.success) throw new Error(data.message || 'Pembayaran tunggakan gagal disimpan.');
-                return data;
-            });
-        }
-
-        function updateStatus(id, currentStatus, periode = currentPeriode, historyId = 0, tagihanTersisa = 0, tunggakanSebelumnya = 0, periodeLabel = periode, rincianTunggakan = [], nominalAwal = tagihanTersisa, sudahDibayar = 0) {
-            if (Number(tunggakanSebelumnya) > 0.0001 && (currentStatus === 'Lunas' || currentStatus === 'Tidak Ada Tagihan' || Number(tagihanTersisa) <= 0.0001)) {
-                mintaPembayaranTunggakan(rincianTunggakan).then(result => {
-                    if (!result.isConfirmed || !result.target) return;
-                    catatPembayaranTunggakan(id, result.target, result.value)
-                        .then(data => {
-                            const periodeDibayar = result.target.periode || result.target.periode_ym;
-                            Swal.fire('Pembayaran Tersimpan', data.message || `Pembayaran untuk tunggakan ${periodeDibayar} telah dicatat.`, data.payment?.status_bayar === 'Lunas' ? 'success' : 'info');
-                            loadData(currentPage, currentSearch, currentFilter);
-                            loadStats();
-                        })
-                        .catch(error => Swal.fire('Gagal', error.message || 'Tidak dapat menyimpan pembayaran tunggakan.', 'error'));
+        async function detailPembayaran(id, periode, history_id) {
+            const ref = {id, periode, history_id};
+            const uang = n => 'Rp' + Number(n).toLocaleString('id-ID');
+            try {
+                const data = await transaksiBilling({...ref,aksi:'detail'});
+                if (!data.riwayat.length) return Swal.fire('Belum ada pembayaran','Muat ulang data tagihan.','info');
+                const bulan = new Date(periode+'-01T00:00:00').toLocaleDateString('id-ID',{month:'long',year:'numeric'});
+                const panel = document.createElement('div');
+                panel.className = 'riwayat-bayar';
+                panel.innerHTML = ringkasanCicilan(data, true) +
+                    '<div class="subjudul">Riwayat pembayaran '+bulan+'</div>';
+                for (const item of [...data.riwayat].reverse()) {
+                    const row = document.createElement('div');
+                    row.className = 'baris transaksi';
+                    const info = document.createElement('div');
+                    const jenis = Number(item.sisa) === 0
+                        ? (data.riwayat.length > 1 ? 'Pelunasan' : 'Bayar penuh')
+                        : 'Cicilan';
+                    const label = document.createElement('b');
+                    label.textContent = jenis;
+                    const waktu = document.createElement('small');
+                    waktu.textContent = tanggalPembayaran(item.tanggal_bayar);
+                    info.append(label,waktu);
+                    const admin = document.createElement('small');
+                    admin.textContent = item.petugas === 'Data lama' ? 'Data lama' : 'Dicatat oleh '+item.petugas;
+                    info.append(admin);
+                    const amount = document.createElement('b');
+                    amount.className = 'masuk';
+                    amount.textContent = uang(item.nominal);
+                    row.append(info,amount);
+                    panel.append(row);
+                }
+                const detail = await Swal.fire({
+                    titleText:data.nama, html:panel, width:440, showDenyButton:true,
+                    denyButtonText:'Batal Bayar', denyButtonColor:'#64748b', confirmButtonText:'Tutup'
                 });
+                if (detail.isDenied) await konfirmasiKoreksi(ref,data);
+            } catch(e) { Swal.fire('Periksa riwayat',e.message,'error'); }
+        }
+
+        function alokasiBayar(bills, nominal) {
+            const rows = [];
+            for (const b of bills) {
+                if (nominal <= 0) break;
+                const part = Math.min(nominal, Number(b.nominal));
+                rows.push({periode:b.periode,history_id:Number(b.history_id),sisa:Number(b.nominal),
+                    dibayar:Number(b.dibayar),nominal:part});
+                nominal -= part;
+            }
+            return rows;
+        }
+
+        async function inputPembayaran(id, periode, history_id) {
+            const ref = {id,periode,history_id};
+            let data;
+            try {
+                data = await transaksiBilling({...ref,aksi:'detail'});
+            } catch(e) { return Swal.fire('Periksa pembayaran', e.message, 'error'); }
+            if (!data.sisa) {
+                loadData(currentPage,currentSearch,currentFilter);
+                loadStats();
                 return;
             }
-            if (currentStatus !== 'Lunas') {
-                mintaNominalPembayaran(periodeLabel, tagihanTersisa, tunggakanSebelumnya, rincianTunggakan, nominalAwal, sudahDibayar).then(result => {
-                    if (!result.isConfirmed) return;
-                    fetch('update_status_samiran.php', {
-                        method: 'POST', headers: { 'Content-Type': 'application/json' },
-                        body: JSON.stringify({ id, status: 'Lunas', periode, history_id: historyId, nominal_bayar: result.value })
-                    })
-                    .then(response => response.json())
-                    .then(data => {
-                        if (!data.success) throw new Error(data.message || 'Pembayaran gagal disimpan.');
-                        Swal.fire('Pembayaran Tersimpan', data.message || 'Pembayaran telah dicatat.', data.payment?.status_bayar === 'Lunas' ? 'success' : 'info');
-                        loadData(currentPage, currentSearch, currentFilter);
-                        loadStats();
-                    })
-                    .catch(error => Swal.fire('Gagal', error.message || 'Tidak dapat menyimpan pembayaran.', 'error'));
-                });
-                return;
-            }
-
-            Swal.fire({
-                title: 'Batalkan Status Lunas?',
-                text: 'Pembayaran yang tercatat pada periode ini akan dikosongkan dan tagihan kembali belum lunas.',
-                icon: 'warning', showCancelButton: true,
-                confirmButtonColor: '#d33', cancelButtonColor: '#64748b',
-                confirmButtonText: 'Ya, batalkan', cancelButtonText: 'Kembali'
-            }).then(result => {
-                if (!result.isConfirmed) return;
-                fetch('update_status_samiran.php', {
-                    method: 'POST', headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({ id, status: 'Belum Lunas', periode, history_id: historyId })
-                })
-                .then(response => response.json())
-                .then(data => {
-                    if (!data.success) throw new Error(data.message || 'Status gagal diperbarui.');
-                    Swal.fire('Status Diperbarui', 'Tagihan periode ini kembali belum lunas.', 'success');
-                    loadData(currentPage, currentSearch, currentFilter);
-                    loadStats();
-                })
-                .catch(error => Swal.fire('Gagal', error.message || 'Tidak dapat memperbarui status.', 'error'));
+            const uang = n => 'Rp' + Number(n).toLocaleString('id-ID');
+            const nominalInput = () => {
+                const angka = document.getElementById('bayar-rp').value.replace(/\./g,'');
+                return /^\d+$/.test(angka) ? Number(angka) : 0;
+            };
+            const lama = data.tunggakan.filter(b => b.periode < periode);
+            const aktif = {periode,history_id,nominal:data.sisa,dibayar:data.dibayar};
+            const depan = data.berikutnya;
+            const labelBulan = ym => new Date(ym+'-01T00:00:00').toLocaleDateString('id-ID',{month:'long',year:'numeric'});
+            const opsi = () => Array.from(document.querySelectorAll('.bayar-form .pilih-bulan'));
+            const pilihan = () => opsi().filter(el=>el.checked).map(el=>lama[Number(el.value)]);
+            const muka = () => Boolean(document.getElementById('bayar-depan')?.checked);
+            const bills = () => [...pilihan(),aktif,...(muka() ? [depan] : [])];
+            const batas = () => bills().reduce((sum,b)=>sum+Number(b.nominal),0);
+            const daftar = lama.map((b,i)=>'<label class="bayar-row"><span><input type="checkbox" class="pilih-bulan" value="'+i+'"> '+
+                labelBulan(b.periode)+'</span><b>'+uang(b.nominal)+'</b></label>').join('');
+            const result = await Swal.fire({
+                titleText:data.nama,
+                html:'<div class="bayar-form">' +
+                    (data.dibayar ? ringkasanCicilan(data) :
+                        '<div class="bayar-row"><span>Tagihan '+periodeLabelDashboard(periode)+'</span><b>'+uang(data.tagihan)+'</b></div>') +
+                    (lama.length ? '<details id="daftar-lama"><summary>Pilih tunggakan ('+lama.length+')</summary>'+
+                        '<div style="max-height:140px;overflow:auto">'+daftar+'</div></details>' : '') +
+                    '<hr style="border:0;border-top:1px solid #e2e8f0;margin:14px 0">' +
+                    '<div class="bayar-row"><label for="bayar-rp">Uang diterima (Rp)</label>' +
+                    '<button type="button" id="bayar-penuh">Bayar penuh</button></div>' +
+                    '<input id="bayar-rp" inputmode="numeric" autocomplete="off" placeholder="0">' +
+                    (depan ? '<label id="opsi-depan" hidden><input type="checkbox" id="bayar-depan"> Bayar lebih untuk '+labelBulan(depan.periode)+'</label>' : '') +
+                    '<div id="bayar-sisa" aria-live="polite" style="font-size:14px;color:#475569"></div></div>',
+                didOpen: () => {
+                    const input = document.getElementById('bayar-rp');
+                    const previous = document.getElementById('daftar-lama');
+                    const future = document.getElementById('bayar-depan');
+                    const preview = document.getElementById('bayar-sisa');
+                    let manual = false;
+                    const render = () => {
+                        const n = nominalInput();
+                        if (future) {
+                            document.getElementById('opsi-depan').hidden = n <= data.sisa;
+                            if (n <= data.sisa) future.checked = false;
+                        }
+                        document.getElementById('bayar-penuh').textContent = 'Lunasi '+uang(batas());
+                        if (!input.value) {
+                            preview.textContent = pilihan().length ? 'Bulan terlama dibayar dulu.' : '';
+                        } else if (future && n > data.sisa && !muka()) {
+                            preview.textContent = 'Kelebihan '+uang(n-data.sisa)+'. Centang untuk membayar bulan depan.';
+                        } else if (!n || n > batas()) {
+                            preview.textContent = 'Maksimal '+uang(batas());
+                        } else if (pilihan().length || muka()) {
+                            preview.innerHTML = '<b>Pembagian pembayaran</b>'+alokasiBayar(bills(),n).map(b =>
+                                '<div class="bayar-row"><span>'+labelBulan(b.periode)+'</span><b>'+uang(b.nominal)+'</b></div>'
+                            ).join('')+'Sisa tagihan yang dipilih '+uang(batas()-n);
+                        } else {
+                            preview.textContent = 'Sisa '+labelBulan(periode)+' setelah bayar '+uang(data.sisa-n);
+                        }
+                    };
+                    if (future) future.onchange = render;
+                    for (const box of opsi()) box.onchange = () => { manual=true; render(); };
+                    input.oninput = () => {
+                        const n = nominalInput();
+                        if (n) input.value = n.toLocaleString('id-ID');
+                        if (previous && !manual) {
+                            let lebih = n-data.sisa;
+                            if (lebih > 0) previous.open = true;
+                            for (const box of opsi()) {
+                                box.checked = lebih > 0;
+                                lebih -= Number(lama[Number(box.value)].nominal);
+                            }
+                        }
+                        render();
+                    };
+                    document.getElementById('bayar-penuh').onclick = () => {
+                        input.value = batas().toLocaleString('id-ID');
+                        render();
+                    };
+                    render();
+                    input.focus();
+                },
+                showCancelButton:true, cancelButtonText:'Tutup', confirmButtonText:'Simpan pembayaran',
+                showDenyButton:data.dibayar > 0, denyButtonText:'Batal Bayar', denyButtonColor:'#64748b',
+                showLoaderOnConfirm:true, allowOutsideClick:()=>!Swal.isLoading(),
+                preConfirm:async () => {
+                    const nominal = nominalInput();
+                    if (depan && nominal > data.sisa && !muka()) {
+                        Swal.showValidationMessage('Centang bulan depan atau ubah nominal.');
+                        return false;
+                    }
+                    if (!Number.isSafeInteger(nominal) || nominal <= 0 || nominal > batas()) {
+                        Swal.showValidationMessage('Isi nominal antara Rp1 dan ' + uang(batas()));
+                        return false;
+                    }
+                    try {
+                        return await transaksiBilling({...ref,aksi:'bayar',nominal,token:data.token,
+                            gabung:pilihan().length>0,muka:muka(),pilihan:pilihan().map(b=>b.periode+'/'+b.history_id),
+                            alokasi:alokasiBayar(bills(),nominal),
+                            sisa:data.sisa,dibayar:data.dibayar});
+                    } catch(e) { Swal.showValidationMessage(e.message); return false; }
+                }
             });
+            if (result.isDenied) return konfirmasiKoreksi(ref,data);
+            if (result.isConfirmed) {
+                loadData(currentPage,currentSearch,currentFilter);
+                loadStats();
+                Swal.fire({toast:true,position:'top-end',icon:'success',showConfirmButton:false,
+                    timer:2200,titleText:result.value.alokasi ? 'Tersimpan untuk '+result.value.alokasi.map(b=>periodeLabelDashboard(b.periode)).join(', ') :
+                        'Pembayaran tersimpan. ' + (result.value.sisa ? 'Sisa '+uang(result.value.sisa) : 'Lunas')});
+            }
         }
-
 
         // Status Tidak Aktif menghentikan tagihan bulan berikutnya; aktivasi kembali mengisi periode jeda.
         function updateStatusPelanggan(id, currentStatus) {
@@ -4040,18 +4225,16 @@ window.pulihkanBiayaInstalasi = async function(id) {
             if (!value) return '-';
             const parts = String(value).slice(0, 10).split('-').map(Number);
             if (parts.length !== 3 || parts.some(part => !Number.isFinite(part) || part <= 0)) return '-';
-            const date = new Date(parts[0], parts[1] - 1, parts[2]);
-            return date.toLocaleDateString('id-ID', monthOnly
+            return new Date(parts[0], parts[1] - 1, parts[2]).toLocaleDateString('id-ID', monthOnly
                 ? { month: 'long', year: 'numeric' }
                 : { day: 'numeric', month: 'long', year: 'numeric' });
         }
 
         function formatStatusHistoryDateTime(value) {
             if (!value) return 'Belum tercatat';
-            const normalized = String(value).replace(' ', 'T');
-            const date = new Date(normalized);
-            if (Number.isNaN(date.getTime())) return 'Belum tercatat';
-            return date.toLocaleString('id-ID', { dateStyle: 'long', timeStyle: 'short' });
+            const date = new Date(String(value).replace(' ', 'T'));
+            return Number.isNaN(date.getTime()) ? 'Belum tercatat'
+                : date.toLocaleString('id-ID', { dateStyle: 'long', timeStyle: 'short' });
         }
 
         function lihatRiwayatStatusPelanggan(id) {
@@ -4062,64 +4245,46 @@ window.pulihkanBiayaInstalasi = async function(id) {
                         Swal.fire('Riwayat belum tersedia', data.message || 'Data riwayat belum dapat dimuat.', 'info');
                         return;
                     }
-
                     const pelanggan = data.pelanggan || {};
                     const riwayat = Array.isArray(data.riwayat) ? data.riwayat : [];
                     const periodeRiwayat = Array.isArray(data.periode_riwayat) ? data.periode_riwayat : [];
-                    const riwayatTerbaru = [...riwayat].reverse();
-                    const terakhirDiaktifkan = riwayatTerbaru.find(item => item.status_baru === 'Aktif');
-                    const terakhirDinonaktifkan = riwayatTerbaru.find(item => item.status_baru === 'Tidak Aktif');
-                    const detailSaatIni = `
-                        <div class="status-history-summary">
-                            <div class="status-history-summary-item"><span class="status-history-summary-label">Status saat ini</span><span class="status-history-summary-value">${escapeStatusHistoryHtml(pelanggan.status_pelanggan || '-')}</span></div>
-                            <div class="status-history-summary-item"><span class="status-history-summary-label">Terakhir diaktifkan</span><span class="status-history-summary-value">${escapeStatusHistoryHtml(formatStatusHistoryDateTime(terakhirDiaktifkan?.created_at))}</span></div>
-                            <div class="status-history-summary-item"><span class="status-history-summary-label">Terakhir dinonaktifkan</span><span class="status-history-summary-value">${escapeStatusHistoryHtml(formatStatusHistoryDateTime(terakhirDinonaktifkan?.created_at))}</span></div>
-                            <div class="status-history-summary-item"><span class="status-history-summary-label">Periode terakhir</span><span class="status-history-summary-value">${escapeStatusHistoryHtml(formatStatusHistoryDate(pelanggan.periode_terakhir, true))}</span></div>
-                            <div class="status-history-summary-item"><span class="status-history-summary-label">Aktif sampai</span><span class="status-history-summary-value">${escapeStatusHistoryHtml(formatStatusHistoryDate(pelanggan.masa_aktif_sampai))}</span></div>
-                        </div>`;
-                    const daftarPeriode = periodeRiwayat.length
-                        ? periodeRiwayat.map(item => {
-                            const nominal = Math.max(0, Number(item.nominal_tagihan || 0));
-                            const dibayar = Math.max(0, Number(item.nominal_dibayar || 0));
-                            const sisa = Math.max(0, nominal - dibayar);
-                            const formatRupiah = value => `Rp${new Intl.NumberFormat('id-ID').format(Number.isFinite(value) ? value : 0)}`;
-                            const statusLunas = item.status_bayar === 'Lunas';
-                            const pembayaranTerakhir = item.tanggal_bayar
-                                ? `Pembayaran terakhir ${formatStatusHistoryDate(item.tanggal_bayar)}`
-                                : 'Belum ada pembayaran tercatat';
-                            return `<div class="status-history-period-row">
-                                <div class="status-history-period-main">
-                                    <span class="status-history-period-name">${escapeStatusHistoryHtml(formatStatusHistoryDate(item.periode, true))}</span>
-                                    <span class="status-history-period-date">Aktif sampai ${escapeStatusHistoryHtml(formatStatusHistoryDate(item.tanggal_jatuh_tempo))}</span>
-                                    <span class="status-history-period-payment">Total dibayar ${escapeStatusHistoryHtml(formatRupiah(dibayar))} · Sisa ${escapeStatusHistoryHtml(formatRupiah(sisa))}</span>
-                                    <span class="status-history-period-paid-date">${escapeStatusHistoryHtml(pembayaranTerakhir)}</span>
-                                </div>
-                                <div class="status-history-period-result">
-                                    <span class="status-history-payment ${statusLunas ? 'is-paid' : 'is-unpaid'}">${escapeStatusHistoryHtml(item.status_bayar || '-')}</span>
-                                    <span class="status-history-period-amount">Tagihan ${escapeStatusHistoryHtml(formatRupiah(nominal))}</span>
-                                </div>
-                            </div>`;
-                        }).join('')
-                        : '<div class="status-history-empty">Belum ada periode yang diarsipkan.</div>';
-                    const daftarRiwayat = riwayat.length
-                        ? riwayat.map(item => {
-                            const waktuTampil = formatStatusHistoryDateTime(item.created_at);
-                            const catatan = item.catatan ? `<div class="status-history-change-detail">${escapeStatusHistoryHtml(item.catatan)}</div>` : '';
-                            return `<div class="status-history-change">
-                                <div class="status-history-change-title">${escapeStatusHistoryHtml(item.status_lama)} menjadi ${escapeStatusHistoryHtml(item.status_baru)}</div>
-                                <div class="status-history-change-meta">${escapeStatusHistoryHtml(waktuTampil)} · ${escapeStatusHistoryHtml(item.dicatat_oleh || item.sumber || '-')}</div>
-                                <div class="status-history-change-detail">Periode ${escapeStatusHistoryHtml(formatStatusHistoryDate(item.periode_terakhir, true))} · Aktif sampai ${escapeStatusHistoryHtml(formatStatusHistoryDate(item.masa_aktif_sampai))}</div>
-                                ${catatan}
-                            </div>`;
-                        }).join('')
-                        : '<div class="status-history-empty">Belum ada catatan perubahan status untuk pelanggan ini.</div>';
-
+                    const terbaru = [...riwayat].reverse();
+                    const terakhirAktif = terbaru.find(item => item.status_baru === 'Aktif');
+                    const terakhirNonaktif = terbaru.find(item => item.status_baru === 'Tidak Aktif');
+                    const ringkasan = `<div class="status-history-summary">
+                        <div class="status-history-summary-item"><span class="status-history-summary-label">Status saat ini</span><span class="status-history-summary-value">${escapeStatusHistoryHtml(pelanggan.status_pelanggan || '-')}</span></div>
+                        <div class="status-history-summary-item"><span class="status-history-summary-label">Terakhir aktif</span><span class="status-history-summary-value">${escapeStatusHistoryHtml(formatStatusHistoryDateTime(terakhirAktif?.created_at))}</span></div>
+                        <div class="status-history-summary-item"><span class="status-history-summary-label">Terakhir nonaktif</span><span class="status-history-summary-value">${escapeStatusHistoryHtml(formatStatusHistoryDateTime(terakhirNonaktif?.created_at))}</span></div>
+                        <div class="status-history-summary-item"><span class="status-history-summary-label">Periode terakhir</span><span class="status-history-summary-value">${escapeStatusHistoryHtml(formatStatusHistoryDate(pelanggan.periode_terakhir, true))}</span></div>
+                        <div class="status-history-summary-item"><span class="status-history-summary-label">Aktif sampai</span><span class="status-history-summary-value">${escapeStatusHistoryHtml(formatStatusHistoryDate(pelanggan.masa_aktif_sampai))}</span></div>
+                    </div>`;
+                    const formatRupiah = value => `Rp${new Intl.NumberFormat('id-ID').format(Math.max(0, Number(value) || 0))}`;
+                    const daftarPeriode = periodeRiwayat.length ? periodeRiwayat.map(item => {
+                        const nominal = Math.max(0, Number(item.nominal_tagihan || 0));
+                        const dibayar = Math.max(0, Number(item.nominal_dibayar || 0));
+                        const sisa = Math.max(0, nominal - dibayar);
+                        const statusLunas = item.status_bayar === 'Lunas';
+                        const pembayaranTerakhir = item.tanggal_bayar
+                            ? `Pembayaran terakhir ${formatStatusHistoryDate(item.tanggal_bayar)}`
+                            : 'Belum ada pembayaran tercatat';
+                        return `<div class="status-history-period-row"><div class="status-history-period-main">
+                            <span class="status-history-period-name">${escapeStatusHistoryHtml(formatStatusHistoryDate(item.periode, true))}</span>
+                            <span class="status-history-period-date">Aktif sampai ${escapeStatusHistoryHtml(formatStatusHistoryDate(item.tanggal_jatuh_tempo))}</span>
+                            <span class="status-history-period-payment">Total dibayar ${escapeStatusHistoryHtml(formatRupiah(dibayar))} · Sisa ${escapeStatusHistoryHtml(formatRupiah(sisa))}</span>
+                            <span class="status-history-period-paid-date">${escapeStatusHistoryHtml(pembayaranTerakhir)}</span></div>
+                            <div class="status-history-period-result"><span class="status-history-payment ${statusLunas ? 'is-paid' : 'is-unpaid'}">${escapeStatusHistoryHtml(item.status_bayar || '-')}</span>
+                            <span class="status-history-period-amount">Tagihan ${escapeStatusHistoryHtml(formatRupiah(nominal))}</span></div></div>`;
+                    }).join('') : '<div class="status-history-empty">Belum ada periode yang diarsipkan.</div>';
+                    const daftarStatus = riwayat.length ? riwayat.map(item => {
+                        const catatan = item.catatan ? `<div class="status-history-change-detail">${escapeStatusHistoryHtml(item.catatan)}</div>` : '';
+                        return `<div class="status-history-change"><div class="status-history-change-title">${escapeStatusHistoryHtml(item.status_lama)} menjadi ${escapeStatusHistoryHtml(item.status_baru)}</div>
+                            <div class="status-history-change-meta">${escapeStatusHistoryHtml(formatStatusHistoryDateTime(item.created_at))} · ${escapeStatusHistoryHtml(item.dicatat_oleh || item.sumber || '-')}</div>
+                            <div class="status-history-change-detail">Periode ${escapeStatusHistoryHtml(formatStatusHistoryDate(item.periode_terakhir, true))} · Aktif sampai ${escapeStatusHistoryHtml(formatStatusHistoryDate(item.masa_aktif_sampai))}</div>${catatan}</div>`;
+                    }).join('') : '<div class="status-history-empty">Belum ada catatan perubahan status untuk pelanggan ini.</div>';
                     Swal.fire({
                         title: `${escapeStatusHistoryHtml(pelanggan.nama || 'Riwayat Status')} · ${escapeStatusHistoryHtml(pelanggan.id_pelanggan || '')}`,
-                        html: `${detailSaatIni}<div class="status-history-scroll"><section class="status-history-section"><h4 class="status-history-section-title">Riwayat Tagihan dan Pembayaran</h4><p class="status-history-section-note">Total dibayar adalah akumulasi pembayaran per periode. Tanggal yang tercantum adalah pembayaran terakhir yang tercatat.</p>${daftarPeriode}</section><section class="status-history-section"><h4 class="status-history-section-title">Riwayat Status Aktif/Nonaktif</h4>${daftarRiwayat}</section></div>`,
-                        width: 'min(620px, calc(100vw - 28px))',
-                        customClass: { popup: 'status-history-popup' },
-                        confirmButtonText: 'Tutup'
+                        html: `${ringkasan}<div class="status-history-scroll"><section class="status-history-section"><h4 class="status-history-section-title">Riwayat Tagihan dan Pembayaran</h4>${daftarPeriode}</section><section class="status-history-section"><h4 class="status-history-section-title">Riwayat Status Aktif/Nonaktif</h4>${daftarStatus}</section></div>`,
+                        width: 'min(620px, calc(100vw - 28px))', customClass: { popup: 'status-history-popup' }, confirmButtonText: 'Tutup'
                     });
                 })
                 .catch(() => Swal.fire('Gagal memuat riwayat', 'Periksa koneksi lalu coba lagi.', 'error'));
@@ -4181,6 +4346,9 @@ window.pulihkanBiayaInstalasi = async function(id) {
 
         function periodeLabelDashboard(periode) {
             const [tahun, bulan] = String(periode || '').split('-');
+            if (tahun === '2025') {
+                return 'Sisa Tagihan 2025';
+            }
             if (/^\d{4}$/.test(String(periode || ''))) {
                 return `Tahun ${periode}`;
             }
@@ -4191,6 +4359,7 @@ window.pulihkanBiayaInstalasi = async function(id) {
         const periodePickerMonths = ['Jan','Feb','Mar','Apr','Mei','Jun','Jul','Agu','Sep','Okt','Nov','Des'];
 
         function formatPeriodPickerValue(periode) {
+            if (String(periode || '') === '2025' || String(periode || '').startsWith('2025-')) return 'Sisa Tagihan 2025';
             if (/^\d{4}$/.test(String(periode || ''))) return `Tahun ${periode}`;
             const [tahun, bulan] = String(periode || '').split('-');
             if (!tahun || !bulan) return 'Pilih bulan dan tahun';
@@ -4257,8 +4426,13 @@ window.pulihkanBiayaInstalasi = async function(id) {
 
             currentPeriode = periode.value;
             document.getElementById('periode-picker-trigger').textContent = formatPeriodPickerValue(currentPeriode);
-            document.getElementById('label-lunas-periode').textContent = `Lunas ${periodeLabelDashboard(currentPeriode)}`;
-            document.getElementById('label-belum-lunas-periode').textContent = `Belum Lunas ${periodeLabelDashboard(currentPeriode)}`;
+            if (currentPeriode.startsWith('2025-')) {
+                document.getElementById('label-lunas-periode').parentElement.parentElement.title = 'Lunas Sisa Tagihan 2025';
+                document.getElementById('label-belum-lunas-periode').parentElement.parentElement.title = 'Belum Bayar Sisa Tagihan 2025';
+            } else {
+                document.getElementById('label-lunas-periode').parentElement.parentElement.title = `Lunas ${periodeLabelDashboard(currentPeriode)}`;
+                document.getElementById('label-belum-lunas-periode').parentElement.parentElement.title = `Belum Bayar ${periodeLabelDashboard(currentPeriode)}`;
+            }
             if (reload) {
                 if (arrearsTarget) arrearsTarget.history = 0;
                 currentPage = 1;
@@ -4284,62 +4458,29 @@ window.pulihkanBiayaInstalasi = async function(id) {
             const jumlahTunggakan = Number(button.dataset.arrearsCount || 0);
             const nominalTunggakan = Number(button.dataset.arrearsTotal || 0);
             const nominalPeriode = Number(button.dataset.periodTotal || 0);
-            const nominalPeriodeAwal = Number(button.dataset.periodOriginal || nominalPeriode);
-            const nominalSudahDibayar = Number(button.dataset.periodPaid || 0);
             const nominalGabungan = Number(button.dataset.combinedTotal || 0);
             const periodeIniBelum = button.dataset.currentUnpaid === '1';
             const labelPeriode = button.dataset.periodLabel || periodeLabelDashboard(currentPeriode);
             const rupiah = nominal => 'Rp ' + Number(nominal || 0).toLocaleString('id-ID');
-            let rincianTunggakan = [];
-            try { rincianTunggakan = JSON.parse(button.dataset.arrearsItems || '[]'); } catch (error) { rincianTunggakan = []; }
-            const daftarTunggakanHtml = rincianTunggakan.length
-                ? rincianTunggakan.map(item => `<div class="billing-choice-detail-row"><span>${escapeStatusHistoryHtml(item.periode || 'Periode sebelumnya')}</span><strong>${rupiah(item.nominal)}</strong></div>`).join('')
-                : '<div class="billing-choice-detail-row"><span>Tidak ada tunggakan sebelumnya</span><strong>Rp 0</strong></div>';
-            const rumusTunggakan = rincianTunggakan.length
-                ? rincianTunggakan.map(item => rupiah(item.nominal)).join(' + ')
-                : 'Rp 0';
-            const rincianPeriodeHtml = `<div class="billing-choice-detail-row"><span>Tagihan awal ${escapeStatusHistoryHtml(labelPeriode)}</span><strong>${rupiah(nominalPeriodeAwal)}</strong></div>
-                <div class="billing-choice-detail-row"><span>Dikurangi pembayaran yang sudah masuk</span><strong>- ${rupiah(nominalSudahDibayar)}</strong></div>
-                <div class="billing-choice-detail-row billing-choice-subtotal"><span>Sisa tagihan periode ${escapeStatusHistoryHtml(labelPeriode)}</span><strong>${rupiah(nominalPeriode)}</strong></div>`;
 
             if (jumlahTunggakan > 0 && periodeIniBelum) {
                 Swal.fire({
                     title:'Pilih Tagihan WhatsApp',
-                    html:`<div class="billing-whatsapp-options">
-                        <div class="billing-whatsapp-option">
-                            <label class="billing-whatsapp-option-label" for="tagihan-scope-tunggakan">
-                                <input id="tagihan-scope-tunggakan" type="radio" name="tagihan-scope" value="tunggakan">
-                                <span><span class="billing-whatsapp-option-title">Tunggakan sebelumnya</span><span class="billing-whatsapp-option-note">${jumlahTunggakan} periode belum lunas</span></span>
-                                <strong class="billing-whatsapp-option-amount">${rupiah(nominalTunggakan)}</strong>
-                            </label>
-                            <details class="billing-whatsapp-option-details"><summary>Lihat rincian periode</summary><div class="billing-choice-details">${daftarTunggakanHtml}<div class="billing-choice-detail-row billing-choice-subtotal"><span>Total tunggakan</span><strong>${rupiah(nominalTunggakan)}</strong></div></div></details>
-                        </div>
-                        <div class="billing-whatsapp-option is-selected">
-                            <label class="billing-whatsapp-option-label" for="tagihan-scope-periode">
-                                <input id="tagihan-scope-periode" type="radio" name="tagihan-scope" value="periode" checked>
-                                <span><span class="billing-whatsapp-option-title">Tagihan ${escapeStatusHistoryHtml(labelPeriode)}</span><span class="billing-whatsapp-option-note">Tagihan awal ${rupiah(nominalPeriodeAwal)} · sudah dibayar ${rupiah(nominalSudahDibayar)}</span></span>
-                                <strong class="billing-whatsapp-option-amount">${rupiah(nominalPeriode)}</strong>
-                            </label>
-                            <details class="billing-whatsapp-option-details"><summary>Lihat perhitungan</summary><div class="billing-choice-details">${rincianPeriodeHtml}</div></details>
-                        </div>
-                        <div class="billing-whatsapp-option">
-                            <label class="billing-whatsapp-option-label" for="tagihan-scope-gabungan">
-                                <input id="tagihan-scope-gabungan" type="radio" name="tagihan-scope" value="gabungan">
-                                <span><span class="billing-whatsapp-option-title">Semua tagihan</span><span class="billing-whatsapp-option-note">Tunggakan ${rupiah(nominalTunggakan)} + sisa ${escapeStatusHistoryHtml(labelPeriode)} ${rupiah(nominalPeriode)}</span></span>
-                                <strong class="billing-whatsapp-option-amount">${rupiah(nominalGabungan)}</strong>
-                            </label>
-                        </div>
+                    html:`<div style="text-align:left;line-height:1.6">
+                        <label style="display:block;padding:10px;border:1px solid #e2e8f0;border-radius:8px;margin-bottom:8px;cursor:pointer">
+                            <input type="radio" name="tagihan-scope" value="tunggakan"> <b>Tunggakan periode sebelumnya</b><br>
+                            <span style="margin-left:22px;color:#64748b">${jumlahTunggakan} periode · ${rupiah(nominalTunggakan)}</span>
+                        </label>
+                        <label style="display:block;padding:10px;border:1px solid #e2e8f0;border-radius:8px;margin-bottom:8px;cursor:pointer">
+                            <input type="radio" name="tagihan-scope" value="periode"> <b>Tagihan periode ${labelPeriode}</b><br>
+                            <span style="margin-left:22px;color:#64748b">${rupiah(nominalPeriode)}</span>
+                        </label>
+                        <label style="display:block;padding:10px;border:1px solid #e2e8f0;border-radius:8px;cursor:pointer">
+                            <input type="radio" name="tagihan-scope" value="gabungan" checked> <b>Tunggakan + periode ${labelPeriode}</b><br>
+                            <span style="margin-left:22px;color:#64748b">Total ${rupiah(nominalGabungan)}</span>
+                        </label>
                     </div>`,
                     showCancelButton:true, confirmButtonText:'Lanjut WhatsApp', cancelButtonText:'Batal',
-                    customClass:{popup:'billing-whatsapp-popup'},
-                    didOpen: popup => {
-                        const radios = popup.querySelectorAll('input[name="tagihan-scope"]');
-                        const syncSelection = () => {
-                            popup.querySelectorAll('.billing-whatsapp-option').forEach(option => option.classList.toggle('is-selected', option.querySelector('input')?.checked === true));
-                        };
-                        radios.forEach(radio => radio.addEventListener('change', syncSelection));
-                        syncSelection();
-                    },
                     preConfirm:() => document.querySelector('input[name="tagihan-scope"]:checked')?.value || 'periode'
                 }).then(r => {
                     if (!r.isConfirmed) return;
@@ -4352,7 +4493,7 @@ window.pulihkanBiayaInstalasi = async function(id) {
             if (jumlahTunggakan > 0) {
                 Swal.fire({
                     title:'Tunggakan Periode Sebelumnya',
-                    html:`<div style="text-align:left;line-height:1.6"><p>Pelanggan masih memiliki tagihan periode berikut yang belum lunas:</p><div class="billing-choice-details" style="max-height:260px;margin-left:0">${daftarTunggakanHtml}<div class="billing-choice-detail-row billing-choice-subtotal"><span>Jumlah tunggakan (${rumusTunggakan})</span><strong>${rupiah(nominalTunggakan)}</strong></div></div></div>`,
+                    html:`Pelanggan masih memiliki <b>${jumlahTunggakan} periode</b> tunggakan sebelumnya dengan total <b>${rupiah(nominalTunggakan)}</b>.`,
                     icon:'info', showCancelButton:true,
                     confirmButtonText:'Kirim Tunggakan', cancelButtonText:'Batal'
                 }).then(r => { if (r.isConfirmed) openWhatsAppTagihan(wa, pesanTunggakan); });
@@ -4364,59 +4505,6 @@ window.pulihkanBiayaInstalasi = async function(id) {
                 return;
             }
             Swal.fire({icon:'info',title:'Tidak ada tagihan tertunggak',text:'Pelanggan ini tidak memiliki tagihan belum lunas pada periode sebelumnya atau periode yang dipilih.'});
-        }
-
-        function sendReceipt(id, tujuan, currentStatus, periode = currentPeriode, historyId = 0, tagihanTersisa = 0, tunggakanSebelumnya = 0, periodeLabel = periode, rincianTunggakan = [], nominalAwal = tagihanTersisa, sudahDibayar = 0) {
-            const nomorWhatsApp = normaliseWhatsAppNumber(tujuan);
-            if (!nomorWhatsApp) {
-                Swal.fire({icon:'error', title:'Nomor WhatsApp tidak valid', text:'Isi nomor pelanggan dengan format 08xxxxxxxxxx atau 62xxxxxxxxxx terlebih dahulu.'});
-                return;
-            }
-            const lanjutKirimResi = (nominalBayar, periodeResi = periode, historyResi = historyId) => {
-                const whatsappWindow = window.open('', '_blank');
-                if (whatsappWindow) {
-                    whatsappWindow.document.write('<!doctype html><html><head><title>Membuka WhatsApp</title></head><body style="font-family:Arial,sans-serif;padding:24px">Membuka chat WhatsApp pelanggan...</body></html>');
-                    whatsappWindow.document.close();
-                }
-                const payload = { id, status: 'Lunas', periode: periodeResi, history_id: historyResi };
-                if (nominalBayar !== null) payload.nominal_bayar = nominalBayar;
-                fetch('update_status_samiran.php', {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify(payload)})
-                    .then(r => r.json())
-                    .then(data => {
-                        if (!data.success) throw new Error(data.message || 'Status gagal diperbarui.');
-                        const pesan = data.receipt.pesan;
-                        const url = 'https://wa.me/' + nomorWhatsApp + '?text=' + encodeURIComponent(pesan);
-                        if (whatsappWindow && !whatsappWindow.closed) whatsappWindow.location.href = url;
-                        else window.open(url, '_blank');
-                        Swal.fire({icon:'success',title:'Berhasil!',text:data.message || 'Resi pembayaran dikirim ke chat WhatsApp pelanggan.',timer:2600,showConfirmButton:false});
-                        loadData(currentPage,currentSearch,currentFilter); loadStats();
-                    })
-                    .catch(err => {
-                        if (whatsappWindow && !whatsappWindow.closed) whatsappWindow.close();
-                        Swal.fire('Gagal', err.message || 'Tidak dapat mengirim resi.', 'error');
-                    });
-            };
-
-            if (Number(tunggakanSebelumnya) > 0.0001 && (currentStatus === 'Lunas' || currentStatus === 'Tidak Ada Tagihan' || Number(tagihanTersisa) <= 0.0001)) {
-                mintaPembayaranTunggakan(rincianTunggakan).then(result => {
-                    if (!result.isConfirmed || !result.target) return;
-                    lanjutKirimResi(result.value, result.target.periode_ym, result.target.history_id || 0);
-                });
-                return;
-            }
-
-            if (currentStatus === 'Lunas') {
-                Swal.fire({
-                    title: 'Kirim Ulang Resi?', text: 'Resi pembayaran akan dikirim kembali ke WhatsApp pelanggan.',
-                    icon: 'question', showCancelButton: true, confirmButtonColor: '#27ae60',
-                    confirmButtonText: 'Ya, kirim resi', cancelButtonText: 'Batal'
-                }).then(result => { if (result.isConfirmed) lanjutKirimResi(null); });
-                return;
-            }
-
-            mintaNominalPembayaran(periodeLabel, tagihanTersisa, tunggakanSebelumnya, rincianTunggakan, nominalAwal, sudahDibayar).then(result => {
-                if (result.isConfirmed) lanjutKirimResi(result.value);
-            });
         }
 
         document.addEventListener('DOMContentLoaded', function() {

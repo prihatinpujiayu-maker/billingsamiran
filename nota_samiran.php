@@ -24,16 +24,38 @@ $periode = salamPeriodeYm($_GET['periode'] ?? date('Y-m'));
 $data = salamFindTagihanPeriode($koneksi, $id, $periode, max(0, (int) ($_GET['history_id'] ?? 0)));
 if (!$data) exit('Tagihan pada periode yang dipilih tidak ditemukan atau bukan wilayah akun ini.');
 
+$transaksi = null;
+$pilihan = (int)($_GET['transaksi'] ?? 0);
+$arsip = substr($periode,0,4) === '2025' ? (int)$data['tagihan_riwayat_id'] : 0;
+$riwayat = salamRiwayatBayar($koneksi, $id, $periode, $arsip);
+foreach ($riwayat as $item) {
+    if (!$pilihan || (int)$item['id'] === $pilihan) $transaksi = $item;
+}
+if ($pilihan && !$transaksi) exit('Transaksi tidak ditemukan untuk tagihan ini.');
+if ($transaksi) {
+    $data['tanggal_bayar'] = $transaksi['tanggal_bayar'];
+    $data['nominal_tagihan_asli'] = $transaksi['tagihan'];
+    $data['nominal_dibayar'] = $transaksi['tagihan'] - $transaksi['sisa'];
+    $data['status_bayar'] = $transaksi['sisa'] > 0 ? 'Belum Lunas' : 'Lunas';
+}
 $isLunas = ($data['status_bayar'] ?? '') === 'Lunas';
-$judulNota = $isLunas ? 'BUKTI PEMBAYARAN' : 'NOTA TAGIHAN';
-$subjudul = $isLunas ? 'Bukti pembayaran pelanggan' : 'Informasi tagihan pelanggan';
+$adaBayar = $isLunas || (float)$data['nominal_dibayar'] > 0;
+$statusNota = $isLunas ? 'Lunas' : ($adaBayar ? 'Kurang Bayar' : 'Belum Bayar');
+$judulNota = $adaBayar ? 'BUKTI PEMBAYARAN' : 'NOTA TAGIHAN';
+$subjudul = $adaBayar ? 'Bukti pembayaran pelanggan' : 'Informasi tagihan pelanggan';
 $nominal = (float) $data['nominal_tagihan_asli'];
 $nomorNota = !empty($data['nomor_invoice']) ? (string) $data['nomor_invoice'] : salamKodeWilayah($data['alamat'] ?? '') . '-' . str_replace('-', '', $periode) . '-' . str_pad((string)$id,5,'0',STR_PAD_LEFT)
     . (substr($periode, 0, 4) === '2025' ? '-R' . $data['tagihan_riwayat_id'] : '');
 $tanggalCetak = salamTanggalWaktuIndonesia();
 $periodeTagihan = substr($periode, 0, 4) === '2025' || substr((string)($data['waktu'] ?? ''), 0, 4) === '2025' ? 'Sisa Tagihan 2025 ? ' . $data['waktu'] . ' ? #' . $data['tagihan_riwayat_id'] : salamBulananIndonesia($data['waktu'] ?? null, false);
 $masaAktif = salamBulananIndonesia($data['langganan_selesai'] ?? null, true);
-$tanggalBayar = $isLunas ? salamBulananIndonesia($data['tanggal_bayar'] ?? null, true) : '-';
+$grup = salamAlokasiResi($koneksi,$id,(int)($transaksi['id'] ?? 0));
+if ($grup) {
+    $nomorNota = 'P-'.$grup[0]['id'];
+    $periodeTagihan = 'Pembayaran gabungan';
+    $statusNota = array_sum(array_column($grup,'sisa')) > 0 ? 'Kurang Bayar' : 'Lunas';
+} elseif ($transaksi) $nomorNota .= '-P'.$transaksi['id'];
+$tanggalBayar = $adaBayar ? salamBulananIndonesia($data['tanggal_bayar'] ?? null, true) : '-';
 ?>
 <!doctype html>
 <html lang="id">
@@ -249,6 +271,15 @@ $tanggalBayar = $isLunas ? salamBulananIndonesia($data['tanggal_bayar'] ?? null,
 <body class="mode-<?= htmlspecialchars($modeCetak); ?>">
     <div class="toolbar">
         <a class="btn-close" href="dashboard_billing_samiran.php">← Tutup</a>
+        <?php if (count($riwayat) > 1): ?>
+        <select aria-label="Pilih transaksi untuk dicetak" onchange="pilihTransaksi(this.value)">
+            <?php foreach (array_reverse($riwayat) as $item): ?>
+                <option value="<?= (int)$item['id'] ?>" <?= $transaksi['id']===$item['id'] ? 'selected' : '' ?>>
+                    <?= htmlspecialchars('#'.$item['id'].' / '.$item['tanggal_bayar'].' / '.salamRupiah($item['nominal']).' / '.$item['petugas']) ?>
+                </option>
+            <?php endforeach; ?>
+        </select>
+        <?php endif; ?>
         <select id="thermal-size" aria-label="Ukuran kertas thermal">
             <option value="57" <?= $ukuranThermal === 57 ? 'selected' : ''; ?>>Thermal 57 mm</option>
             <option value="58" <?= $ukuranThermal === 58 ? 'selected' : ''; ?>>Thermal 58 mm</option>
@@ -272,7 +303,7 @@ $tanggalBayar = $isLunas ? salamBulananIndonesia($data['tanggal_bayar'] ?? null,
             <tr><td>No. Nota</td><td>: <?= htmlspecialchars($nomorNota); ?></td></tr>
             <tr><td>Tanggal Cetak Nota</td><td>: <?= htmlspecialchars($tanggalCetak); ?></td></tr>
             <tr><td>Periode Tagihan</td><td>: <?= htmlspecialchars($periodeTagihan); ?></td></tr>
-            <?php if ($isLunas): ?><tr><td>Tanggal Bayar</td><td>: <?= htmlspecialchars($tanggalBayar); ?></td></tr><?php endif; ?>
+            <?php if ($adaBayar): ?><tr><td>Tanggal Bayar</td><td>: <?= htmlspecialchars($tanggalBayar); ?></td></tr><?php endif; ?>
             <tr><td>ID Pelanggan</td><td>: <?= htmlspecialchars((string)($data['id_pelanggan'] ?? '-')); ?></td></tr>
             <?php if (!empty($data['kode_pelanggan'])): ?><tr><td>Kode Pelanggan</td><td>: <?= htmlspecialchars((string)$data['kode_pelanggan']); ?></td></tr><?php endif; ?>
             <tr><td>Nama</td><td>: <?= htmlspecialchars((string)($data['nama'] ?? '-')); ?></td></tr>
@@ -280,16 +311,29 @@ $tanggalBayar = $isLunas ? salamBulananIndonesia($data['tanggal_bayar'] ?? null,
             <?php if (!empty($data['nomor_pelanggan'])): ?><tr><td>No. WhatsApp</td><td>: <?= htmlspecialchars((string)$data['nomor_pelanggan']); ?></td></tr><?php endif; ?>
             <tr><td>Paket</td><td>: <?= htmlspecialchars((string)($data['paket'] ?? '-')); ?></td></tr>
             <tr><td>Masa Aktif Sampai</td><td>: <?= htmlspecialchars($masaAktif); ?></td></tr>
-            <tr><td>Status</td><td>: <span class="status"><?= htmlspecialchars((string)($data['status_bayar'] ?? '-')); ?></span></td></tr>
+            <tr><td>Status</td><td>: <span class="status"><?= htmlspecialchars($statusNota); ?></span></td></tr>
         </table>
 
         <div class="line"></div>
         <table>
+            <?php if ($grup): ?>
+            <?php foreach ($grup as $bagian): ?>
+            <tr><td><?= salamBulananIndonesia($bagian['periode'].'-01',false) ?></td><td><?= salamRupiah($bagian['nominal']) ?></td></tr>
+            <?php if ($bagian['sisa'] > 0): ?><tr><td>Sisa bulan ini</td><td><?= salamRupiah($bagian['sisa']) ?></td></tr><?php endif; ?>
+            <?php endforeach; ?>
+            <tr><td class="total">Total diterima</td><td class="total"><?= salamRupiah(array_sum(array_column($grup,'nominal'))) ?></td></tr>
+            <tr><td>Petugas</td><td><?= htmlspecialchars($transaksi['petugas']) ?></td></tr>
+            <?php else: ?>
             <tr><td class="total">Total Tagihan</td><td class="total"><?= htmlspecialchars(salamRupiah($nominal)); ?></td></tr>
             <?php if ($isLunas || (float) ($data['nominal_dibayar'] ?? 0) > 0): ?>
-            <tr><td>Nominal Dibayar</td><td><?= htmlspecialchars(salamRupiah($data['nominal_dibayar'] ?? 0)); ?></td></tr>
+            <?php if ($transaksi): ?>
+            <tr><td>Petugas</td><td><?= htmlspecialchars($transaksi['petugas']) ?></td></tr>
+            <tr><td>Diterima kali ini</td><td><?= salamRupiah($transaksi['nominal']) ?></td></tr>
             <?php endif; ?>
-            <tr><td>Sisa Tagihan</td><td><?= htmlspecialchars(salamRupiah(max(0, $nominal - (float) ($data['nominal_dibayar'] ?? 0)))); ?></td></tr>
+            <tr><td>Total dibayar</td><td><?= htmlspecialchars(salamRupiah($data['nominal_dibayar'] ?? 0)); ?></td></tr>
+            <?php endif; ?>
+            <tr><td>Sisa periode ini</td><td><?= htmlspecialchars(salamRupiah(max(0, $nominal - (float) ($data['nominal_dibayar'] ?? 0)))); ?></td></tr>
+        <?php endif; ?>
         </table>
         <div class="line"></div>
         <div class="foot">
@@ -303,6 +347,12 @@ $tanggalBayar = $isLunas ? salamBulananIndonesia($data['tanggal_bayar'] ?? null,
     </main>
 
     <script>
+        function pilihTransaksi(id) {
+            const url = new URL(location.href);
+            url.searchParams.set('transaksi',id);
+            url.searchParams.delete('autoprint');
+            location.href = url.toString();
+        }
         function bukaMode(mode, ukuran) {
             const url = new URL(window.location.href);
             url.searchParams.set('mode', mode);
