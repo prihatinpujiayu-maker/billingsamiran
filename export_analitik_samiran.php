@@ -318,6 +318,7 @@ try {
                 (string)(analitikLabelBayar($r)),
                 (float)($r['nominal_tagihan'] ?? 0),
                 (float)($r['penerimaan'] ?? $r['nominal_dibayar'] ?? 0),
+                analitikSisaTagihan($r),
                 salamBulananIndonesia($r['tanggal_bayar'] ?? null, true),
             ];
         };
@@ -341,7 +342,8 @@ try {
                 ['label'=>'ID Pelanggan','type'=>'text','width'=>18], ['label'=>'Nama Pelanggan','type'=>'text','width'=>25],
                 ['label'=>'Wilayah','type'=>'text','width'=>18], ['label'=>'Periode','type'=>'text','width'=>16],
                 ['label'=>'Status','type'=>'status','width'=>15], ['label'=>'Tagihan','type'=>'money','width'=>18],
-                ['label'=>'Dibayar','type'=>'money','width'=>18], ['label'=>'Tanggal Bayar','type'=>'text','width'=>18],
+                ['label'=>'Dibayar','type'=>'money','width'=>18], ['label'=>'Sisa Belum Dibayar','type'=>'money','width'=>21],
+                ['label'=>'Tanggal Bayar','type'=>'text','width'=>18],
             ];
             $rows = array_map($billRow, $filtered);
         } elseif ($type === 'unpaid') {
@@ -379,12 +381,12 @@ try {
             $total = array_sum(array_map(static fn($r) => (float)($r['total_tunggakan'] ?? 0), $customers));
             $summary = [
                 ['label' => 'Pelanggan', 'value' => count($customers), 'type' => 'integer'],
-                ['label' => 'Total Belum Dibayar', 'value' => $total, 'type' => 'money'],
+                ['label' => 'Total Tunggakan', 'value' => $total, 'type' => 'money'],
             ];
             $columns = [
                 ['label'=>'ID Pelanggan','type'=>'text','width'=>18], ['label'=>'Nama Pelanggan','type'=>'text','width'=>25],
                 ['label'=>'Wilayah','type'=>'text','width'=>18], ['label'=>'Tagihan Tertua','type'=>'text','width'=>18],
-                ['label'=>'Periode Belum Lunas','type'=>'integer','width'=>20], ['label'=>'Total Belum Dibayar','type'=>'money','width'=>20],
+                ['label'=>'Periode Belum Lunas','type'=>'integer','width'=>20], ['label'=>'Total Tunggakan','type'=>'money','width'=>20],
             ];
             $rows = array_map(static fn($r) => [
                 (string)($r['id_pelanggan'] ?? '-'), (string)($r['nama'] ?? '-'), (string)($r['wilayah'] ?? '-'),
@@ -421,6 +423,7 @@ try {
                 (string)(analitikLabelBayar($r)),
                 (float)($r['nominal_tagihan'] ?? 0),
                 (float)($r['penerimaan'] ?? $r['nominal_dibayar'] ?? 0),
+                analitikSisaTagihan($r),
             ], $filtered);
         } elseif ($type === 'customer' || $type === 'top') {
             $customerId = (int)$key;
@@ -596,7 +599,7 @@ try {
                 ['label'=>'Paket','type'=>'text','width'=>20],
                 ['label'=>'Status','type'=>'status','width'=>16],
                 ['label'=>'Tagihan','type'=>'money','width'=>18],
-                ['label'=>'Dibayar','type'=>'money','width'=>18],
+                ['label'=>'Dibayar','type'=>'money','width'=>18], ['label'=>'Sisa Belum Dibayar','type'=>'money','width'=>21],
                 ['label'=>'Sisa Belum Dibayar','type'=>'money','width'=>21],
                 ['label'=>'Tanggal Bayar','type'=>'text','width'=>18],
             ],

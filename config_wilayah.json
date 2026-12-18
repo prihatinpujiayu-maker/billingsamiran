@@ -30,13 +30,16 @@
                 "atas_nama": "Laga Andika"
             },
             {
-                "jenis": "ewallet",
-                "nama": "Shopeepay",
-                "nomor": "085741571679",
-                "atas_nama": "Laga Andika"
+                "jenis": "qris",
+                "nama": "QRIS",
+                "nomor": "",
+                "atas_nama": ""
             }
         ],
         "nomor_whatsapp": "6285162750755",
-        "catatan_pembayaran": "Pembayaran juga dapat dilakukan secara tunai"
+        "catatan_pembayaran": "Pembayaran juga dapat dilakukan secara tunai",
+        "qris_image": "3c0c7714bc6ef0e0b5b7dc2c6ed29ba3.png",
+        "teks_tagihan": "Pelanggan Yth.\r\nBapak/Ibu/Sdr : {nama}\r\n--------------------------------------------\r\n{rincian}\r\n--------------------------------------------\r\n{pembayaran}\r\n--------------------------------------------\r\nAbaikan informasi ini jika Anda telah melakukan pembayaran. Terima kasih.",
+        "teks_resi": "Halo Bapak/Ibu {nama},\r\n\r\nPembayaran {layanan} telah dikonfirmasi.\r\n\r\n{rincian}\r\n\r\nTerima kasih."
     }
 }

@@ -1,8 +1,11 @@
 -- Terapkan siklus tagihan bulanan berdasarkan tanggal pendaftaran.
 -- Data pada tagihan_samiran sengaja tidak disentuh.
 
+-- Hapus nama lama dan baru agar migrasi dapat dijalankan tanpa objek ganda.
+DROP EVENT IF EXISTS evt_reset_tagihan_salam;
 DROP EVENT IF EXISTS evt_reset_tagihan_samiran;
 DROP PROCEDURE IF EXISTS sp_reset_tagihan_bulanan_salam;
+DROP PROCEDURE IF EXISTS sp_reset_tagihan_bulanan_samiran;
 
 -- Sesuaikan masa aktif pada tagihan master yang sedang berjalan.
 -- DATE daftar menjadi tanggal acuan; jika kosong, tanggal periode dipakai.
@@ -21,6 +24,7 @@ SET langganan_selesai = DATE_SUB(
 )
 WHERE p.waktu IS NOT NULL;
 
+DROP TRIGGER IF EXISTS trg_bi_pelanggan_salam;
 DROP TRIGGER IF EXISTS trg_bi_pelanggan_samiran;
 
 DELIMITER $$

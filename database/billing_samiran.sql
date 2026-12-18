@@ -114,7 +114,9 @@ CREATE TABLE `pelanggan_detail_samiran` (
   `foto_rumah` varchar(255) DEFAULT NULL COMMENT 'Path file foto rumah pada aplikasi Billing',
   `pppoe_user` varchar(120) DEFAULT NULL COMMENT 'Field legacy/read-only; tidak mengubah PPPoE',
   `created_at` timestamp NOT NULL DEFAULT current_timestamp(),
-  `updated_at` timestamp NOT NULL DEFAULT current_timestamp() ON UPDATE current_timestamp()
+  `updated_at` timestamp NOT NULL DEFAULT current_timestamp() ON UPDATE current_timestamp(),
+  `merek_router` varchar(20) DEFAULT NULL,
+  `keterangan_pelanggan` varchar(500) DEFAULT NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 --
@@ -930,6 +932,27 @@ INSERT INTO `riwayat_paket_samiran` (`id`, `pelanggan_id`, `id_pelanggan`, `nama
 (19, 381, 'CMN001666', 'listiyanti', 'Paket 100K', 'Paket 70K', 100000.00, 70000.00, -30000.00, 'Downgrade', '2026-11-23 16:42:15', '2026-08-01', 'Downgrade paket ke 70K (catatan billing: down 70k)', NULL, 'Sistem (Data Billing)', 'deteksi_historis', '2026-11-23 09:42:15'),
 (20, 576, 'CMN002320', 'SELAMET', 'Paket 70K', 'Paket 100K', 70000.00, 100000.00, 30000.00, 'Upgrade', '2026-11-23 16:42:15', '2026-08-01', 'Upgrade paket ke 100K (catatan billing: up 100k)', NULL, 'Sistem (Data Billing)', 'deteksi_historis', '2026-11-23 09:42:15'),
 (21, 582, 'CMN002308', 'YULIANTI', 'Paket 100K', 'Paket 70K', 100000.00, 70000.00, -30000.00, 'Downgrade', '2026-11-23 16:42:15', '2026-07-01', 'Downgrade paket ke 70K (catatan billing: DOWN 70)', NULL, 'Sistem (Data Billing)', 'deteksi_historis', '2026-11-23 09:42:15');
+
+-- --------------------------------------------------------
+
+--
+-- Struktur dari tabel `riwayat_status_pelanggan_samiran`
+--
+
+CREATE TABLE `riwayat_status_pelanggan_samiran` (
+  `id` bigint(20) UNSIGNED NOT NULL,
+  `pelanggan_id` int(10) UNSIGNED NOT NULL,
+  `id_pelanggan` varchar(60) NOT NULL DEFAULT '',
+  `nama_pelanggan` varchar(120) NOT NULL DEFAULT '',
+  `status_lama` enum('Aktif','Tidak Aktif') NOT NULL,
+  `status_baru` enum('Aktif','Tidak Aktif') NOT NULL,
+  `periode_terakhir` date DEFAULT NULL,
+  `masa_aktif_sampai` date DEFAULT NULL,
+  `sumber` enum('admin','sistem') NOT NULL DEFAULT 'admin',
+  `dicatat_oleh` varchar(100) NOT NULL DEFAULT '',
+  `catatan` text DEFAULT NULL,
+  `created_at` timestamp NOT NULL DEFAULT current_timestamp()
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- --------------------------------------------------------
 
@@ -5350,14 +5373,8 @@ CREATE TABLE `users` (
 --
 
 INSERT INTO `users` (`id`, `username`, `password`, `role`, `wilayah`) VALUES
-(6, 'adminsalam', '$2y$12$OvFsXOqZNNaFEhUq1J32/O7r74t0/LAU8RJnVhKe6dmQWfR3botVq', 'admin', 'SEMUA'),
-(7, 'superadminsalam', '$2y$12$OvFsXOqZNNaFEhUq1J32/O7r74t0/LAU8RJnVhKe6dmQWfR3botVq', 'superadmin', 'SEMUA'),
-(8, 'adminbarann', '$2y$12$OvFsXOqZNNaFEhUq1J32/O7r74t0/LAU8RJnVhKe6dmQWfR3botVq', 'admin', 'BARAN'),
-(9, 'admingunungmanuk', '$2y$12$OvFsXOqZNNaFEhUq1J32/O7r74t0/LAU8RJnVhKe6dmQWfR3botVq', 'admin', 'gunungmanuk'),
-(10, 'adminngasemayu', '$2y$12$OvFsXOqZNNaFEhUq1J32/O7r74t0/LAU8RJnVhKe6dmQWfR3botVq', 'admin', 'ngasemayu'),
-(11, 'admintrosari', '$2y$12$OvFsXOqZNNaFEhUq1J32/O7r74t0/LAU8RJnVhKe6dmQWfR3botVq', 'admin', 'trosari'),
-(12, 'adminwaduk', '$2y$12$OvFsXOqZNNaFEhUq1J32/O7r74t0/LAU8RJnVhKe6dmQWfR3botVq', 'admin', 'waduk'),
-(13, 'admin_salam', '$2y$10$GGxRmMZdN4HtrHiiY.Othulqk5di.rsi4Ym0aYz75s.SucgHR.Gie', 'admin', 'SALAM');
+(14, 'adminsamiran', '$2y$12$OvFsXOqZNNaFEhUq1J32/O7r74t0/LAU8RJnVhKe6dmQWfR3botVq', 'superadmin', 'SEMUA');
+
 
 --
 -- Indexes for dumped tables
@@ -5413,6 +5430,14 @@ ALTER TABLE `riwayat_paket_samiran`
   ADD KEY `idx_pelanggan_id` (`pelanggan_id`),
   ADD KEY `idx_tanggal_efektif` (`tanggal_efektif`),
   ADD KEY `idx_jenis_perubahan` (`jenis_perubahan`);
+
+--
+-- Indeks untuk tabel `riwayat_status_pelanggan_samiran`
+--
+ALTER TABLE `riwayat_status_pelanggan_samiran`
+  ADD PRIMARY KEY (`id`),
+  ADD KEY `idx_riwayat_status_pelanggan_waktu` (`pelanggan_id`,`created_at`),
+  ADD KEY `idx_riwayat_status_periode` (`periode_terakhir`);
 
 --
 -- Indeks untuk tabel `tagihan_samiran`
@@ -5473,6 +5498,12 @@ ALTER TABLE `riwayat_paket_samiran`
   MODIFY `id` bigint(20) UNSIGNED NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=22;
 
 --
+-- AUTO_INCREMENT untuk tabel `riwayat_status_pelanggan_samiran`
+--
+ALTER TABLE `riwayat_status_pelanggan_samiran`
+  MODIFY `id` bigint(20) UNSIGNED NOT NULL AUTO_INCREMENT;
+
+--
 -- AUTO_INCREMENT untuk tabel `tagihan_samiran`
 --
 ALTER TABLE `tagihan_samiran`
@@ -5482,7 +5513,7 @@ ALTER TABLE `tagihan_samiran`
 -- AUTO_INCREMENT untuk tabel `users`
 --
 ALTER TABLE `users`
-  MODIFY `id` int(11) NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=14;
+  MODIFY `id` int(11) NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=15;
 
 --
 -- Ketidakleluasaan untuk tabel pelimpahan (Dumped Tables)

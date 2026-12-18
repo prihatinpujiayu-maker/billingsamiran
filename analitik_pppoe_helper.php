@@ -270,7 +270,12 @@ function analitikPppoeFindBillingMatch(array $pppoeRow, array $index): ?array
 /**
  * Ringkas status tagihan per pelanggan untuk rentang analitik terpilih.
  */
-function analitikPppoeBillingSummaryByCustomer(array $records, string $periodeAkhir, ?array $range = null): array
+function analitikPppoeBillingSummaryByCustomer(
+    array $records,
+    string $periodeAkhir,
+    ?array $range = null,
+    ?array $arrearsRecords = null
+): array
 {
     $summary = [];
 
@@ -293,17 +298,30 @@ function analitikPppoeBillingSummaryByCustomer(array $records, string $periodeAk
         $summary[$id]['tagihan']++;
         if (($row['status_bayar'] ?? '') === 'Lunas') {
             $summary[$id]['lunas']++;
-            continue;
+        } else {
+            $summary[$id]['belum']++;
         }
+    }
 
-        $summary[$id]['belum']++;
-
-        // Peta membedakan "belum bayar" dan "tunggakan". Nominal tunggakan
-        // hanya bertambah jika tanggal jatuh tempo sudah tercapai pada tanggal
-        // acuan filter analitik.
+    // Tagihan di kartu tetap dibatasi rentang pilihan, sedangkan tunggakan
+    // mencakup seluruh periode sampai bulan akhir filter seperti Dashboard.
+    foreach ($arrearsRecords ?? $records as $row) {
+        $id = (int) ($row['pelanggan_id'] ?? 0);
+        if ($id <= 0) continue;
+        if (!isset($summary[$id])) {
+            $summary[$id] = [
+                'tagihan' => 0,
+                'lunas' => 0,
+                'belum' => 0,
+                'menunggak' => 0,
+                'total_tunggakan' => 0.0,
+                'periode_tertua' => null,
+                'lama_bulan' => 0,
+            ];
+        }
         if (analitikIsOverdue($row, $range)) {
             $summary[$id]['menunggak']++;
-            $summary[$id]['total_tunggakan'] += (float) ($row['nominal_tagihan'] ?? 0);
+            $summary[$id]['total_tunggakan'] += analitikSisaTagihan($row);
             $periode = (string) ($row['periode'] ?? '');
             if ($periode !== '' && ($summary[$id]['periode_tertua'] === null || strcmp($periode, $summary[$id]['periode_tertua']) < 0)) {
                 $summary[$id]['periode_tertua'] = $periode;
@@ -325,6 +343,12 @@ function analitikPppoeMapStatus(?array $billing, ?array $billSummary): array
 {
     if (!$billing) {
         return ['key' => 'unlinked', 'label' => 'Belum terhubung ke Billing'];
+    }
+    if ($billSummary && (int) ($billSummary['menunggak'] ?? 0) > 0 && (float) ($billSummary['total_tunggakan'] ?? 0) > 0) {
+        if ((int) ($billSummary['lama_bulan'] ?? 0) >= 3) {
+            return ['key' => 'critical', 'label' => 'Tunggakan 3+ bulan'];
+        }
+        return ['key' => 'warning', 'label' => 'Memiliki tunggakan'];
     }
     if (!$billSummary || (int) ($billSummary['tagihan'] ?? 0) <= 0) {
         return ['key' => 'nodata', 'label' => 'Tidak ada tagihan pada periode'];
@@ -736,7 +760,8 @@ function analitikBuildPppoeMap(mysqli $koneksi, string $awal, string $akhir, arr
     $billingIndex = analitikPppoeBuildBillingIndex($billingRows, $validPppoeIds);
     $records = analitikLoadRecords($koneksi, $awal, $akhir, $scope);
     $records = analitikApplySelectedRange($records, $range);
-    $billingSummary = analitikPppoeBillingSummaryByCustomer($records, $akhir, $range);
+    $arrearsRecords = analitikLoadOverdueRecordsAsOf($koneksi, $akhir, $scope, $range);
+    $billingSummary = analitikPppoeBillingSummaryByCustomer($records, $akhir, $range, $arrearsRecords);
 
     $points = [];
 

@@ -7,6 +7,7 @@ require_once __DIR__ . '/masa_aktif_helper.php';
 require_once __DIR__ . '/helpers_samiran.php';
 require_once __DIR__ . '/tagihan_nominal_helper.php';
 require_once __DIR__ . '/diskon_helper.php';
+require_once __DIR__ . '/riwayat_status_pelanggan_helper.php';
 
 // Salin saldo yang sudah diterima tanpa mencatat pemasukan baru.
 function salamTerapkanUangMuka(mysqli $db, int $id, string $periode): void
@@ -152,21 +153,53 @@ function salamPastikanTagihanBulanBerjalan(mysqli $koneksi, ?string $today = nul
 function salamNonaktifkanPelangganTigaPeriodeTertunggak(mysqli $koneksi): void
 {
     try {
-        $stmt = $koneksi->prepare("UPDATE pelanggan_samiran p
-            SET status_pelanggan='Tidak Aktif'
+        $koneksi->begin_transaction();
+        $stmt = $koneksi->prepare("SELECT p.* FROM pelanggan_samiran p
             WHERE p.status_pelanggan='Aktif'
               AND (SELECT COUNT(*)
                    FROM tagihan_samiran t
                    WHERE t.pelanggan_id=p.id
                      AND t.status_bayar='Belum Lunas'
-                     AND COALESCE(t.tanggal_jatuh_tempo, LAST_DAY(t.periode)) < CURDATE()) >= 3");
-        if (!$stmt) {
-            error_log('Pemeriksaan batas tunggakan gagal: ' . $koneksi->error);
-            return;
+                     AND COALESCE(t.tanggal_jatuh_tempo, LAST_DAY(t.periode)) < CURDATE()) >= 3
+            ORDER BY p.id FOR UPDATE");
+        if (!$stmt) throw new RuntimeException($koneksi->error);
+        if (!$stmt->execute()) {
+            $error = $stmt->error;
+            $stmt->close();
+            throw new RuntimeException($error);
         }
-        if (!$stmt->execute()) error_log('Pemeriksaan batas tunggakan gagal: ' . $stmt->error);
+        $result = $stmt->get_result();
+        $pelangganTerlambat = [];
+        while ($row = $result->fetch_assoc()) $pelangganTerlambat[] = $row;
         $stmt->close();
+
+        foreach ($pelangganTerlambat as $pelanggan) {
+            salamCatatRiwayatStatusPelanggan(
+                $koneksi,
+                $pelanggan,
+                'Tidak Aktif',
+                'sistem',
+                'Sistem',
+                'Dinonaktifkan otomatis karena memiliki tiga periode lewat masa aktif yang belum lunas.'
+            );
+            $update = $koneksi->prepare("UPDATE pelanggan_samiran SET status_pelanggan='Tidak Aktif'
+                WHERE id=? AND status_pelanggan='Aktif'");
+            if (!$update) throw new RuntimeException($koneksi->error);
+            $pelangganId = (int) $pelanggan['id'];
+            $update->bind_param('i', $pelangganId);
+            if (!$update->execute()) {
+                $error = $update->error;
+                $update->close();
+                throw new RuntimeException($error);
+            }
+            $update->close();
+        }
+        $koneksi->commit();
     } catch (Throwable $e) {
+        try {
+            $koneksi->rollback();
+        } catch (Throwable $ignored) {
+        }
         error_log('Pemeriksaan batas tunggakan gagal: ' . $e->getMessage());
     }
 }

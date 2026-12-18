@@ -489,6 +489,42 @@ body.mode-biaya-instalasi #biaya-instalasi {
         .badge:hover { transform: translateY(-2px); box-shadow: 0 4px 8px rgba(0,0,0,0.1); }
         .badge-success { background: var(--success); }
         .badge-danger { background: var(--danger); }
+        #table-container .status-cell { display: flex; align-items: center; justify-content: center; gap: 4px; white-space: nowrap; }
+        #table-container .status-history-button { border: 0; background: transparent; color: #64748b; padding: 5px; border-radius: 5px; cursor: pointer; }
+        #table-container .status-history-button:hover { color: var(--primary); background: #eaf4fc; }
+        .status-history-popup { width: min(620px, calc(100vw - 28px)) !important; padding: 22px !important; border-radius: 14px !important; }
+        .status-history-popup .swal2-title { padding: 0 8px; font-size: 20px; }
+        .status-history-popup .swal2-html-container { margin: 16px 0 0 !important; text-align: left; overflow: hidden !important; }
+        .status-history-summary { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; padding: 12px; margin-bottom: 16px; border: 1px solid #e2e8f0; border-radius: 10px; background: #f7f9fc; }
+        .status-history-summary-item { min-width: 0; }
+        .status-history-summary-label { display: block; margin-bottom: 3px; color: #64748b; font-size: 12px; }
+        .status-history-summary-value { display: block; color: #243b53; font-size: 14px; font-weight: 700; overflow-wrap: anywhere; }
+        .status-history-scroll { max-height: min(52vh, 430px); overflow-y: auto; padding-right: 5px; scrollbar-width: thin; scrollbar-color: #b8c6d5 #eef3f7; }
+        .status-history-section + .status-history-section { margin-top: 18px; }
+        .status-history-section-title { margin: 0 0 7px; color: #334e68; font-size: 14px; font-weight: 700; }
+        .status-history-section-note { margin: -2px 0 8px; color: #64748b; font-size: 12px; line-height: 1.45; }
+        .status-history-period-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 12px; padding: 10px 2px; border-bottom: 1px solid #e7edf3; }
+        .status-history-period-main { min-width: 0; }
+        .status-history-period-name { display: block; margin-bottom: 3px; color: #243b53; font-weight: 700; }
+        .status-history-period-date { display: block; color: #64748b; font-size: 13px; }
+        .status-history-period-payment { display: block; margin-top: 4px; color: #526579; font-size: 12px; line-height: 1.45; }
+        .status-history-period-paid-date { display: block; margin-top: 2px; color: #64748b; font-size: 12px; line-height: 1.4; }
+        .status-history-period-result { display: flex; align-items: center; gap: 9px; white-space: nowrap; }
+        .status-history-payment { display: inline-flex; align-items: center; min-height: 24px; padding: 3px 8px; border-radius: 999px; font-size: 11px; font-weight: 700; }
+        .status-history-payment.is-paid { color: #16834b; background: #e7f7ef; }
+        .status-history-payment.is-unpaid { color: #b54736; background: #fff0ed; }
+        .status-history-period-amount { color: #243b53; font-weight: 700; }
+        .status-history-change { padding: 10px 0 10px 12px; border-left: 2px solid #d5e0ea; }
+        .status-history-change + .status-history-change { margin-top: 3px; }
+        .status-history-change-title { color: #243b53; font-weight: 700; }
+        .status-history-change-meta, .status-history-change-detail { margin-top: 3px; color: #64748b; font-size: 13px; line-height: 1.5; }
+        .status-history-empty { padding: 10px 0; color: #64748b; font-size: 13px; }
+        @media (max-width: 540px) {
+            .status-history-popup { padding: 18px 14px !important; }
+            .status-history-summary { grid-template-columns: 1fr 1fr; }
+            .status-history-period-row { grid-template-columns: minmax(0, 1fr); gap: 7px; }
+            .status-history-period-result { justify-content: space-between; }
+        }
     .action-btn { padding: 8px 12px; border: none; border-radius: 6px; cursor: pointer; font-weight: 600; display: inline-flex; align-items: center; gap: 8px; transition: all 140ms ease; color: #fff; text-decoration: none; margin: 6px 4px; }
     .action-btn:hover { transform: translateY(-2px); box-shadow: 0 8px 20px rgba(0,0,0,0.1); }
     .btn-tagihan { background: var(--success); }
@@ -4203,6 +4239,81 @@ window.pulihkanBiayaInstalasi = async function(id) {
             });
         }
 
+        function escapeStatusHistoryHtml(value) {
+            return String(value ?? '').replace(/[&<>"']/g, character => ({
+                '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#039;'
+            })[character]);
+        }
+
+        function formatStatusHistoryDate(value, monthOnly = false) {
+            if (!value) return '-';
+            const parts = String(value).slice(0, 10).split('-').map(Number);
+            if (parts.length !== 3 || parts.some(part => !Number.isFinite(part) || part <= 0)) return '-';
+            return new Date(parts[0], parts[1] - 1, parts[2]).toLocaleDateString('id-ID', monthOnly
+                ? { month: 'long', year: 'numeric' }
+                : { day: 'numeric', month: 'long', year: 'numeric' });
+        }
+
+        function formatStatusHistoryDateTime(value) {
+            if (!value) return 'Belum tercatat';
+            const date = new Date(String(value).replace(' ', 'T'));
+            return Number.isNaN(date.getTime()) ? 'Belum tercatat'
+                : date.toLocaleString('id-ID', { dateStyle: 'long', timeStyle: 'short' });
+        }
+
+        function lihatRiwayatStatusPelanggan(id) {
+            fetch(`riwayat_status_pelanggan_samiran.php?pelanggan_id=${encodeURIComponent(id)}`, { cache: 'no-store' })
+                .then(response => response.json())
+                .then(data => {
+                    if (!data.success) {
+                        Swal.fire('Riwayat belum tersedia', data.message || 'Data riwayat belum dapat dimuat.', 'info');
+                        return;
+                    }
+                    const pelanggan = data.pelanggan || {};
+                    const riwayat = Array.isArray(data.riwayat) ? data.riwayat : [];
+                    const periodeRiwayat = Array.isArray(data.periode_riwayat) ? data.periode_riwayat : [];
+                    const terbaru = [...riwayat].reverse();
+                    const terakhirAktif = terbaru.find(item => item.status_baru === 'Aktif');
+                    const terakhirNonaktif = terbaru.find(item => item.status_baru === 'Tidak Aktif');
+                    const ringkasan = `<div class="status-history-summary">
+                        <div class="status-history-summary-item"><span class="status-history-summary-label">Status saat ini</span><span class="status-history-summary-value">${escapeStatusHistoryHtml(pelanggan.status_pelanggan || '-')}</span></div>
+                        <div class="status-history-summary-item"><span class="status-history-summary-label">Terakhir aktif</span><span class="status-history-summary-value">${escapeStatusHistoryHtml(formatStatusHistoryDateTime(terakhirAktif?.created_at))}</span></div>
+                        <div class="status-history-summary-item"><span class="status-history-summary-label">Terakhir nonaktif</span><span class="status-history-summary-value">${escapeStatusHistoryHtml(formatStatusHistoryDateTime(terakhirNonaktif?.created_at))}</span></div>
+                        <div class="status-history-summary-item"><span class="status-history-summary-label">Periode terakhir</span><span class="status-history-summary-value">${escapeStatusHistoryHtml(formatStatusHistoryDate(pelanggan.periode_terakhir, true))}</span></div>
+                        <div class="status-history-summary-item"><span class="status-history-summary-label">Aktif sampai</span><span class="status-history-summary-value">${escapeStatusHistoryHtml(formatStatusHistoryDate(pelanggan.masa_aktif_sampai))}</span></div>
+                    </div>`;
+                    const formatRupiah = value => `Rp${new Intl.NumberFormat('id-ID').format(Math.max(0, Number(value) || 0))}`;
+                    const daftarPeriode = periodeRiwayat.length ? periodeRiwayat.map(item => {
+                        const nominal = Math.max(0, Number(item.nominal_tagihan || 0));
+                        const dibayar = Math.max(0, Number(item.nominal_dibayar || 0));
+                        const sisa = Math.max(0, nominal - dibayar);
+                        const statusLunas = item.status_bayar === 'Lunas';
+                        const pembayaranTerakhir = item.tanggal_bayar
+                            ? `Pembayaran terakhir ${formatStatusHistoryDate(item.tanggal_bayar)}`
+                            : 'Belum ada pembayaran tercatat';
+                        return `<div class="status-history-period-row"><div class="status-history-period-main">
+                            <span class="status-history-period-name">${escapeStatusHistoryHtml(formatStatusHistoryDate(item.periode, true))}</span>
+                            <span class="status-history-period-date">Aktif sampai ${escapeStatusHistoryHtml(formatStatusHistoryDate(item.tanggal_jatuh_tempo))}</span>
+                            <span class="status-history-period-payment">Total dibayar ${escapeStatusHistoryHtml(formatRupiah(dibayar))} · Sisa ${escapeStatusHistoryHtml(formatRupiah(sisa))}</span>
+                            <span class="status-history-period-paid-date">${escapeStatusHistoryHtml(pembayaranTerakhir)}</span></div>
+                            <div class="status-history-period-result"><span class="status-history-payment ${statusLunas ? 'is-paid' : 'is-unpaid'}">${escapeStatusHistoryHtml(item.status_bayar || '-')}</span>
+                            <span class="status-history-period-amount">Tagihan ${escapeStatusHistoryHtml(formatRupiah(nominal))}</span></div></div>`;
+                    }).join('') : '<div class="status-history-empty">Belum ada periode yang diarsipkan.</div>';
+                    const daftarStatus = riwayat.length ? riwayat.map(item => {
+                        const catatan = item.catatan ? `<div class="status-history-change-detail">${escapeStatusHistoryHtml(item.catatan)}</div>` : '';
+                        return `<div class="status-history-change"><div class="status-history-change-title">${escapeStatusHistoryHtml(item.status_lama)} menjadi ${escapeStatusHistoryHtml(item.status_baru)}</div>
+                            <div class="status-history-change-meta">${escapeStatusHistoryHtml(formatStatusHistoryDateTime(item.created_at))} · ${escapeStatusHistoryHtml(item.dicatat_oleh || item.sumber || '-')}</div>
+                            <div class="status-history-change-detail">Periode ${escapeStatusHistoryHtml(formatStatusHistoryDate(item.periode_terakhir, true))} · Aktif sampai ${escapeStatusHistoryHtml(formatStatusHistoryDate(item.masa_aktif_sampai))}</div>${catatan}</div>`;
+                    }).join('') : '<div class="status-history-empty">Belum ada catatan perubahan status untuk pelanggan ini.</div>';
+                    Swal.fire({
+                        title: `${escapeStatusHistoryHtml(pelanggan.nama || 'Riwayat Status')} · ${escapeStatusHistoryHtml(pelanggan.id_pelanggan || '')}`,
+                        html: `${ringkasan}<div class="status-history-scroll"><section class="status-history-section"><h4 class="status-history-section-title">Riwayat Tagihan dan Pembayaran</h4>${daftarPeriode}</section><section class="status-history-section"><h4 class="status-history-section-title">Riwayat Status Aktif/Nonaktif</h4>${daftarStatus}</section></div>`,
+                        width: 'min(620px, calc(100vw - 28px))', customClass: { popup: 'status-history-popup' }, confirmButtonText: 'Tutup'
+                    });
+                })
+                .catch(() => Swal.fire('Gagal memuat riwayat', 'Periksa koneksi lalu coba lagi.', 'error'));
+        }
+
         function renderPagination(totalPages, currentPage) {
             const paginationDiv = document.getElementById('pagination');
             paginationDiv.innerHTML = '';
@@ -4342,9 +4453,11 @@ window.pulihkanBiayaInstalasi = async function(id) {
             if (currentPeriode.startsWith('2025-')) {
                 document.getElementById('label-lunas-periode').parentElement.parentElement.title = 'Lunas Sisa Tagihan 2025';
                 document.getElementById('label-belum-lunas-periode').parentElement.parentElement.title = 'Belum Bayar Sisa Tagihan 2025';
+                document.querySelector('.stat-card[data-filter="kurang bayar"]').title = 'Kurang Bayar Sisa Tagihan 2025';
             } else {
                 document.getElementById('label-lunas-periode').parentElement.parentElement.title = `Lunas ${periodeLabelDashboard(currentPeriode)}`;
                 document.getElementById('label-belum-lunas-periode').parentElement.parentElement.title = `Belum Bayar ${periodeLabelDashboard(currentPeriode)}`;
+                document.querySelector('.stat-card[data-filter="kurang bayar"]').title = `Kurang Bayar ${periodeLabelDashboard(currentPeriode)}`;
             }
             if (reload) {
                 if (arrearsTarget) arrearsTarget.history = 0;

@@ -309,32 +309,7 @@ function analitikTanggalAcuanTunggakan(?array $range = null): string
  */
 function analitikIsOverdue(array $row, ?array $range = null): bool
 {
-    if (($row['status_bayar'] ?? '') === 'Lunas') return false;
-
-    $dueRaw = trim((string) ($row['tanggal_jatuh_tempo'] ?? ''));
-
-    // Fallback aman untuk data lama yang belum memiliki tanggal jatuh tempo:
-    // gunakan hari terakhir dari periode tagihannya. Ini hanya dipakai untuk
-    // membaca analitik; database tidak diubah dari fungsi ini.
-    if ($dueRaw === '' || $dueRaw === '0000-00-00' || $dueRaw === '0000-00-00 00:00:00') {
-        $periodeRaw = trim((string) ($row['periode_tanggal'] ?? $row['periode'] ?? ''));
-        if (preg_match('/^(\d{4})-(\d{2})/', $periodeRaw, $m)) {
-            $periodeDate = DateTimeImmutable::createFromFormat('!Y-m-d', $m[1] . '-' . $m[2] . '-01');
-            if ($periodeDate !== false) {
-                $dueRaw = $periodeDate->modify('last day of this month')->format('Y-m-d');
-            }
-        }
-    }
-
-    if ($dueRaw === '') return false;
-
-    $dueTs = strtotime($dueRaw);
-    if ($dueTs === false) return false;
-
-    $due = date('Y-m-d', $dueTs);
-    if ($due === '0000-00-00') return false;
-
-    return strcmp($due, analitikTanggalAcuanTunggakan($range)) <= 0;
+    return analitikSisaTagihan($row) > 0.0001;
 }
 
 function analitikFilterOverdueRecords(array $records, ?array $range = null): array
@@ -404,8 +379,8 @@ function analitikEarliestBillingPeriod(mysqli $koneksi, array $scope, string $fa
 
 function analitikLabelBayar(array $row): string
 {
-    if ($row['status_bayar'] === 'Lunas') return 'Lunas';
-    return $row['nominal_dibayar'] > 0 ? 'Kurang Bayar' : 'Belum Bayar';
+    if (($row['status_bayar'] ?? '') === 'Lunas') return 'Lunas';
+    return (float) ($row['nominal_dibayar'] ?? 0) > 0 ? 'Kurang Bayar' : 'Belum Bayar';
 }
 
 // Saldo memakai semua penerimaan sampai akhir rentang. Pemasukan hanya yang di dalam rentang.
@@ -501,22 +476,16 @@ function analitikLoadOverdueRecordsAsOf(
     array $scope,
     ?array $range = null
 ): array {
-    $cutoff = analitikTanggalAcuanTunggakan($range);
-    $cutoffPeriod = substr($cutoff, 0, 7);
+    $cutoffPeriod = trim($periodeAkhir);
     if (!preg_match('/^\\d{4}-\\d{2}$/', $cutoffPeriod)) {
         $cutoffPeriod = $periodeAkhir;
     }
 
-    $earliest = trim((string) ($range['awal'] ?? $cutoffPeriod));
-    if (!preg_match('/^\d{4}-(0[1-9]|1[0-2])$/', $earliest)) {
-        $earliest = $cutoffPeriod;
-    }
+    $earliest = analitikEarliestBillingPeriod($koneksi, $scope, $cutoffPeriod);
     if (strcmp($earliest, $cutoffPeriod) > 0) return [];
 
     $records = analitikLoadRecords($koneksi, $earliest, $cutoffPeriod, $scope);
-    $records = analitikApplyArrearsCutoffState($records, $range);
-
-    return analitikFilterOverdueRecords($records, $range);
+    return analitikFilterOverdueRecords($records);
 }
 
 /**
@@ -711,6 +680,7 @@ function analitikLoadRecords(mysqli $koneksi, string $awal, string $akhir, array
         $row['pelanggan_id'] = (int) ($row['pelanggan_id'] ?? 0);
         $row['nominal_tagihan'] = (float) ($row['nominal_tagihan'] ?? 0);
         $row['nominal_dibayar'] = (float) ($row['nominal_dibayar'] ?? 0);
+        $row['status_bayar'] = analitikSisaTagihan($row) <= 0.0001 ? 'Lunas' : 'Belum Lunas';
         $row['wilayah'] = analitikWilayahDariAlamat(
             $row['wilayah'] ?? '',
             $row['kode_pelanggan'] ?? ''
