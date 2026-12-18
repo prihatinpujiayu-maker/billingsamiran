@@ -4429,9 +4429,11 @@ window.pulihkanBiayaInstalasi = async function(id) {
             if (currentPeriode.startsWith('2025-')) {
                 document.getElementById('label-lunas-periode').parentElement.parentElement.title = 'Lunas Sisa Tagihan 2025';
                 document.getElementById('label-belum-lunas-periode').parentElement.parentElement.title = 'Belum Bayar Sisa Tagihan 2025';
+                document.querySelector('.stat-card[data-filter="kurang bayar"]').title = 'Kurang Bayar Sisa Tagihan 2025';
             } else {
                 document.getElementById('label-lunas-periode').parentElement.parentElement.title = `Lunas ${periodeLabelDashboard(currentPeriode)}`;
                 document.getElementById('label-belum-lunas-periode').parentElement.parentElement.title = `Belum Bayar ${periodeLabelDashboard(currentPeriode)}`;
+                document.querySelector('.stat-card[data-filter="kurang bayar"]').title = `Kurang Bayar ${periodeLabelDashboard(currentPeriode)}`;
             }
             if (reload) {
                 if (arrearsTarget) arrearsTarget.history = 0;

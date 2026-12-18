@@ -156,6 +156,26 @@ function salamHitungTagihanSetelahDiskon(?array $diskon, float $tagihanNormal): 
     return round(max(0, $tarifNormalDiskon - $nominalDiskon), 2);
 }
 
+/**
+ * Ekspresi SQL untuk memperoleh nilai tagihan bersih pada periode tertentu.
+ * Ini dipakai ketika status/filter harus dihitung di SQL, supaya hasilnya sama
+ * dengan nilai yang ditampilkan setelah diskon diterapkan di PHP.
+ * Pemanggil harus memastikan tabel diskon_pelanggan_samiran tersedia.
+ */
+function salamSqlTagihanSetelahDiskon(string $nominalSql, string $pelangganIdSql, string $periodeSql): string
+{
+    $alias = 'dps_status';
+    return "COALESCE((
+        SELECT GREATEST(0, COALESCE(NULLIF({$alias}.tarif_normal, 0), {$nominalSql}) - {$alias}.nominal_diskon)
+        FROM diskon_pelanggan_samiran {$alias}
+        WHERE {$alias}.pelanggan_id = {$pelangganIdSql}
+          AND {$alias}.periode = DATE_FORMAT({$periodeSql}, '%Y-%m')
+          AND {$alias}.nominal_diskon > 0
+        ORDER BY {$alias}.id DESC
+        LIMIT 1
+    ), {$nominalSql})";
+}
+
 /** Ambil rincian diskon untuk satu pelanggan dan periode tagihan. */
 function salamGetDiskonTagihanPeriode(mysqli $koneksi, int $pelangganId, string $periodeYm): ?array
 {
