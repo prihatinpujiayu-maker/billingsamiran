@@ -31,18 +31,22 @@ try {
         exit;
     }
 
-    $stmt = $koneksi->prepare("SELECT status_lama, status_baru, periode_terakhir,
-            masa_aktif_sampai, sumber, dicatat_oleh, catatan, created_at
-        FROM riwayat_status_pelanggan_samiran
-        WHERE pelanggan_id=? ORDER BY created_at DESC, id DESC LIMIT 50");
-    if (!$stmt) throw new RuntimeException($koneksi->error);
-    $stmt->bind_param('i', $pelangganId);
-    if (!$stmt->execute()) throw new RuntimeException($stmt->error);
-    $result = $stmt->get_result();
     $riwayat = [];
-    while ($row = $result->fetch_assoc()) $riwayat[] = $row;
-    $stmt->close();
-    $riwayat = array_reverse($riwayat);
+    $statusTersedia = $koneksi->query("SELECT 1 FROM information_schema.tables
+        WHERE table_schema = DATABASE() AND table_name = 'riwayat_status_pelanggan_samiran'")->num_rows > 0;
+    if ($statusTersedia) {
+        $stmt = $koneksi->prepare("SELECT status_lama, status_baru, periode_terakhir,
+                masa_aktif_sampai, sumber, dicatat_oleh, catatan, created_at
+            FROM riwayat_status_pelanggan_samiran
+            WHERE pelanggan_id=? ORDER BY created_at DESC, id DESC LIMIT 50");
+        if (!$stmt) throw new RuntimeException($koneksi->error);
+        $stmt->bind_param('i', $pelangganId);
+        if (!$stmt->execute()) throw new RuntimeException($stmt->error);
+        $result = $stmt->get_result();
+        while ($row = $result->fetch_assoc()) $riwayat[] = $row;
+        $stmt->close();
+        $riwayat = array_reverse($riwayat);
+    }
 
     $scopeHistory = salamScopeCondition($koneksi, 't.alamat_snapshot');
     $scopeCurrent = salamScopeCondition($koneksi, 'p.alamat');
@@ -88,13 +92,14 @@ try {
             'periode_terakhir' => !empty($pelanggan['waktu']) ? substr((string) $pelanggan['waktu'], 0, 7) . '-01' : null,
             'masa_aktif_sampai' => $pelanggan['langganan_selesai'] ?: null,
         ],
+        'status_tersedia' => $statusTersedia,
         'riwayat' => $riwayat,
         'periode_riwayat' => $periodeRiwayat,
     ], JSON_UNESCAPED_UNICODE);
 } catch (Throwable $e) {
     error_log('Gagal mengambil riwayat status pelanggan: ' . $e->getMessage());
     http_response_code(500);
-    echo json_encode(['success' => false, 'message' => 'Riwayat belum tersedia. Pastikan migrasi riwayat status pelanggan sudah dijalankan.']);
+    echo json_encode(['success' => false, 'message' => 'Data riwayat pelanggan gagal dimuat.']);
 }
 
 $koneksi->close();

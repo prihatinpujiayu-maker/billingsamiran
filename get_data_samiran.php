@@ -331,7 +331,6 @@ ob_start();
             return salamPeriodeYm((string) ($item['periode'] ?? ''), $rowPeriode) <= $rowPeriode;
         })
     ));
-    $belumLunasKeseluruhan = $sisaKeseluruhanSampaiPeriode > 0.0001;
     $nominalPeriodeIni = (float) $row['tagihan'];
     $tunggakanGabungan = $tunggakanSebelumnya;
     if ($isCurrentUnpaid) {
@@ -353,11 +352,11 @@ ob_start();
 <tr>
 <td><?= $no++; ?></td>
 <td><span class="id-pill"><?= esc($row['id_pelanggan'] ?: '-'); ?></span></td>
-<td><div class="name-cell"><?= esc($row['nama']); ?></div><small class="muted"><?= esc($row['nomor_pelanggan'] ?: '-'); ?></small></td>
+<td><div class="name-cell"><button type="button" class="customer-history" onclick="lihatRiwayatStatusPelanggan(<?= $pelangganId; ?>)" title="Lihat periode terakhir dan riwayat masa aktif" aria-label="Lihat riwayat status <?= esc($row['nama']); ?>"><?= esc($row['nama']); ?></button></div><small class="muted"><?= esc($row['nomor_pelanggan'] ?: '-'); ?></small></td>
 <td><?= esc(salamNamaWilayahTampilan($alamatPelanggan['alamat'] ?: '-')); ?></td>
 <td class="address-detail"><?= esc($alamatPelanggan['detail_alamat'] ?: '-'); ?></td>
 <td><?= esc($row['tanggal_pasang'] ?: '-'); ?></td>
-<td><div class="status-cell"><button type="button" class="badge <?= $statusPelanggan === 'Aktif' ? 'badge-success' : 'badge-danger'; ?>" onclick="updateStatusPelanggan(<?= $pelangganId; ?>, '<?= $statusPelanggan; ?>')" title="Klik untuk mengubah status pelanggan" style="border:0;cursor:pointer;"><?= esc($statusPelanggan); ?></button><button type="button" class="status-history-button" onclick="lihatRiwayatStatusPelanggan(<?= $pelangganId; ?>)" title="Lihat periode terakhir dan riwayat masa aktif" aria-label="Lihat riwayat status"><i class="fas fa-clock-rotate-left" aria-hidden="true"></i></button></div></td>
+<td><div class="status-cell"><button type="button" class="badge <?= $statusPelanggan === 'Aktif' ? 'badge-success' : 'badge-danger'; ?>" onclick="updateStatusPelanggan(<?= $pelangganId; ?>, '<?= $statusPelanggan; ?>')" title="Klik untuk mengubah status pelanggan" style="border:0;cursor:pointer;"><?= esc($statusPelanggan); ?></button></div></td>
 <td>
     <div class="paket-cell">
         <span class="paket-name"><?= esc($displayPaket); ?></span>
@@ -449,7 +448,19 @@ ob_start();
 
 <td>
 <?php if ($statusBayar !== 'Lunas' && !$isCurrentUnpaid): ?>
-    <span class="badge" style="cursor:default">Tanpa tagihan</span>
+    <?php
+    $alasanTagihan = $row['sumber_data'] === 'tanpa_tagihan'
+        ? 'Periode ini: Tidak tercatat'
+        : 'Tagihan periode ini: Rp0';
+    $alasanTagihan .= "\nLayanan: " . $statusPelanggan;
+    $alasanTagihan .= "\nTunggakan lama: " . ($jumlahTunggakanSebelumnya > 0
+        ? salamRupiah($totalTunggakanSebelumnya) . ' (' . $jumlahTunggakanSebelumnya . ' periode)'
+        : 'Tidak ada');
+    ?>
+    <button type="button" class="badge badge-no-bill"
+        title="Lihat alasan dan tunggakan sebelumnya"
+        data-reason="<?= esc($alasanTagihan) ?>"
+        onclick="Swal.fire({title:'Tanpa tagihan', text:this.dataset.reason, didOpen: () => Swal.getHtmlContainer().style.whiteSpace='pre-line', confirmButtonText:'Tutup'})">Tanpa tagihan <i class="fas fa-info-circle" aria-hidden="true"></i></button>
 <?php else:
     $lunas = $statusBayar === 'Lunas';
     $warna = $lunas ? 'badge-success' : ($partial ? 'badge-partial' : 'badge-danger');
@@ -457,11 +468,6 @@ ob_start();
     <button type="button" class="badge status-billing <?= $warna ?>"
         title="<?= $lunas ? 'Lihat atau batalkan pembayaran' : 'Masukkan nominal yang diterima' ?>"
         onclick="<?= $lunas ? 'detailPembayaran' : 'inputPembayaran' ?>(<?= esc($args) ?>)"><?= $label ?></button>
-<?php endif; ?>
-<?php if ($belumLunasKeseluruhan): ?>
-    <small style="display:block;margin:4px auto 0;max-width:130px;color:#b45309;font-size:10px;line-height:1.25;">
-        Belum lunas keseluruhan
-    </small>
 <?php endif; ?>
 </td>
 <td class="actions-cell"><div class="action-row">

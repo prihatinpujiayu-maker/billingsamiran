@@ -190,8 +190,16 @@ function salamPathFileQrCodePembayaran(array $config): string
 function salamUrlFileQrCodePembayaran(array $config): string
 {
     $path = salamPathFileQrCodePembayaran($config);
+    if ($path === '') return '';
+    // Gunakan alamat publik aplikasi saat dashboard dibuka lewat jaringan lokal.
+    $base = rtrim(trim((string) getenv('BILLING_SAMIRAN_PUBLIC_URL')), '/');
+    if ($base !== '') {
+        if (!filter_var($base, FILTER_VALIDATE_URL) || !str_starts_with($base, 'https://')
+            || strpbrk($base, '?#@') !== false) return '';
+        return $base . '/uploads/qris/' . rawurlencode(basename($path));
+    }
     $host = trim((string) ($_SERVER['HTTP_HOST'] ?? ''));
-    if ($path === '' || preg_match('/\A[a-z0-9.-]+(?::\d{1,5})?\z/i', $host) !== 1) {
+    if (preg_match('/\A[a-z0-9.-]+(?::\d{1,5})?\z/i', $host) !== 1) {
         return '';
     }
 

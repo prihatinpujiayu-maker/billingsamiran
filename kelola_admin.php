@@ -354,6 +354,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $uploadQrisBaru = '';
         $uploadQris = $_FILES['qris_image'] ?? null;
         if (is_array($uploadQris) && (int) ($uploadQris['error'] ?? UPLOAD_ERR_NO_FILE) !== UPLOAD_ERR_NO_FILE) {
+            if (!$qrisDipilih) {
+                kelolaSetFlash('error', 'Pilih metode QRIS sebelum mengunggah gambar.');
+                kelolaRedirect('#config-wilayah');
+            }
             try {
                 $uploadQrisBaru = kelolaSimpanUploadQris($uploadQris);
                 $namaQrisBaru = $uploadQrisBaru;
@@ -1144,6 +1148,31 @@ $editWilayahTetap = $editAdmin && ($editAdmin['role'] === 'superadmin' || salamI
             }
         }
 
+        #config-wilayah [hidden] { display:none !important; }
+        #config-wilayah .config-block { padding:clamp(12px,2vw,20px); }
+        #config-wilayah .config-block-head { gap:10px; margin-bottom:12px; }
+        #config-wilayah .config-block h4 i { color:var(--primary-dark); margin-right:6px; }
+        #config-wilayah .config-two-column { align-items:start; }
+        #config-wilayah .config-two-column > *, #config-wilayah .payment-grid > * { min-width:0; }
+        .wa-panel { --accent:#17689e; --tint:#eef7ff; padding:14px; border-radius:12px; background:var(--tint); border-top:3px solid var(--accent); }
+        .wa-panel.receipt { --accent:#087457; --tint:#ecfaf4; }
+        .wa-panel label, .wa-panel h5 { display:block; margin:0; color:var(--accent); font-size:15px; font-weight:700; }
+        .wa-panel i { margin-right:6px; }
+        #config-wilayah .wa-panel p { color:#485e72; font-size:13px; margin:5px 0 10px; }
+        .wa-panel textarea { display:block; width:100%; font:inherit; font-size:14px; line-height:1.5; padding:10px; }
+        .wa-panel .hint { display:block; margin-top:8px; line-height:1.5; }
+        .wa-panel .preview { max-height:390px; overflow:auto; overflow-wrap:anywhere; background:white; color:#21374b; border:1px solid var(--border); padding:12px; line-height:1.5; }
+        #config-wilayah .qris-preview-wrap { flex-wrap:wrap; }
+        #config-wilayah .qris-preview-wrap a { overflow-wrap:anywhere; color:var(--primary-dark); }
+        #config-wilayah .qris-state { background:#eaf3ff; color:#155784; padding:9px 12px; border-radius:8px; font-size:13px; line-height:1.5; }
+        #config-wilayah .qris-warning { background:#fff4da; color:#844609; padding:10px; border-radius:8px; font-size:13px; margin-top:10px; }
+        #config-wilayah .payment-row[data-method-kind="qris"] .payment-grid { grid-template-columns:minmax(0,1fr); }
+        #config-wilayah input[type=file] { max-width:100%; min-width:0; }
+        @media(max-width:600px) {
+            #config-wilayah .section-body { padding:10px; }
+            #config-wilayah .config-two-column { grid-template-columns:minmax(0,1fr); gap:12px; }
+            .wa-panel { padding:10px; }
+        }
     </style>
 </head>
 <body>
@@ -1185,24 +1214,28 @@ $editWilayahTetap = $editAdmin && ($editAdmin['role'] === 'superadmin' || salamI
                 </div>
             </div>
             <div class="section-body">
-                <form method="post" enctype="multipart/form-data" autocomplete="off">
+                <form id="billing-settings" method="post" enctype="multipart/form-data" autocomplete="off">
                     <input type="hidden" name="csrf_token" value="<?= kelolaEsc($csrfToken); ?>">
                     <input type="hidden" name="action" value="save_config">
 
                     <div class="config-block">
                         <div class="config-block-head">
-                            <div class="config-block-title"><h4>Template Pesan WhatsApp</h4></div>
+                            <div><h4><i class="fab fa-whatsapp"></i>Pesan WhatsApp</h4>
+                                <p>{nama} dan {layanan} diisi otomatis. Kosongkan teks untuk memakai pesan bawaan.</p></div>
+                            <a class="btn btn-muted" href="#wa-preview">Lihat pratinjau</a>
                         </div>
                         <div class="config-two-column">
-                            <div class="field">
-                                <label for="teks_tagihan">Teks Tagihan</label>
+                            <div class="wa-panel">
+                                <label for="teks_tagihan"><i class="fas fa-file-invoice-dollar"></i>Tagihan</label>
+                                <p>Untuk pelanggan yang belum melunasi tagihan.</p>
                                 <textarea id="teks_tagihan" name="teks_tagihan" rows="9" maxlength="2000" aria-describedby="hint-teks-tagihan"><?= kelolaEsc(salamTemplatePesanBilling('teks_tagihan', $selectedConfig)); ?></textarea>
-                                <span class="hint" id="hint-teks-tagihan"><?= kelolaEsc('{nama}, {layanan}, {rincian}, dan {pembayaran} diisi otomatis. Kosongkan untuk kembali ke bawaan.'); ?></span>
+                                <span class="hint" id="hint-teks-tagihan">Wajib ada <b>{rincian} dan {pembayaran}</b>.</span>
                             </div>
-                            <div class="field">
-                                <label for="teks_resi">Teks Resi Pembayaran</label>
+                            <div class="wa-panel receipt">
+                                <label for="teks_resi"><i class="fas fa-receipt"></i>Resi pembayaran</label>
+                                <p>Bukti pembayaran penuh atau cicilan.</p>
                                 <textarea id="teks_resi" name="teks_resi" rows="9" maxlength="2000" aria-describedby="hint-teks-resi"><?= kelolaEsc(salamTemplatePesanBilling('teks_resi', $selectedConfig)); ?></textarea>
-                                <span class="hint" id="hint-teks-resi"><?= kelolaEsc('{nama}, {layanan}, dan {rincian} diisi otomatis. Kosongkan untuk kembali ke bawaan.'); ?></span>
+                                <span class="hint" id="hint-teks-resi">Wajib ada <b>{rincian}</b>.</span>
                             </div>
                         </div>
                     </div>
@@ -1211,7 +1244,7 @@ $editWilayahTetap = $editAdmin && ($editAdmin['role'] === 'superadmin' || salamI
                         <div class="config-block-head">
                             <div class="config-block-title">
                                 <div>
-                                    <h4>Metode Pembayaran</h4>
+                                    <h4><i class="fas fa-wallet"></i>Metode Pembayaran</h4>
 
                                 </div>
                             </div>
@@ -1259,42 +1292,42 @@ $editWilayahTetap = $editAdmin && ($editAdmin['role'] === 'superadmin' || salamI
                                             <input name="metode_atas_nama[]" type="text" maxlength="150" placeholder="Nama pemilik" value="<?= kelolaEsc($metode['atas_nama'] ?? ''); ?>">
                                         </div>
                                     </div>
-                                    <p class="payment-method-note" data-qris-note <?= $isQris ? '' : 'hidden'; ?>>Kode QRIS diambil dari gambar yang diunggah pada bagian Kode QRIS di bawah.</p>
+                                    <p class="payment-method-note" data-qris-note <?= $isQris ? '' : 'hidden'; ?>><a href="#qris-settings">Kelola gambar</a></p>
                                 </div>
                             <?php endforeach; ?>
                         </div>
 
                     </div>
 
-                    <div class="config-block">
+                    <div class="config-block" id="qris-settings" <?= $qrisDipilihDiConfig ? '' : 'hidden'; ?>>
                         <div class="config-block-head">
-                            <div class="config-block-title">
-                                <div>
-                                    <h4>Kode QRIS</h4>
-                                    <p><?= $qrisAktif ? 'QRIS sudah aktif.' : 'QRIS belum aktif. Pilih QRIS pada Jenis Pembayaran di atas dan unggah gambarnya untuk menggunakannya.'; ?> Gambar kode disertakan sebagai tautan pada pesan tagihan jika QRIS aktif.</p>
+                            <h4><i class="fas fa-qrcode"></i>QRIS</h4>
+                        </div>
+                        <div class="qris-state" id="qris-state" role="status"><?= $qrisAktif ? 'Metode QRIS tersimpan.' : 'QRIS belum aktif.' ?></div>
+                        <div id="qris-fields">
+                            <div class="field" style="margin-top:12px">
+                                <label for="qris_image">Gambar QRIS</label>
+                                <input id="qris_image" name="qris_image" type="file" accept="image/png,image/jpeg,image/webp">
+                                <span class="hint">PNG, JPG, WebP (maks. 5 MB)</span>
+                            </div>
+                            <div class="qris-preview-wrap" id="qr-image-wrap" <?= $qrisImageName ? '' : 'hidden'; ?>>
+                                <a id="qr-open" target="_blank" rel="noopener" href="<?= kelolaEsc(salamUrlFileQrCodePembayaran($selectedConfig)) ?>">
+                                    <img id="qr-image" class="qris-preview" alt="Perbesar gambar QRIS" <?= $qrisImageName ? 'src="uploads/qris/'.kelolaEsc($qrisImageName).'"' : '' ?>>
+                                </a>
+                                <div><b id="qr-caption">Gambar tersimpan</b>
+                                    <p>Cek nama penerima saat memindai.</p>
+                                    <button type="button" class="btn btn-muted" hidden id="qr-reset">Batalkan penggantian</button>
                                 </div>
                             </div>
+                            <div id="qr-warning" class="qris-warning" hidden></div>
                         </div>
-                        <div class="field">
-                            <label for="qris_image">Upload Foto Kode QRIS</label>
-                            <input id="qris_image" name="qris_image" type="file" accept="image/png,image/jpeg,image/webp">
-                            <span class="hint">Format PNG, JPG, atau WebP. Maksimal 5 MB. Kosongkan jika tidak ingin mengganti gambar saat ini.</span>
-                        </div>
-                        <?php if ($qrisImageName !== ''): ?>
-                            <div class="qris-preview-wrap">
-                                <img class="qris-preview" src="<?= kelolaEsc('uploads/qris/' . rawurlencode($qrisImageName)); ?>" alt="Kode QRIS pembayaran">
-                                <span>Kode QRIS yang saat ini digunakan</span>
-                            </div>
-                        <?php else: ?>
-                            <p class="hint">Belum ada kode QRIS yang diunggah.</p>
-                        <?php endif; ?>
                     </div>
 
                     <div class="config-block">
                         <div class="config-block-head">
                             <div class="config-block-title">
                                 <div>
-                                    <h4>Identitas Layanan</h4>
+                                    <h4><i class="fas fa-wifi"></i>Identitas Layanan</h4>
                                     <p>Nama layanan yang ditampilkan pada pesan tagihan.</p>
                                 </div>
                             </div>
@@ -1309,7 +1342,7 @@ $editWilayahTetap = $editAdmin && ($editAdmin['role'] === 'superadmin' || salamI
                         <div class="config-block-head">
                             <div class="config-block-title">
                                 <div>
-                                    <h4>Kontak Admin & Catatan</h4>
+                                    <h4><i class="fas fa-address-book"></i>Kontak Admin & Catatan</h4>
 
                                 </div>
                             </div>
@@ -1327,16 +1360,21 @@ $editWilayahTetap = $editAdmin && ($editAdmin['role'] === 'superadmin' || salamI
                         </div>
                     </div>
 
-                    <div class="config-block">
+                    <div class="config-block" id="wa-preview">
                         <div class="config-block-head">
-                            <div class="config-block-title">
-                                <div>
-                                    <h4>Preview Informasi Pembayaran</h4>
-                                    <p>Preview menampilkan konfigurasi yang saat ini tersimpan.</p>
-                                </div>
+                            <div><h4><i class="fas fa-eye"></i>Pratinjau WhatsApp</h4>
+                            <p>Contoh dengan data fiktif. Perubahan tampil langsung dan baru berlaku setelah disimpan.</p></div>
+                        </div>
+                        <div class="config-two-column">
+                            <div class="wa-panel"><h5><i class="fas fa-file-invoice-dollar"></i>Tagihan</h5>
+                                <p>Rincian tagihan dan cara membayar</p>
+                                <div class="preview" id="preview-tagihan" tabindex="0"></div>
+                            </div>
+                            <div class="wa-panel receipt"><h5><i class="fas fa-receipt"></i>Resi pembayaran</h5>
+                                <p>Rincian pembayaran yang diterima</p>
+                                <div class="preview" id="preview-resi" tabindex="0"></div>
                             </div>
                         </div>
-                        <div class="preview"><?= kelolaEsc($selectedConfig['info_pembayaran'] ?? ''); ?></div>
                     </div>
 
                     <div class="save-bar">
@@ -1489,7 +1527,7 @@ $editWilayahTetap = $editAdmin && ($editAdmin['role'] === 'superadmin' || salamI
                 <input name="metode_atas_nama[]" type="text" maxlength="150" placeholder="Nama pemilik">
             </div>
         </div>
-        <p class="payment-method-note" data-qris-note hidden>Kode QRIS diambil dari gambar yang diunggah pada bagian Kode QRIS di bawah.</p>
+        <p class="payment-method-note" data-qris-note hidden><a href="#qris-settings">Kelola gambar</a></p>
     </div>
 </template>
 
@@ -1549,7 +1587,7 @@ document.addEventListener('DOMContentLoaded', function () {
         }
     }
 
-    addButton.addEventListener('click', addMethodRow);
+    addButton.addEventListener('click', () => { addMethodRow(); refresh(); });
 
     list.addEventListener('change', function (event) {
         const typeSelect = event.target.closest('[data-method-type]');
@@ -1570,10 +1608,113 @@ document.addEventListener('DOMContentLoaded', function () {
         } else {
             updateRowNumbers();
         }
+        refresh();
     });
 
     list.querySelectorAll('[data-payment-row]').forEach(updateMethodLabels);
     updateRowNumbers();
+
+    const byId = id => document.getElementById(id);
+    const form = byId('billing-settings');
+    const defaults = <?= json_encode(salamTemplatePesanDefault(), JSON_HEX_TAG) ?>;
+    const savedUrl = <?= json_encode(salamUrlFileQrCodePembayaran($selectedConfig), JSON_HEX_TAG) ?>;
+    const publicBase = <?= json_encode(trim((string) getenv('BILLING_SAMIRAN_PUBLIC_URL')), JSON_HEX_TAG) ?>;
+    const savedActive = <?= json_encode($qrisAktif) ?>;
+    const image = byId('qr-image');
+    const savedImage = image.getAttribute('src');
+    const file = byId('qris_image');
+    const bill = byId('teks_tagihan');
+    const receipt = byId('teks_resi');
+    let draftUrl = '';
+
+    function updateImage() {
+        if (draftUrl) URL.revokeObjectURL(draftUrl);
+        const upload = file.files[0];
+        const invalid = upload && (!['image/png','image/jpeg','image/webp'].includes(upload.type) || upload.size > 5242880);
+        file.setCustomValidity(invalid ? 'Pilih gambar PNG, JPG, atau WebP maksimal 5 MB.' : '');
+        draftUrl = upload && !invalid ? URL.createObjectURL(upload) : '';
+        if (draftUrl || savedImage) image.src = draftUrl || savedImage;
+        else image.removeAttribute('src');
+        byId('qr-open').href = draftUrl || savedUrl || savedImage || '#';
+        byId('qr-image-wrap').hidden = !(draftUrl || savedImage);
+        byId('qr-caption').textContent = draftUrl ? 'Gambar baru' : 'Gambar tersimpan';
+        byId('qr-reset').hidden = !upload;
+        if (invalid) file.reportValidity();
+    }
+
+    function updateQr(enabled) {
+        byId('qris-settings').hidden = !enabled;
+        file.disabled = !enabled;
+        file.required = enabled && !savedImage;
+        if (!enabled) {
+            if (file.files.length) {
+                file.value = '';
+                updateImage();
+            }
+            return;
+        }
+        byId('qris-state').textContent = !draftUrl && !savedImage ? 'Pilih gambar QRIS sebelum menyimpan.'
+            : savedActive && !draftUrl ? 'Aktif di pesan tagihan' : 'Belum disimpan';
+        const warning = byId('qr-warning');
+        let host = '';
+        try { host = new URL(publicBase || location.href).hostname; } catch {}
+        const local = /^(localhost|127\.|10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.|\[::1\])|\.(test|local|localhost)$/i.test(host);
+        warning.textContent = !host || (savedImage && !savedUrl)
+            ? 'Alamat QRIS tidak valid. Periksa konfigurasi URL publik aplikasi.'
+            : local ? 'Tautan lokal. Pelanggan di luar jaringan tidak bisa membukanya.' : '';
+        warning.hidden = !warning.textContent;
+    }
+
+    function refresh() {
+        const methods = [...list.querySelectorAll('[data-method-type]')];
+        const qr = methods.find(select => select.value === 'qris');
+        const banks = [], wallets = [];
+        methods.forEach(select => {
+            select.querySelector('option[value="qris"]').disabled = !!qr && qr !== select;
+            if (select.value === 'qris') return;
+            const row = select.closest('[data-payment-row]');
+            const [name, number, owner] = [...row.querySelectorAll('[data-method-detail] input')].map(input => input.value.trim());
+            if (!name && !number && !owner) return;
+            const suffix = owner ? ' ' + owner : '';
+            if (select.value === 'ewallet') wallets.push((wallets.length+1) + ') ' + name + ' (' + number + ')' + suffix);
+            else banks.push((banks.length+1) + ') Bank ' + name + '\nNo. rek ' + number + suffix);
+        });
+        updateQr(!!qr);
+        const contact = byId('nomor_whatsapp').value.replace(/\D/g,'').replace(/^00/,'').replace(/^0|^(?=8)/,'62');
+        const info = [];
+        if (banks.length) info.push('Untuk transfer bisa melalui:\n' + banks.join('\n'));
+        const note = byId('catatan_pembayaran').value.trim();
+        if (note) info.push(note);
+        if (qr) info.push('Pembayaran QRIS (buka tautan untuk melihat kode):\n' +
+            (draftUrl ? '[Tautan tersedia setelah disimpan]' : savedUrl || '[Tautan QRIS belum tersedia]'));
+        if (contact) info.push('Konfirmasikan pembayaran ke nomor wa.me/' + contact);
+        const parts = info.length ? [info.join('\n')] : [];
+        if (wallets.length) parts.push('Pembayaran bulanan bisa melalui e-wallet seperti:\n' + wallets.join('\n'));
+        const values = {
+            nama: 'Budi (contoh)', layanan: byId('nama_layanan').value.trim() || 'Reguler CLEON',
+            pembayaran: parts.join('\n--------------------------------------------\n') || 'Hubungi admin Billing untuk informasi pembayaran.'
+        };
+        for (const field of [bill, receipt]) {
+            const invoice = field === bill;
+            const text = field.value.trim() || defaults[field.id];
+            const missing = !text.includes('{rincian}') || (invoice && !text.includes('{pembayaran}'));
+            field.setCustomValidity(missing ? (invoice ? 'Sertakan {rincian} dan {pembayaran}.' : 'Sertakan {rincian}.') : '');
+            values.rincian = invoice ? 'ID Pelanggan: CONTOH01\nLayanan: ' + values.layanan + '\n\nRincian tagihan:\nJanuari 2026: Rp100.000'
+                : 'Bukti pembayaran internet #P-01\nID Pelanggan: CONTOH01\nPeriode: Januari 2026\nTagihan: Rp100.000\nDiterima: Rp100.000\nSisa saat transaksi: Rp0\nStatus saat transaksi: Lunas'
+                    + (contact && !text.includes('https://wa.me/' + contact) ? '\n\nUntuk konfirmasi lebih lanjut, hubungi admin melalui WhatsApp:\nhttps://wa.me/' + contact : '');
+            byId(invoice ? 'preview-tagihan' : 'preview-resi').textContent = text.replace(/\{(nama|layanan|rincian|pembayaran)\}/g,
+                (token, key) => !invoice && key === 'pembayaran' ? token : values[key]);
+        }
+    }
+    byId('qr-reset').addEventListener('click', () => {
+        file.value = '';
+        updateImage();
+        refresh();
+    });
+    file.addEventListener('change', updateImage);
+    form.addEventListener('input', refresh);
+    form.addEventListener('change', refresh);
+    refresh();
 });
 </script>
 </body>

@@ -26,6 +26,29 @@ $_SESSION['pppoe_manual_csrf'] = $pppoeManualCsrf;
         .manual-action{margin-top:9px;display:flex;gap:7px}.manual-action button{border:0;border-radius:6px;padding:7px 9px;background:#2563eb;color:#fff;font-weight:700;cursor:pointer}.manual-action .disconnect{background:#64748b}
         .manual-modal{display:none;position:fixed;inset:0;z-index:3000;background:rgba(15,23,42,.55);padding:18px;align-items:center;justify-content:center}.manual-modal.open{display:flex}.manual-panel{width:min(600px,100%);max-height:82vh;overflow:auto;background:#fff;border-radius:12px;padding:18px;box-shadow:0 20px 45px rgba(0,0,0,.25)}.manual-panel-head{display:flex;justify-content:space-between;gap:10px;align-items:center}.manual-close{border:0;background:transparent;font-size:24px;cursor:pointer}.manual-candidate{display:flex;justify-content:space-between;gap:10px;align-items:center;border:1px solid #e2e8f0;border-radius:8px;padding:10px;margin-top:9px}.manual-candidate button{border:0;border-radius:6px;padding:7px 10px;background:#2563eb;color:#fff;font-weight:700;cursor:pointer}
         @media(max-width:800px){.header{height:auto;min-height:72px;padding:12px 15px;align-items:flex-start}.header h1{font-size:17px}.page{height:calc(100% - 96px);grid-template-columns:1fr;grid-template-rows:auto 1fr}.sidebar{padding:10px;border-right:0;border-bottom:1px solid #e7edf2}.brand,.notice{display:none}.stats{grid-template-columns:repeat(3,1fr)}.stat.total{grid-column:auto}.stat{padding:8px}.stat strong{font-size:18px}.search{margin-top:8px}.map-wrap{min-height:500px}}
+        @media (max-width: 800px) {
+            .header { flex-direction: column; align-items: stretch; gap: 8px; padding: 10px 12px; }
+            .header h1 { flex-wrap: wrap; gap: 6px; font-size: clamp(14px, 4vw, 17px); }
+            .header .readonly {
+                margin-left: auto;
+                white-space: nowrap;
+                font-size: 11px;
+                padding: 4px 7px;
+                border-radius: 6px;
+            }
+            .header-actions { gap: 8px; font-size: 13px; }
+            .header-actions > * {
+                min-width: 0;
+                padding: 8px;
+                min-height: 42px;
+                justify-content: center;
+                overflow-wrap: anywhere;
+            }
+            .header-actions .chip { flex: 1 1 112px; }
+            .header-actions .btn { flex: 1 1 160px; }
+            .page { height: auto; grid-template-columns: minmax(0, 1fr); }
+            .map-wrap { height: 65vh; height: 65dvh; min-height: 340px; }
+        }
     </style>
 </head>
 <body>

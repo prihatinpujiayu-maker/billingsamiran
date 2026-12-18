@@ -522,13 +522,13 @@ $exportQuery = http_build_query([
         }
         .filter-grid {
             display: grid;
-            grid-template-columns: 1fr 1.25fr 1.25fr .9fr .9fr 1fr 1.15fr auto;
+            grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr));
             gap: 11px;
             align-items: end;
         }
         .period-selects {
             display: grid;
-            grid-template-columns: 1.2fr .8fr;
+            grid-template-columns: minmax(0, 1fr) 5.75rem;
             gap: 8px;
         }
         .filter-field-hidden { display: none !important; }
@@ -984,7 +984,7 @@ $exportQuery = http_build_query([
             .id-pill { font-size: 9px; padding: 4px 5px; }
         }
         @media (max-width: 1100px) {
-            .filter-grid { grid-template-columns: repeat(3, minmax(160px, 1fr)); }
+            .filter-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
             .filter-actions { align-self: stretch; }
             .filter-actions .btn { flex: 1; }
             .stats-cards { grid-template-columns: repeat(3, minmax(0, 1fr)); }
@@ -1066,7 +1066,6 @@ $exportQuery = http_build_query([
             .report-row { padding: 11px 14px; gap: 10px; }
             .report-info-label { flex-basis: 43%; font-size: 11px; }
             .report-info-value { max-width: 57%; font-size: 13px; }
-            .table-actions .btn { flex-basis: 100%; }
             .period-selects { grid-template-columns: 1fr; }
         }
 
@@ -1437,9 +1436,153 @@ $exportQuery = http_build_query([
             .flow-steps { flex-direction: column; align-items: stretch; }
             .flow-arrow { transform: rotate(90deg); margin: 6px auto; }
         }
+        #filterForm .filter-grid > div,
+        #filterForm :is(input, select) { min-width: 0; max-width: 100%; }
+        #filterForm .filter-actions { flex-wrap: wrap; white-space: normal; }
+        @media (max-width: 800px) {
+            #filterForm .filter-grid {
+                grid-template-columns: repeat(auto-fit, minmax(min(100%, 9rem), 1fr));
+                gap: 10px 8px;
+            }
+            #filterForm .filter-grid > :first-child,
+            #filterForm .customer-search,
+            #filterForm .filter-actions { grid-column: 1 / -1; }
+            #filterForm .period-selects { grid-template-columns: minmax(0, 1fr); gap: 5px; }
+            #filterForm .filter-actions .btn { flex: 1 1 8rem; }
+        }
+        @media (min-width: 490px) and (max-width: 800px) {
+            #filterForm .filter-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+            #filterForm .period-selects { grid-template-columns: minmax(0, 1fr) 5.75rem; }
+        }
+        @media (max-width: 700px) {
+            .header { padding: 9px 12px; gap: 8px; }
+            .header h1 { font-size: 16px; }
+            .header-actions { gap: 8px; }
+            .header-actions .nav-btn { flex: 1; justify-content: center; min-height: 40px; }
+            .container { padding: 12px; }
+            .container > .page-title { display: none; }
+            .report-nav-tabs {
+                display: grid;
+                grid-template-columns: repeat(3, minmax(0, 1fr));
+                align-items: stretch;
+                gap: 5px;
+                margin-bottom: 14px;
+                border: 0;
+                padding: 0;
+            }
+            .report-nav-tab {
+                bottom: 0;
+                flex-direction: column;
+                justify-content: center;
+                gap: 5px;
+                padding: 8px 3px;
+                border-radius: 9px;
+                border-bottom: 1px solid #e2e8f0;
+                font-size: 12px;
+                line-height: 1.25;
+                text-align: center;
+                text-wrap: balance;
+                overflow-wrap: anywhere;
+            }
+            .report-nav-tab i { font-size: 15px; }
+            #filterForm :is(input, select) {
+                min-width: 0;
+                min-height: 42px;
+                padding: 8px;
+                font-size: 13px;
+                border-radius: 9px;
+            }
+            #filterForm label { margin-bottom: 4px; }
+            #filterForm .filter-actions { display: flex; gap: 8px; }
+        }
+        .stats-cards.profit-summary {
+            grid-template-columns: repeat(auto-fit, minmax(min(100%, 17rem), 1fr));
+        }
+        @media (max-width: 900px) {
+            .flow-steps { padding: 8px; gap: 5px; margin-bottom: 12px; }
+            .flow-arrow { display: none; }
+            .flow-step-box {
+                display: flex;
+                flex-wrap: wrap;
+                align-items: center;
+                gap: 4px 8px;
+                min-width: 0;
+                padding: 8px;
+                text-align: left;
+            }
+            .flow-step-title {
+                flex: 1 1 115px;
+                margin: 0;
+                text-transform: none;
+                letter-spacing: normal;
+            }
+            .flow-step-val { margin-left: auto; font-size: 15px; }
+            .stats-cards, .stats-cards-3 { gap: 8px; margin-bottom: 14px; }
+            .stat-card, .stat-card-sm { min-width: 0; padding: 10px; min-height: 0; gap: 8px; }
+            .stat-card .icon { width: 32px; height: 32px; flex-basis: 32px; font-size: 15px; }
+            .stat-card h3, .stat-card-sm h4 {
+                font-size: 16px;
+                word-break: normal;
+                font-variant-numeric: tabular-nums;
+            }
+            .stat-card p { font-size: 12px; line-height: 1.25; }
+            .stats-cards:not(.profit-summary) { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+            .section-bar-actions {
+                display: grid;
+                grid-template-columns: repeat(2, minmax(0, 1fr));
+                width: 100%;
+                align-items: stretch;
+            }
+            .section-bar-actions .btn, .table-actions .btn {
+                white-space: normal;
+                text-align: center;
+                padding: 7px 5px;
+                min-height: 42px;
+                font-size: 12px;
+                gap: 5px;
+                overflow-wrap: anywhere;
+            }
+            .section-bar-actions .btn:last-child:nth-child(odd) { grid-column: 1 / -1; }
+        }
+        @media (max-width: 600px) {
+            .stats-cards.profit-summary { grid-template-columns: minmax(0, 1fr); }
+            .stats-cards:not(.profit-summary) .stat-card:nth-child(n+5) { grid-column: 1 / -1; }
+            .stat-card > div:last-child { min-width: 0; }
+            .stat-card h3 { font-size: clamp(14px, 4.5vw, 17px); }
+            .stat-card-sm h4 { margin: 0; }
+            .section-bar h2 { font-size: 16px; }
+            .table-actions .btn { flex: 1 1 calc(50% - 5px); min-width: 0; }
+        }
+        @media (max-width: 340px) {
+            .stat-card { gap: 5px; padding: 8px; }
+            .stat-card .icon { width: 26px; height: 26px; flex-basis: 26px; font-size: 13px; }
+            .stat-card p { font-size: 11px; }
+        }
+        @media (max-width: 900px) {
+            .profit-report .flow-step-val,
+            .profit-report .profit-summary h3 {
+                font-size: 15px;
+                font-weight: 700;
+                line-height: 1.3;
+                font-variant-numeric: tabular-nums;
+            }
+            .profit-report .flow-step-title,
+            .profit-report .profit-summary p,
+            .profit-report .table-header .muted {
+                font-size: 12px;
+                font-weight: 500;
+                line-height: 1.4;
+            }
+            .profit-report .section-bar h2,
+            .profit-report .table-header h2 {
+                font-size: 16px;
+                font-weight: 700;
+                line-height: 1.35;
+            }
+        }
     </style>
 </head>
-<body>
+<body class="<?= $activeTab === 'bagihasil' ? 'profit-report' : ''; ?>">
     <div class="header">
         <h1><i class="fas fa-file-invoice-dollar"></i> Laporan Billing SAMIRAN</h1>
         <div class="header-actions">
@@ -1475,7 +1618,7 @@ $exportQuery = http_build_query([
                 <?php if ($activeTab === 'bagihasil'): ?>
                     <input type="hidden" name="filter_diterapkan" value="1">
                 <?php endif; ?>
-                <div class="filter-grid" style="<?= $activeTab !== 'billing' ? 'grid-template-columns: 1fr 1.3fr 1.3fr auto;' : ''; ?>">
+                <div class="filter-grid">
                     <div>
                         <label for="filter_mode">Filter Berdasarkan</label>
                         <select id="filter_mode" name="filter_mode">
@@ -1533,7 +1676,7 @@ $exportQuery = http_build_query([
                             </select>
                         </div>
 
-                        <div>
+                        <div class="customer-search">
                             <label for="search">Cari Pelanggan</label>
                             <input type="text" id="search" name="search" value="<?= htmlspecialchars($search); ?>" placeholder="Nama / ID / alamat / paket">
                         </div>
@@ -2004,7 +2147,7 @@ $exportQuery = http_build_query([
             <?php endif; ?>
 
             <!-- 3 SUMMARY STAT CARDS -->
-            <div class="stats-cards" style="grid-template-columns: repeat(3, 1fr); margin-bottom:24px;">
+            <div class="stats-cards profit-summary">
                 <div class="stat-card">
                     <div class="icon bg-warning"><i class="fas fa-coins"></i></div>
                     <div>

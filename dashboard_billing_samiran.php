@@ -489,31 +489,69 @@ body.mode-biaya-instalasi #biaya-instalasi {
         .badge:hover { transform: translateY(-2px); box-shadow: 0 4px 8px rgba(0,0,0,0.1); }
         .badge-success { background: var(--success); }
         .badge-danger { background: var(--danger); }
+        #table-container .badge.badge-no-bill {
+            background: #e5edf5;
+            color: #263e56;
+            white-space: normal;
+            line-height: 1.3;
+            max-width: 100%;
+        }
+        #table-container .badge.badge-no-bill:is(:hover, :focus-visible) { background: #d3e2ef; }
         #table-container .status-cell { display: flex; align-items: center; justify-content: center; gap: 4px; white-space: nowrap; }
-        #table-container .status-history-button { border: 0; background: transparent; color: #64748b; padding: 5px; border-radius: 5px; cursor: pointer; }
-        #table-container .status-history-button:hover { color: var(--primary); background: #eaf4fc; }
+        #table-container .customer-history {
+            border: 0;
+            background: transparent;
+            padding: 0;
+            font: inherit;
+            text-align: inherit;
+            overflow-wrap: anywhere;
+            color: #243244;
+            text-decoration: none;
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            max-width: 100%;
+            min-height: 24px;
+            cursor: pointer;
+        }
+        #table-container .customer-history::after {
+            content: "";
+            flex: 0 0 5px;
+            height: 5px;
+            border: solid #8793a3;
+            border-width: 1.5px 1.5px 0 0;
+            transform: rotate(45deg);
+            margin-right: 3px;
+        }
+        #table-container .customer-history:hover::after,
+        #table-container .customer-history:focus-visible::after { border-color: currentColor; }
+        #table-container .customer-history:focus-visible { outline: 2px solid #165da5; outline-offset: 3px; }
         .status-history-popup { width: min(620px, calc(100vw - 28px)) !important; padding: 22px !important; border-radius: 14px !important; }
         .status-history-popup .swal2-title { padding: 0 8px; font-size: 20px; }
-        .status-history-popup .swal2-html-container { margin: 16px 0 0 !important; text-align: left; overflow: hidden !important; }
-        .status-history-summary { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; padding: 12px; margin-bottom: 16px; border: 1px solid #e2e8f0; border-radius: 10px; background: #f7f9fc; }
-        .status-history-summary-item { min-width: 0; }
-        .status-history-summary-label { display: block; margin-bottom: 3px; color: #64748b; font-size: 12px; }
-        .status-history-summary-value { display: block; color: #243b53; font-size: 14px; font-weight: 700; overflow-wrap: anywhere; }
-        .status-history-scroll { max-height: min(52vh, 430px); overflow-y: auto; padding-right: 5px; scrollbar-width: thin; scrollbar-color: #b8c6d5 #eef3f7; }
-        .status-history-section + .status-history-section { margin-top: 18px; }
-        .status-history-section-title { margin: 0 0 7px; color: #334e68; font-size: 14px; font-weight: 700; }
-        .status-history-section-note { margin: -2px 0 8px; color: #64748b; font-size: 12px; line-height: 1.45; }
-        .status-history-period-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 12px; padding: 10px 2px; border-bottom: 1px solid #e7edf3; }
-        .status-history-period-main { min-width: 0; }
-        .status-history-period-name { display: block; margin-bottom: 3px; color: #243b53; font-weight: 700; }
-        .status-history-period-date { display: block; color: #64748b; font-size: 13px; }
-        .status-history-period-payment { display: block; margin-top: 4px; color: #526579; font-size: 12px; line-height: 1.45; }
-        .status-history-period-paid-date { display: block; margin-top: 2px; color: #64748b; font-size: 12px; line-height: 1.4; }
-        .status-history-period-result { display: flex; align-items: center; gap: 9px; white-space: nowrap; }
-        .status-history-payment { display: inline-flex; align-items: center; min-height: 24px; padding: 3px 8px; border-radius: 999px; font-size: 11px; font-weight: 700; }
-        .status-history-payment.is-paid { color: #16834b; background: #e7f7ef; }
-        .status-history-payment.is-unpaid { color: #b54736; background: #fff0ed; }
-        .status-history-period-amount { color: #243b53; font-weight: 700; }
+        .status-history-popup .swal2-html-container { margin: 16px 0 0 !important; text-align: left; overflow-y: auto !important; font-size: 14px; color: #243b53; }
+        .status-history-summary { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 12px; padding: 14px; background: #f3f6f9; border-radius: 10px; }
+        .status-history-summary span, .history-bill small { display: block; color: #526579; font-size: 12px; font-weight: 400; }
+        .status-history-summary span { margin-bottom: 4px; }
+        .status-history-scroll { max-height: min(49vh, 430px); overflow-y: auto; scrollbar-width: thin; }
+        .history-toolbar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; margin: 18px 0 10px; }
+        .history-toolbar label { display: flex; align-items: center; gap: 5px; cursor: pointer; font-size: 13px; }
+        .history-toolbar input { width: 16px; height: 16px; margin: 0; accent-color: #9a3412; }
+        .history-bill { border-bottom: 1px solid #e5eaf0; font-variant-numeric: tabular-nums; }
+        .history-bill.is-due { background: #fff6ee; box-shadow: inset 3px 0 #dc651d; }
+        .history-bill summary { display: grid; grid-template-columns: 1fr auto 108px 10px; align-items: center; gap: 10px; padding: 12px; cursor: pointer; list-style: none; }
+        .history-bill summary::-webkit-details-marker { display: none; }
+        .history-bill summary::after { content: ""; width: 6px; height: 6px; border: solid #64748b; border-width: 0 1.5px 1.5px 0; transform: rotate(45deg); }
+        .history-bill[open] summary::after { transform: rotate(225deg); }
+        .history-bill summary:hover { background: #64748b0c; }
+        .history-bill small { margin-top: 4px; }
+        .history-bill strong { text-align: right; }
+        .history-bill.is-due strong, .history-due { color: #9a3412; }
+        .history-bill em { font-style: normal; font-size: 12px; font-weight: 600; color: #11633f; background: #e2f6ec; border-radius: 6px; padding: 4px 7px; }
+        .history-bill.is-due em { color: #90360c; background: #ffe2c8; }
+        .history-breakdown { display: grid; grid-template-columns: 1fr auto; gap: 6px; padding: 0 14px 14px; font-size: 13px; }
+        .history-breakdown b { text-align: right; }
+        .history-status { margin-top: 14px; border-top: 1px solid #dae2eb; padding-top: 12px; }
+        .history-status summary { cursor: pointer; font-weight: 600; }
         .status-history-change { padding: 10px 0 10px 12px; border-left: 2px solid #d5e0ea; }
         .status-history-change + .status-history-change { margin-top: 3px; }
         .status-history-change-title { color: #243b53; font-weight: 700; }
@@ -521,9 +559,11 @@ body.mode-biaya-instalasi #biaya-instalasi {
         .status-history-empty { padding: 10px 0; color: #64748b; font-size: 13px; }
         @media (max-width: 540px) {
             .status-history-popup { padding: 18px 14px !important; }
-            .status-history-summary { grid-template-columns: 1fr 1fr; }
-            .status-history-period-row { grid-template-columns: minmax(0, 1fr); gap: 7px; }
-            .status-history-period-result { justify-content: space-between; }
+            .history-bill summary { grid-template-columns: 1fr auto 9px; gap: 6px; padding: 10px; font-size: 13px; }
+            .history-bill em { grid-row: 2; justify-self: start; }
+            .history-bill strong, .history-bill summary::after { grid-row: 1 / 3; }
+            .history-bill strong { grid-column: 2; }
+            .history-bill summary::after { grid-column: 3; }
         }
     .action-btn { padding: 8px 12px; border: none; border-radius: 6px; cursor: pointer; font-weight: 600; display: inline-flex; align-items: center; gap: 8px; transition: all 140ms ease; color: #fff; text-decoration: none; margin: 6px 4px; }
     .action-btn:hover { transform: translateY(-2px); box-shadow: 0 8px 20px rgba(0,0,0,0.1); }
@@ -1723,6 +1763,55 @@ body.mode-biaya-instalasi #biaya-instalasi {
             }
         }
 
+
+        /* Kartu pelanggan di ponsel. Nama dan aksi memakai lebar penuh. */
+        @media (max-width: 820px) {
+            #table-container .modern-table tbody tr {
+                display: grid !important;
+                grid-template-columns: repeat(2, minmax(0, 1fr));
+            }
+            #table-container .modern-table tbody td:not([colspan]) {
+                display: flex !important;
+                flex-direction: column;
+                align-items: flex-start !important;
+                min-width: 0 !important;
+                min-height: 0 !important;
+                padding: 8px 11px !important;
+                gap: 3px;
+                text-align: left !important;
+                font-size: 13px !important;
+                line-height: 1.35;
+                white-space: normal !important;
+                overflow-wrap: anywhere;
+            }
+            #table-container .modern-table tbody td:not([colspan])::before {
+                font-size: 11px !important;
+                font-weight: 600 !important;
+                color: #526579 !important;
+            }
+            #table-container .modern-table tbody td[colspan],
+            #table-container .modern-table tbody td:nth-child(3),
+            #table-container .modern-table tbody td.actions-cell {
+                grid-column: 1 / -1;
+            }
+            #table-container .modern-table tbody td:nth-child(3) {
+                background: #f6f9fc !important;
+                gap: 0;
+            }
+            #table-container .modern-table tbody td:nth-child(3) .name-cell,
+            #table-container .modern-table tbody td:nth-child(3) .muted {
+                text-align: left !important;
+                padding: 0 !important;
+                margin: 0;
+            }
+            #table-container .modern-table tbody td .paket-cell {
+                align-items: flex-start !important;
+            }
+            #table-container .modern-table tbody td > br { display: none; }
+            #table-container .modern-table tbody td.actions-cell .action-row {
+                justify-content: flex-start !important;
+            }
+        }
 
         /* =========================================================
            PERBAIKAN KHUSUS KOLOM AKSI DESKTOP
@@ -2984,9 +3073,83 @@ body.mode-biaya-instalasi #biaya-instalasi {
 })();
 </script>
 
+    <style>
+        .billing-menu-toggle { display: none; }
+        @media (max-width: 768px) {
+            body .header {
+                display: grid !important;
+                grid-template-columns: minmax(0, 1fr) auto;
+                align-items: center !important;
+                gap: 0 10px !important;
+                padding: 8px 12px !important;
+            }
+            body .header h1 {
+                font-size: clamp(14px, 4vw, 17px) !important;
+                gap: 7px;
+                overflow-wrap: anywhere;
+                white-space: normal;
+            }
+            .header .billing-menu-toggle {
+                display: inline-flex;
+                align-items: center;
+                justify-content: center;
+                gap: 7px;
+                min-height: 44px;
+                padding: 0 11px;
+                border: 1px solid #ffffff40;
+                border-radius: 9px;
+                background: #ffffff12;
+                color: white;
+                font: inherit;
+                font-size: 13px;
+                font-weight: 600;
+                cursor: pointer;
+            }
+            #billing-navigation { display: none !important; }
+            .billing-menu-toggle[aria-expanded="true"] + #billing-navigation {
+                display: grid !important;
+                grid-column: 1 / -1;
+                grid-template-columns: repeat(2, minmax(0, 1fr));
+                gap: 7px !important;
+                padding: 8px 0 4px;
+                width: 100%;
+                max-height: 65vh;
+                overflow-y: auto;
+            }
+            #billing-navigation .user-info {
+                grid-column: 1 / -1;
+                background: transparent;
+                justify-content: flex-start;
+                overflow-wrap: anywhere;
+            }
+            #billing-navigation a {
+                display: flex;
+                align-items: center;
+                justify-content: flex-start;
+                gap: 7px;
+                min-height: 44px;
+                margin: 0;
+                padding: 7px 9px !important;
+                border-radius: 8px;
+                color: white;
+                font-size: 13px !important;
+                line-height: 1.25;
+                white-space: normal;
+                box-shadow: none;
+            }
+            #billing-navigation a i { flex: 0 0 16px; text-align: center; }
+            #billing-navigation a[href="#biaya-instalasi"] { background: #087c69 !important; }
+            #billing-navigation a.manage-btn { background: #19854c; }
+            #billing-navigation a:last-child:nth-child(even) { grid-column: 1 / -1; }
+            #billing-navigation a:is(:hover, :focus-visible) { filter: brightness(1.1); }
+        }
+    </style>
     <div class="header">
         <h1><i class="fas fa-file-invoice-dollar"></i> Dashboard Billing <?= htmlspecialchars($dashboardWilayah); ?></h1>
-        <div class="header-actions">
+        <button type="button" class="billing-menu-toggle" aria-controls="billing-navigation" aria-expanded="false">
+            <i class="fas fa-bars" aria-hidden="true"></i> Menu
+        </button>
+        <div class="header-actions" id="billing-navigation">
             <div class="user-info">
                 <i class="fas fa-user-circle"></i>
                 <span><?= htmlspecialchars($_SESSION['username']); ?></span>
@@ -3019,6 +3182,28 @@ body.mode-biaya-instalasi #biaya-instalasi {
         </div>
     </div>
 
+    <script>
+    (() => {
+        const toggle = document.querySelector('.billing-menu-toggle');
+        const nav = document.getElementById('billing-navigation');
+        const isOpen = () => toggle.getAttribute('aria-expanded') === 'true';
+        function setOpen(open) {
+            toggle.setAttribute('aria-expanded', String(open));
+            toggle.querySelector('i').className = open ? 'fas fa-times' : 'fas fa-bars';
+        }
+        toggle.addEventListener('click', () => setOpen(!isOpen()));
+        document.addEventListener('click', event => {
+            if (isOpen() && (!toggle.parentElement.contains(event.target) || nav.contains(event.target) && event.target.closest('a'))) setOpen(false);
+        });
+        document.addEventListener('keydown', event => {
+            if (isOpen() && event.key === 'Escape') {
+                setOpen(false);
+                toggle.focus();
+            }
+        });
+        window.matchMedia('(max-width: 768px)').addEventListener('change', () => setOpen(false));
+    })();
+    </script>
     <div class="container">
 
         <div class="stats-cards billing-summary">
@@ -3760,19 +3945,17 @@ window.pulihkanBiayaInstalasi = async function(id) {
         }
 
         function openArrearsPeriod(item) {
-            const [year, month] = item.dataset.period.split('-');
-            const yearSelect = document.getElementById('periode-tahun');
-            const monthSelect = document.getElementById('periode-bulan');
+            const period = item.dataset.period;
+            if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(period)) return;
             const search = document.getElementById('search');
             clearTimeout(billingSearchTimeout);
             search.value = arrearsAnchor.dataset.search;
             currentSearch = search.value;
             arrearsTarget = { customer: arrearsAnchor.dataset.customer, history: item.dataset.history, reveal: true };
             closeArrearsPopover(true);
-            yearSelect.value = year;
-            syncPeriodFromSelectors(false);
-            if (year !== '2025') monthSelect.value = month;
-            syncPeriodFromSelectors(false);
+            document.getElementById('periode-tagihan').value = period;
+            // Muat sekali lewat filterByStatus agar ID arsip yang dipilih tetap dipakai.
+            syncPeriodFromPicker(false);
             const wilayah = document.getElementById('wilayah-filter');
             if (wilayah) wilayah.value = 'all';
             currentWilayah = 'all';
@@ -4275,39 +4458,63 @@ window.pulihkanBiayaInstalasi = async function(id) {
                     const terbaru = [...riwayat].reverse();
                     const terakhirAktif = terbaru.find(item => item.status_baru === 'Aktif');
                     const terakhirNonaktif = terbaru.find(item => item.status_baru === 'Tidak Aktif');
+                    const uang = new Intl.NumberFormat('id-ID');
+                    const rupiah = n => `Rp${uang.format(n)}`;
+                    const bills = periodeRiwayat.map(item => {
+                        const nominal = Math.max(0, Number(item.nominal_tagihan) || 0);
+                        const dibayar = Math.max(0, Number(item.nominal_dibayar) || 0);
+                        const lunas = item.status_bayar === 'Lunas';
+                        return { item, nominal, dibayar, lunas, sisa: lunas ? 0 : Math.max(0, nominal - dibayar) };
+                    });
+                    const unpaid = bills.filter(bill => !bill.lunas);
+                    const total = unpaid.reduce((sum, bill) => sum + bill.sisa, 0);
                     const ringkasan = `<div class="status-history-summary">
-                        <div class="status-history-summary-item"><span class="status-history-summary-label">Status saat ini</span><span class="status-history-summary-value">${escapeStatusHistoryHtml(pelanggan.status_pelanggan || '-')}</span></div>
-                        <div class="status-history-summary-item"><span class="status-history-summary-label">Terakhir aktif</span><span class="status-history-summary-value">${escapeStatusHistoryHtml(formatStatusHistoryDateTime(terakhirAktif?.created_at))}</span></div>
-                        <div class="status-history-summary-item"><span class="status-history-summary-label">Terakhir nonaktif</span><span class="status-history-summary-value">${escapeStatusHistoryHtml(formatStatusHistoryDateTime(terakhirNonaktif?.created_at))}</span></div>
-                        <div class="status-history-summary-item"><span class="status-history-summary-label">Periode terakhir</span><span class="status-history-summary-value">${escapeStatusHistoryHtml(formatStatusHistoryDate(pelanggan.periode_terakhir, true))}</span></div>
-                        <div class="status-history-summary-item"><span class="status-history-summary-label">Aktif sampai</span><span class="status-history-summary-value">${escapeStatusHistoryHtml(formatStatusHistoryDate(pelanggan.masa_aktif_sampai))}</span></div>
+                        <b><span>Status layanan</span>${escapeStatusHistoryHtml(pelanggan.status_pelanggan)}</b>
+                        <b><span>Akhir periode terakhir</span>${formatStatusHistoryDate(pelanggan.masa_aktif_sampai)}</b>
+                        <b class="${unpaid.length ? 'history-due' : ''}"><span>Sisa dari ${bills.length} periode</span>${rupiah(total)}</b>
                     </div>`;
-                    const formatRupiah = value => `Rp${new Intl.NumberFormat('id-ID').format(Math.max(0, Number(value) || 0))}`;
-                    const daftarPeriode = periodeRiwayat.length ? periodeRiwayat.map(item => {
-                        const nominal = Math.max(0, Number(item.nominal_tagihan || 0));
-                        const dibayar = Math.max(0, Number(item.nominal_dibayar || 0));
-                        const sisa = Math.max(0, nominal - dibayar);
-                        const statusLunas = item.status_bayar === 'Lunas';
-                        const pembayaranTerakhir = item.tanggal_bayar
-                            ? `Pembayaran terakhir ${formatStatusHistoryDate(item.tanggal_bayar)}`
-                            : 'Belum ada pembayaran tercatat';
-                        return `<div class="status-history-period-row"><div class="status-history-period-main">
-                            <span class="status-history-period-name">${escapeStatusHistoryHtml(formatStatusHistoryDate(item.periode, true))}</span>
-                            <span class="status-history-period-date">Aktif sampai ${escapeStatusHistoryHtml(formatStatusHistoryDate(item.tanggal_jatuh_tempo))}</span>
-                            <span class="status-history-period-payment">Total dibayar ${escapeStatusHistoryHtml(formatRupiah(dibayar))} · Sisa ${escapeStatusHistoryHtml(formatRupiah(sisa))}</span>
-                            <span class="status-history-period-paid-date">${escapeStatusHistoryHtml(pembayaranTerakhir)}</span></div>
-                            <div class="status-history-period-result"><span class="status-history-payment ${statusLunas ? 'is-paid' : 'is-unpaid'}">${escapeStatusHistoryHtml(item.status_bayar || '-')}</span>
-                            <span class="status-history-period-amount">Tagihan ${escapeStatusHistoryHtml(formatRupiah(nominal))}</span></div></div>`;
-                    }).join('') : '<div class="status-history-empty">Belum ada periode yang diarsipkan.</div>';
+                    const daftarPeriode = bills.map(({item, nominal, dibayar, lunas, sisa}) => {
+                        const tanggal = item.tanggal_bayar ? formatStatusHistoryDate(item.tanggal_bayar) : 'Belum tercatat';
+                        return `<details class="history-bill ${lunas ? 'is-paid' : 'is-due'}">
+                            <summary><b>${formatStatusHistoryDate(item.periode, true)}</b>
+                                <em>${lunas ? 'Lunas' : dibayar > 0 ? 'Sebagian' : 'Belum lunas'}</em>
+                                <strong>${rupiah(lunas ? dibayar : sisa)}<small>${lunas ? 'Dibayar' : 'Sisa tagihan'}</small></strong>
+                            </summary>
+                            <div class="history-breakdown">
+                                <span>Tagihan</span><b>${rupiah(nominal)}</b>
+                                <span>Total dibayar</span><b>${rupiah(dibayar)}</b>
+                                <span>Sisa</span><b>${rupiah(sisa)}</b>
+                                <span>Pembayaran terakhir</span><b>${tanggal}</b>
+                                <span>Aktif sampai</span><b>${formatStatusHistoryDate(item.tanggal_jatuh_tempo)}</b>
+                            </div></details>`;
+                    }).join('') || '<div class="status-history-empty">Belum ada tagihan.</div>';
                     const daftarStatus = riwayat.length ? riwayat.map(item => {
                         const catatan = item.catatan ? `<div class="status-history-change-detail">${escapeStatusHistoryHtml(item.catatan)}</div>` : '';
                         return `<div class="status-history-change"><div class="status-history-change-title">${escapeStatusHistoryHtml(item.status_lama)} menjadi ${escapeStatusHistoryHtml(item.status_baru)}</div>
                             <div class="status-history-change-meta">${escapeStatusHistoryHtml(formatStatusHistoryDateTime(item.created_at))} · ${escapeStatusHistoryHtml(item.dicatat_oleh || item.sumber || '-')}</div>
                             <div class="status-history-change-detail">Periode ${escapeStatusHistoryHtml(formatStatusHistoryDate(item.periode_terakhir, true))} · Aktif sampai ${escapeStatusHistoryHtml(formatStatusHistoryDate(item.masa_aktif_sampai))}</div>${catatan}</div>`;
-                    }).join('') : '<div class="status-history-empty">Belum ada catatan perubahan status untuk pelanggan ini.</div>';
+                    }).join('') : data.status_tersedia === false
+                        ? '<div class="status-history-empty">Pencatatan perubahan status belum tersedia di database ini.</div>'
+                        : '<div class="status-history-empty">Belum ada catatan perubahan status untuk pelanggan ini.</div>';
                     Swal.fire({
                         title: `${escapeStatusHistoryHtml(pelanggan.nama || 'Riwayat Status')} · ${escapeStatusHistoryHtml(pelanggan.id_pelanggan || '')}`,
-                        html: `${ringkasan}<div class="status-history-scroll"><section class="status-history-section"><h4 class="status-history-section-title">Riwayat Tagihan dan Pembayaran</h4>${daftarPeriode}</section><section class="status-history-section"><h4 class="status-history-section-title">Riwayat Status Aktif/Nonaktif</h4>${daftarStatus}</section></div>`,
+                        html: `${ringkasan}
+                            <div class="history-toolbar"><b>Riwayat tagihan</b>
+                                ${unpaid.length ? `<label><input type="checkbox" class="history-filter">Hanya belum lunas (${unpaid.length})</label>` : ''}
+                            </div>
+                            <div class="status-history-scroll">${daftarPeriode}
+                                <details class="history-status"><summary>Riwayat status layanan</summary>
+                                    ${terakhirAktif ? `<p>Terakhir aktif ? ${formatStatusHistoryDateTime(terakhirAktif.created_at)}</p>` : ''}
+                                    ${terakhirNonaktif ? `<p>Terakhir nonaktif ? ${formatStatusHistoryDateTime(terakhirNonaktif.created_at)}</p>` : ''}
+                                    ${daftarStatus}
+                                </details>
+                            </div>`,
+                        didOpen: popup => {
+                            popup.querySelector('.history-filter')?.addEventListener('change', event => {
+                                popup.querySelectorAll('.history-bill.is-paid').forEach(row => row.hidden = event.target.checked);
+                                popup.querySelector('.status-history-scroll').scrollTop = 0;
+                            });
+                        },
                         width: 'min(620px, calc(100vw - 28px))', customClass: { popup: 'status-history-popup' }, confirmButtonText: 'Tutup'
                     });
                 })
