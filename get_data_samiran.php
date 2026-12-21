@@ -418,7 +418,7 @@ ob_start();
 <td class="muted"><?= esc(salamBulananIndonesia($row['langganan_selesai'] ?? null, true)); ?></td>
 <td class="bill-period-cell">
     <?php if ($rowIs2025): ?>
-        <span class="badge bill-period-badge" style="background:#eaf2f8;color:#1b4f72;font-weight:600;padding:4px 8px;border-radius:6px;border:1px solid #aed6f1;">Sisa Tagihan 2025</span><br><small><?= esc($rowPeriode); ?> ? #<?= $historyId; ?></small>
+        <span class="badge bill-period-badge" style="background:#eaf2f8;color:#1b4f72;font-weight:600;padding:4px 8px;border-radius:6px;border:1px solid #aed6f1;">Sisa Tagihan 2025</span>
     <?php else: ?>
         <?= esc($displayPeriodeLabel); ?>
     <?php endif; ?>
