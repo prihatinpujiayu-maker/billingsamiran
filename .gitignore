@@ -2,3 +2,5 @@
 /.phpunit.cache/
 /uploads/bukti_bagi_hasil/*
 !/uploads/bukti_bagi_hasil/.htaccess
+/uploads/qris_billing/
+/uploads/foto_rumah/qris/

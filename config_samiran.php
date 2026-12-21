@@ -13,6 +13,8 @@
  | Nama bank dan nama e-wallet bebas diisi.
  */
 
+require_once __DIR__ . '/qris_storage.php';
+
 function salamPathConfigWilayah(): string
 {
     return __DIR__ . '/config_wilayah.json';
@@ -176,17 +178,6 @@ function salamNormalisasiMetodePembayaran(array $config): array
     return array_values($hasil);
 }
 
-function salamPathFileQrCodePembayaran(array $config): string
-{
-    $namaFile = trim((string) ($config['qris_image'] ?? ''));
-    if (preg_match('/\A[a-f0-9]{32}\.(?:png|jpg|webp)\z/i', $namaFile) !== 1) {
-        return '';
-    }
-
-    $path = __DIR__ . '/uploads/qris/' . $namaFile;
-    return is_file($path) ? $path : '';
-}
-
 function salamUrlFileQrCodePembayaran(array $config): string
 {
     $path = salamPathFileQrCodePembayaran($config);
@@ -196,7 +187,7 @@ function salamUrlFileQrCodePembayaran(array $config): string
     if ($base !== '') {
         if (!filter_var($base, FILTER_VALIDATE_URL) || !str_starts_with($base, 'https://')
             || strpbrk($base, '?#@') !== false) return '';
-        return $base . '/uploads/qris/' . rawurlencode(basename($path));
+        return $base . '/qris.php?file=' . rawurlencode(basename($path));
     }
     $host = trim((string) ($_SERVER['HTTP_HOST'] ?? ''));
     if (preg_match('/\A[a-z0-9.-]+(?::\d{1,5})?\z/i', $host) !== 1) {
@@ -207,7 +198,7 @@ function salamUrlFileQrCodePembayaran(array $config): string
     if ($scriptPath !== '' && preg_match('/\A\/[a-z0-9._\/-]*\z/i', $scriptPath) !== 1) {
         $scriptPath = '';
     }
-    $basePath = $scriptPath === '' ? '' : rtrim(dirname($scriptPath), '/.');
+    $basePath = $scriptPath === '' ? '' : rtrim(str_replace('\\', '/', dirname($scriptPath)), '/.');
     if ($basePath === '/' || $basePath === '.') {
         $basePath = '';
     }
@@ -215,7 +206,7 @@ function salamUrlFileQrCodePembayaran(array $config): string
     $isHttps = (!empty($_SERVER['HTTPS']) && strtolower((string) $_SERVER['HTTPS']) !== 'off')
         || (int) ($_SERVER['SERVER_PORT'] ?? 0) === 443;
     $scheme = $isHttps ? 'https' : 'http';
-    return $scheme . '://' . $host . $basePath . '/uploads/qris/' . rawurlencode(basename($path));
+    return $scheme . '://' . $host . $basePath . '/qris.php?file=' . rawurlencode(basename($path));
 }
 
 function salamConfigMemilikiDataPembayaranLama(array $config): bool

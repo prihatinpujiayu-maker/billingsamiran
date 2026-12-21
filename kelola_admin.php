@@ -36,63 +36,6 @@ function kelolaPanjang(string $value): int
     return function_exists('mb_strlen') ? mb_strlen($value, 'UTF-8') : strlen($value);
 }
 
-function kelolaNamaFileQrisValid(?string $namaFile): string
-{
-    $namaFile = trim((string) $namaFile);
-    return preg_match('/\A[a-f0-9]{32}\.(?:png|jpg|webp)\z/i', $namaFile) === 1
-        ? $namaFile
-        : '';
-}
-
-function kelolaSimpanUploadQris(array $upload): string
-{
-    if (($upload['error'] ?? UPLOAD_ERR_NO_FILE) !== UPLOAD_ERR_OK) {
-        throw new RuntimeException('Upload gambar QRIS gagal. Silakan pilih ulang filenya.');
-    }
-
-    $tmpPath = (string) ($upload['tmp_name'] ?? '');
-    $ukuran = (int) ($upload['size'] ?? 0);
-    if ($tmpPath === '' || !is_uploaded_file($tmpPath) || $ukuran < 1 || $ukuran > 5 * 1024 * 1024) {
-        throw new RuntimeException('Ukuran gambar QRIS harus maksimal 5 MB.');
-    }
-
-    $infoGambar = @getimagesize($tmpPath);
-    $mime = is_array($infoGambar) ? (string) ($infoGambar['mime'] ?? '') : '';
-    $ekstensi = [
-        'image/png' => 'png',
-        'image/jpeg' => 'jpg',
-        'image/webp' => 'webp',
-    ][$mime] ?? '';
-    if ($ekstensi === '') {
-        throw new RuntimeException('Format gambar QRIS harus PNG, JPG, atau WebP.');
-    }
-
-    $direktori = __DIR__ . '/uploads/qris';
-    if (!is_dir($direktori) && !mkdir($direktori, 0755, true) && !is_dir($direktori)) {
-        throw new RuntimeException('Folder penyimpanan QRIS tidak dapat dibuat.');
-    }
-
-    $namaFile = bin2hex(random_bytes(16)) . '.' . $ekstensi;
-    if (!move_uploaded_file($tmpPath, $direktori . '/' . $namaFile)) {
-        throw new RuntimeException('Gambar QRIS tidak dapat disimpan. Periksa izin folder uploads/qris.');
-    }
-
-    return $namaFile;
-}
-
-function kelolaHapusFileQris(string $namaFile): void
-{
-    $namaValid = kelolaNamaFileQrisValid($namaFile);
-    if ($namaValid === '') {
-        return;
-    }
-
-    $path = __DIR__ . '/uploads/qris/' . $namaValid;
-    if (is_file($path)) {
-        @unlink($path);
-    }
-}
-
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $postedToken = (string) ($_POST['csrf_token'] ?? '');
     if (!hash_equals($csrfToken, $postedToken)) {
@@ -349,8 +292,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         }
 
         $configLama = salamConfigPembayaranBilling();
-        $namaQrisLama = kelolaNamaFileQrisValid($configLama['qris_image'] ?? '');
-        $namaQrisBaru = $namaQrisLama;
+        $configPath = salamPathConfigWilayah();
+        if (!is_writable(is_file($configPath) ? $configPath : dirname($configPath))) {
+            kelolaSetFlash('error', 'PHP tidak dapat menulis config_wilayah.json. Pengaturan lama tetap digunakan.');
+            kelolaRedirect('#config-wilayah');
+        }
+        $namaQrisBaru = kelolaNamaFileQrisValid($configLama['qris_image'] ?? '');
         $uploadQrisBaru = '';
         $uploadQris = $_FILES['qris_image'] ?? null;
         if (is_array($uploadQris) && (int) ($uploadQris['error'] ?? UPLOAD_ERR_NO_FILE) !== UPLOAD_ERR_NO_FILE) {
@@ -393,10 +340,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             kelolaRedirect('#config-wilayah');
         }
 
-        if ($uploadQrisBaru !== '' && $namaQrisLama !== '' && $namaQrisLama !== $uploadQrisBaru) {
-            kelolaHapusFileQris($namaQrisLama);
-        }
-
+        // Tautan pada tagihan yang sudah dikirim tetap merujuk gambar lama.
         kelolaSetFlash('success', 'Pengaturan pembayaran berhasil disimpan.');
         kelolaRedirect('#config-wilayah');
     }
@@ -1308,11 +1252,11 @@ $editWilayahTetap = $editAdmin && ($editAdmin['role'] === 'superadmin' || salamI
                             <div class="field" style="margin-top:12px">
                                 <label for="qris_image">Gambar QRIS</label>
                                 <input id="qris_image" name="qris_image" type="file" accept="image/png,image/jpeg,image/webp">
-                                <span class="hint">PNG, JPG, WebP (maks. 5 MB)</span>
+                                <span class="hint">PNG, JPG, WebP (maks. 5 MB). Tautan lama tetap menampilkan gambar sebelumnya.</span>
                             </div>
                             <div class="qris-preview-wrap" id="qr-image-wrap" <?= $qrisImageName ? '' : 'hidden'; ?>>
                                 <a id="qr-open" target="_blank" rel="noopener" href="<?= kelolaEsc(salamUrlFileQrCodePembayaran($selectedConfig)) ?>">
-                                    <img id="qr-image" class="qris-preview" alt="Perbesar gambar QRIS" <?= $qrisImageName ? 'src="uploads/qris/'.kelolaEsc($qrisImageName).'"' : '' ?>>
+                                    <img id="qr-image" class="qris-preview" alt="Perbesar gambar QRIS" <?= $qrisImageName ? 'src="qris.php?file='.kelolaEsc($qrisImageName).'"' : '' ?>>
                                 </a>
                                 <div><b id="qr-caption">Gambar tersimpan</b>
                                     <p>Cek nama penerima saat memindai.</p>
