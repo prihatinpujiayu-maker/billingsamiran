@@ -589,6 +589,10 @@ if ($canAccessAllWilayah && !$isHistorical) {
 
             <form method="post" enctype="multipart/form-data">
                 <input type="hidden" name="konteks_form" value="<?= htmlspecialchars($konteksForm); ?>">
+                <p class="note edit-context">Status layanan saat ini
+                    <strong><?= htmlspecialchars((string) $masterData['status_pelanggan']); ?></strong>.
+                    Untuk mengubahnya, klik status pelanggan di dashboard.
+                </p>
                 <?php if ($profilSaja): ?>
                     <p class="note edit-context">Tagihan periode ini belum tersedia. Profil pelanggan masih bisa diperbarui.</p>
                 <?php elseif ($isHistorical): ?>

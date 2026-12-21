@@ -174,14 +174,6 @@ function salamNonaktifkanPelangganTigaPeriodeTertunggak(mysqli $koneksi): void
         $stmt->close();
 
         foreach ($pelangganTerlambat as $pelanggan) {
-            salamCatatRiwayatStatusPelanggan(
-                $koneksi,
-                $pelanggan,
-                'Tidak Aktif',
-                'sistem',
-                'Sistem',
-                'Dinonaktifkan otomatis karena memiliki tiga periode lewat masa aktif yang belum lunas.'
-            );
             $update = $koneksi->prepare("UPDATE pelanggan_samiran SET status_pelanggan='Tidak Aktif'
                 WHERE id=? AND status_pelanggan='Aktif'");
             if (!$update) throw new RuntimeException($koneksi->error);
@@ -192,7 +184,17 @@ function salamNonaktifkanPelangganTigaPeriodeTertunggak(mysqli $koneksi): void
                 $update->close();
                 throw new RuntimeException($error);
             }
+            $berubah = $update->affected_rows === 1;
             $update->close();
+            if (!$berubah) continue;
+            salamCatatRiwayatStatusPelanggan(
+                $koneksi,
+                $pelanggan,
+                'Tidak Aktif',
+                'sistem',
+                'Sistem',
+                'Dinonaktifkan otomatis karena memiliki tiga periode lewat masa aktif yang belum lunas.'
+            );
         }
         $koneksi->commit();
     } catch (Throwable $e) {

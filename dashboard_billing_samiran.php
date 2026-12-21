@@ -550,12 +550,33 @@ body.mode-biaya-instalasi #biaya-instalasi {
         .history-bill.is-due em { color: #90360c; background: #ffe2c8; }
         .history-breakdown { display: grid; grid-template-columns: 1fr auto; gap: 6px; padding: 0 14px 14px; font-size: 13px; }
         .history-breakdown b { text-align: right; }
-        .history-status { margin-top: 14px; border-top: 1px solid #dae2eb; padding-top: 12px; }
-        .history-status summary { cursor: pointer; font-weight: 600; }
-        .status-history-change { padding: 10px 0 10px 12px; border-left: 2px solid #d5e0ea; }
-        .status-history-change + .status-history-change { margin-top: 3px; }
-        .status-history-change-title { color: #243b53; font-weight: 700; }
-        .status-history-change-meta, .status-history-change-detail { margin-top: 3px; color: #64748b; font-size: 13px; line-height: 1.5; }
+        .history-switch { display:grid; grid-template-columns:1fr 1fr; gap:4px; background:#edf2f7; padding:4px; margin:14px 0 10px; border-radius:10px; }
+        .history-switch button { cursor:pointer; background:transparent; color:#40546c; border:0; border-radius:7px; min-height:40px; padding:6px; font:inherit; font-size:13px; font-weight:600; }
+        .history-switch button[aria-pressed=true] { background:#186ca5; color:white; }
+        .status-history-popup [hidden] { display:none !important; }
+        .history-switch button:focus-visible, .service-event summary:focus-visible { outline:2px solid #2475ad; outline-offset:-2px; }
+        .service-card, .service-event { border:1px solid #dce5ef; border-radius:10px; overflow-wrap:anywhere; }
+        .service-card { padding:14px; }
+        .service-heading { display:flex; align-items:center; flex-wrap:wrap; justify-content:space-between; gap:6px; }
+        .service-badge { display:inline-flex; align-items:center; gap:6px; font-size:12px; font-weight:700; padding:5px 9px; border-radius:16px; color:#116443; background:#e0f6ea; }
+        .service-badge.off { background:#ffebe8; color:#a33125; }
+        .service-badge::before { content:""; width:7px; height:7px; border-radius:50%; background:currentColor; }
+        .service-fields { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,135px),1fr)); gap:10px; border-top:1px solid #e4ebf2; padding-top:10px; margin:10px 0 0; font-size:13px; }
+        .service-fields dt, .service-meta { font-size:12px; color:#566b80; line-height:1.5; }
+        .service-fields dd { font-weight:600; margin:2px 0 0; }
+        .service-note { margin:10px 0 0; font-size:12px; line-height:1.5; color:#485e75; padding:8px 10px; background:#f3f6fa; border-radius:6px; }
+        .service-line { list-style:none; padding:0 4px 0 0; margin:0; }
+        .service-line li { position:relative; padding:0 0 10px 23px; }
+        .service-line li:not(:last-child)::before { content:""; position:absolute; left:7px; top:22px; height:100%; width:2px; background:#d7e3ed; }
+        .service-line li::after { content:""; position:absolute; top:17px; left:1px; height:10px; width:10px; border-radius:50%; background:#179769; border:2px solid white; box-shadow:0 0 0 1px #cad9e5; }
+        .service-line li.off::after { background:#db5449; }
+        .service-event summary { display:grid; grid-template-columns:minmax(0,1fr) auto; align-items:center; gap:8px; cursor:pointer; list-style:none; padding:11px 12px; border-radius:10px; }
+        .service-event summary::-webkit-details-marker { display:none; }
+        .service-event summary::after { content:""; width:6px; height:6px; transform:rotate(45deg); border:solid #536b82; border-width:0 2px 2px 0; }
+        .service-event[open] summary::after { transform:rotate(225deg); }
+        .service-event summary:hover { background:#f7fafd; }
+        .service-event .service-meta { display:block; margin-top:4px; }
+        .service-detail { padding:0 12px 12px; font-size:13px; }
         .status-history-empty { padding: 10px 0; color: #64748b; font-size: 13px; }
         @media (max-width: 540px) {
             .status-history-popup { padding: 18px 14px !important; }
@@ -4437,11 +4458,46 @@ window.pulihkanBiayaInstalasi = async function(id) {
                 : { day: 'numeric', month: 'long', year: 'numeric' });
         }
 
-        function formatStatusHistoryDateTime(value) {
-            if (!value) return 'Belum tercatat';
-            const date = new Date(String(value).replace(' ', 'T'));
-            return Number.isNaN(date.getTime()) ? 'Belum tercatat'
-                : date.toLocaleString('id-ID', { dateStyle: 'long', timeStyle: 'short' });
+        function renderServiceHistory(data) {
+            const esc = escapeStatusHistoryHtml;
+            const badge = status => `<span class="service-badge ${status === 'Tidak Aktif' ? 'off' : ''}">${esc(status)}</span>`;
+            const fields = item => `<dl class="service-fields">
+                <div><dt>Periode terakhir</dt><dd>${formatStatusHistoryDate(item.periode_terakhir, true)}</dd></div>
+                <div><dt>Akhir masa aktif</dt><dd>${formatStatusHistoryDate(item.masa_aktif_sampai)}</dd></div>
+            </dl>`;
+            if (data.status_awal) {
+                return `<section class="service-card">
+                    <div class="service-heading"><strong>Status awal</strong>${badge(data.status_awal.status)}</div>
+                    ${fields(data.pelanggan)}
+                    <p class="service-note">${esc(data.status_awal.catatan)}</p>
+                </section>`;
+            }
+            if (!data.riwayat?.length) return '<div class="status-history-empty">Riwayat belum tersedia.</div>';
+
+            // Gunakan tanggal perubahan, bukan periode tagihan. Simpan semua kejadian dalam bulan yang sama.
+            const events = [...data.riwayat].reverse().map(item => {
+                const date = String(item.created_at || '');
+                const month = formatStatusHistoryDate(date, true);
+                const time = date.match(/[T ](\d{2}):(\d{2})/);
+                const when = month === '-' ? 'Tanggal tidak tercatat' :
+                    formatStatusHistoryDate(date) + (time ? ` &middot; ${time[1]}.${time[2]} WIB` : '');
+                const source = item.sumber === 'sistem' ? 'Sistem otomatis' : 'Admin';
+                return `<li class="${item.status_baru === 'Tidak Aktif' ? 'off' : ''}">
+                    <details class="service-event">
+                        <summary><span>
+                            <span class="service-heading"><strong>${month === '-' ? 'Tanpa tanggal' : month}</strong>${badge(item.status_baru)}</span>
+                            <span class="service-meta">${when} &middot; ${source}</span>
+                        </span></summary>
+                        <div class="service-detail">
+                            <strong>${esc(item.status_lama)} &rarr; ${esc(item.status_baru)}</strong>
+                            <span class="service-meta">Petugas: ${esc(item.dicatat_oleh || 'Tidak tercatat')}</span>
+                            ${fields(item)}
+                            ${item.catatan ? `<p class="service-note">${esc(item.catatan)}</p>` : ''}
+                        </div>
+                    </details>
+                </li>`;
+            });
+            return `<ol class="service-line" aria-label="Perubahan terbaru lebih dulu">${events.join('')}</ol>`;
         }
 
         function lihatRiwayatStatusPelanggan(id) {
@@ -4453,11 +4509,7 @@ window.pulihkanBiayaInstalasi = async function(id) {
                         return;
                     }
                     const pelanggan = data.pelanggan || {};
-                    const riwayat = Array.isArray(data.riwayat) ? data.riwayat : [];
                     const periodeRiwayat = Array.isArray(data.periode_riwayat) ? data.periode_riwayat : [];
-                    const terbaru = [...riwayat].reverse();
-                    const terakhirAktif = terbaru.find(item => item.status_baru === 'Aktif');
-                    const terakhirNonaktif = terbaru.find(item => item.status_baru === 'Tidak Aktif');
                     const uang = new Intl.NumberFormat('id-ID');
                     const rupiah = n => `Rp${uang.format(n)}`;
                     const bills = periodeRiwayat.map(item => {
@@ -4488,28 +4540,26 @@ window.pulihkanBiayaInstalasi = async function(id) {
                                 <span>Aktif sampai</span><b>${formatStatusHistoryDate(item.tanggal_jatuh_tempo)}</b>
                             </div></details>`;
                     }).join('') || '<div class="status-history-empty">Belum ada tagihan.</div>';
-                    const daftarStatus = riwayat.length ? riwayat.map(item => {
-                        const catatan = item.catatan ? `<div class="status-history-change-detail">${escapeStatusHistoryHtml(item.catatan)}</div>` : '';
-                        return `<div class="status-history-change"><div class="status-history-change-title">${escapeStatusHistoryHtml(item.status_lama)} menjadi ${escapeStatusHistoryHtml(item.status_baru)}</div>
-                            <div class="status-history-change-meta">${escapeStatusHistoryHtml(formatStatusHistoryDateTime(item.created_at))} · ${escapeStatusHistoryHtml(item.dicatat_oleh || item.sumber || '-')}</div>
-                            <div class="status-history-change-detail">Periode ${escapeStatusHistoryHtml(formatStatusHistoryDate(item.periode_terakhir, true))} · Aktif sampai ${escapeStatusHistoryHtml(formatStatusHistoryDate(item.masa_aktif_sampai))}</div>${catatan}</div>`;
-                    }).join('') : data.status_tersedia === false
-                        ? '<div class="status-history-empty">Pencatatan perubahan status belum tersedia di database ini.</div>'
-                        : '<div class="status-history-empty">Belum ada catatan perubahan status untuk pelanggan ini.</div>';
                     Swal.fire({
-                        title: `${escapeStatusHistoryHtml(pelanggan.nama || 'Riwayat Status')} · ${escapeStatusHistoryHtml(pelanggan.id_pelanggan || '')}`,
+                        title: `${escapeStatusHistoryHtml(pelanggan.nama || 'Riwayat Status')} &middot; ${escapeStatusHistoryHtml(pelanggan.id_pelanggan || '')}`,
                         html: `${ringkasan}
-                            <div class="history-toolbar"><b>Riwayat tagihan</b>
-                                ${unpaid.length ? `<label><input type="checkbox" class="history-filter">Hanya belum lunas (${unpaid.length})</label>` : ''}
+                            <div class="history-switch" role="group" aria-label="Pilih riwayat">
+                                <button type="button" aria-controls="history-bills" aria-pressed="true">Tagihan</button>
+                                <button type="button" aria-controls="history-service" aria-pressed="false">Status layanan</button>
                             </div>
-                            <div class="status-history-scroll">${daftarPeriode}
-                                <details class="history-status"><summary>Riwayat status layanan</summary>
-                                    ${terakhirAktif ? `<p>Terakhir aktif ? ${formatStatusHistoryDateTime(terakhirAktif.created_at)}</p>` : ''}
-                                    ${terakhirNonaktif ? `<p>Terakhir nonaktif ? ${formatStatusHistoryDateTime(terakhirNonaktif.created_at)}</p>` : ''}
-                                    ${daftarStatus}
-                                </details>
-                            </div>`,
+                            <section id="history-bills">
+                                ${unpaid.length ? `<div class="history-toolbar"><label><input type="checkbox" class="history-filter">Hanya belum lunas (${unpaid.length})</label></div>` : ''}
+                                <div class="status-history-scroll">${daftarPeriode}</div>
+                            </section>
+                            <section id="history-service" class="status-history-scroll" hidden>${renderServiceHistory(data)}</section>`,
                         didOpen: popup => {
+                            const buttons = popup.querySelectorAll('.history-switch button');
+                            buttons.forEach(button => button.addEventListener('click', () => {
+                                buttons.forEach(option => {
+                                    option.setAttribute('aria-pressed', String(option === button));
+                                    popup.querySelector('#' + option.getAttribute('aria-controls')).hidden = option !== button;
+                                });
+                            }));
                             popup.querySelector('.history-filter')?.addEventListener('change', event => {
                                 popup.querySelectorAll('.history-bill.is-paid').forEach(row => row.hidden = event.target.checked);
                                 popup.querySelector('.status-history-scroll').scrollTop = 0;

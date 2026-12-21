@@ -83,6 +83,11 @@ try {
     while ($row = $result->fetch_assoc()) $periodeRiwayat[] = $row;
     $stmt->close();
 
+    // Data lama hanya menjadi acuan tampilan, tidak pernah disisipkan sebagai perubahan.
+    $statusAwal = $statusTersedia && !$riwayat ? [
+        'status' => $pelanggan['status_pelanggan'],
+        'catatan' => 'Tanggal perubahan sebelumnya tidak tercatat.',
+    ] : null;
     echo json_encode([
         'success' => true,
         'pelanggan' => [
@@ -93,6 +98,7 @@ try {
             'masa_aktif_sampai' => $pelanggan['langganan_selesai'] ?: null,
         ],
         'status_tersedia' => $statusTersedia,
+        'status_awal' => $statusAwal,
         'riwayat' => $riwayat,
         'periode_riwayat' => $periodeRiwayat,
     ], JSON_UNESCAPED_UNICODE);

@@ -33,15 +33,10 @@ try {
         exit;
     }
 
-    if (($pelanggan['status_pelanggan'] ?? 'Aktif') !== $status) {
-        salamCatatRiwayatStatusPelanggan(
-            $koneksi,
-            $pelanggan,
-            $status,
-            'admin',
-            (string) ($_SESSION['username'] ?? 'Admin'),
-            $status === 'Tidak Aktif' ? 'Status dinonaktifkan oleh admin.' : 'Status diaktifkan kembali oleh admin.'
-        );
+    if ($pelanggan['status_pelanggan'] === $status) {
+        $koneksi->commit();
+        echo json_encode(['success' => true, 'message' => 'Status pelanggan tidak berubah.']);
+        exit;
     }
 
     if ($status === 'Tidak Aktif') {
@@ -50,21 +45,16 @@ try {
         $stmt->bind_param('i', $id);
         if (!$stmt->execute()) throw new RuntimeException($stmt->error);
         $stmt->close();
-        $koneksi->commit();
-        echo json_encode(['success' => true, 'message' => 'Pelanggan dinonaktifkan. Tagihan periode berikutnya tidak dibuat sampai pelanggan diaktifkan kembali.']);
-        exit;
-    }
-
-    $today = date('Y-m-d');
-    $periodeBulanIni = date('Y-m-01');
-    $periodeTerakhir = !empty($pelanggan['waktu'])
-        ? salamBillingPeriodMonth((string) $pelanggan['waktu'])->format('Y-m-d')
-        : '';
-    $jumlahTunggakanJeda = 0;
-    $totalTunggakanJeda = 0.0;
-    $tagihanSiklusDibuat = false;
-
-    if (($pelanggan['status_pelanggan'] ?? '') !== 'Aktif') {
+        $message = 'Pelanggan dinonaktifkan. Tagihan periode berikutnya tidak dibuat sampai pelanggan diaktifkan kembali.';
+    } else {
+        $today = date('Y-m-d');
+        $periodeBulanIni = date('Y-m-01');
+        $periodeTerakhir = !empty($pelanggan['waktu'])
+            ? salamBillingPeriodMonth((string) $pelanggan['waktu'])->format('Y-m-d')
+            : '';
+        $jumlahTunggakanJeda = 0;
+        $totalTunggakanJeda = 0.0;
+        $tagihanSiklusDibuat = false;
         $masaAktifLama = (string) ($pelanggan['langganan_selesai'] ?? '');
 
         if ($periodeTerakhir === '' || $masaAktifLama >= $today) {
@@ -149,18 +139,21 @@ try {
             $jumlahTunggakanJeda = (int) ($ringkasan['jumlah'] ?? 0);
             $totalTunggakanJeda = (float) ($ringkasan['total'] ?? 0);
         }
+        $message = $tagihanSiklusDibuat
+            ? 'Pelanggan diaktifkan dan tagihan periode aktif dibuat sesuai tanggal pendaftarannya.'
+            : 'Pelanggan diaktifkan kembali. Tagihan yang masih berlaku tetap dipertahankan.';
+        if ($jumlahTunggakanJeda > 0) {
+            $message = $jumlahTunggakanJeda . ' periode jeda dicatat sebagai tunggakan ('
+                . salamRupiah($totalTunggakanJeda) . '). '
+                . ($tagihanSiklusDibuat ? 'Tagihan periode aktif juga dibuat.' : 'Tagihan yang masih berlaku tetap dipertahankan.');
+        }
     }
 
+    salamCatatRiwayatStatusPelanggan(
+        $koneksi, $pelanggan, $status, 'admin', (string) ($_SESSION['username'] ?? ''),
+        'Perubahan melalui dashboard.'
+    );
     $koneksi->commit();
-
-    $message = $tagihanSiklusDibuat
-        ? 'Pelanggan diaktifkan dan tagihan periode aktif dibuat sesuai tanggal pendaftarannya.'
-        : 'Pelanggan diaktifkan kembali. Tagihan yang masih berlaku tetap dipertahankan.';
-    if ($jumlahTunggakanJeda > 0) {
-        $message = $jumlahTunggakanJeda . ' periode jeda dicatat sebagai tunggakan ('
-            . salamRupiah($totalTunggakanJeda) . '). '
-            . ($tagihanSiklusDibuat ? 'Tagihan periode aktif juga dibuat.' : 'Tagihan yang masih berlaku tetap dipertahankan.');
-    }
     echo json_encode(['success' => true, 'message' => $message]);
 } catch (Throwable $e) {
     try {

@@ -8,7 +8,7 @@ $host = 'localhost';
 $username = 'root';
 $password = '';
 $explicitDatabase = getenv('BILLING_SAMIRAN_DB_NAME');
-$dbname = $explicitDatabase ?: 'billingsamiran';
+$dbname = $explicitDatabase ?: 'samiran';
 
 $koneksi = @new mysqli($host, $username, $password, $dbname);
 
