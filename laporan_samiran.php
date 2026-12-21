@@ -629,6 +629,34 @@ $exportQuery = http_build_query([
             margin: 3px 0 0;
             font-size: 13px;
         }
+        @media (min-width: 1101px) {
+            .billing-summary-cards {
+                grid-template-columns: repeat(6, minmax(0, 1fr));
+                gap: 12px;
+            }
+            .billing-summary-cards .stat-card {
+                min-width: 0;
+                min-height: 78px;
+                padding: 10px;
+                gap: 8px;
+            }
+            .billing-summary-cards .stat-card .icon {
+                width: clamp(34px, 2.5vw, 48px);
+                height: clamp(34px, 2.5vw, 48px);
+                flex-basis: clamp(34px, 2.5vw, 48px);
+                font-size: clamp(15px, 1.2vw, 22px);
+            }
+            .billing-summary-cards .stat-card h3 {
+                min-width: 0;
+                font-size: clamp(12px, 1.05vw, 19px);
+                white-space: nowrap;
+                word-break: normal;
+            }
+            .billing-summary-cards .stat-card p {
+                font-size: clamp(10px, .7vw, 12px);
+                line-height: 1.2;
+            }
+        }
 
         .table-section {
             background: transparent;
@@ -1707,7 +1735,7 @@ $exportQuery = http_build_query([
         <?php endif; ?>
 
         <?php if ($activeTab === 'billing'): ?>
-            <div class="stats-cards">
+            <div class="stats-cards billing-summary-cards">
                 <div class="stat-card"><div class="icon bg-primary"><i class="fas fa-users"></i></div><div><h3><?= $totalPelanggan; ?></h3><p>Total data</p></div></div>
                 <div class="stat-card"><div class="icon bg-success"><i class="fas fa-check-circle"></i></div><div><h3><?= $totalLunas; ?></h3><p>Lunas</p></div></div>
                 <div class="stat-card"><div class="icon bg-danger"><i class="fas fa-clock"></i></div><div><h3><?= $totalBelumLunas; ?></h3><p>Belum Bayar</p></div></div>
