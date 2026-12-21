@@ -5,8 +5,8 @@ date_default_timezone_set('Asia/Jakarta');
  * Nilai dapat dioverride melalui environment variable tanpa mengubah source code.
  */
 $host = 'localhost';
-$username = 'root';
-$password = '';
+$username ='billing';  
+$password ='s0t0kudus'; 
 $explicitDatabase = getenv('BILLING_SAMIRAN_DB_NAME');
 $dbname = $explicitDatabase ?: 'samiran_billing';
 
