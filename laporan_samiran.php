@@ -1740,8 +1740,8 @@ $exportQuery = http_build_query([
                 <div class="stat-card"><div class="icon bg-success"><i class="fas fa-check-circle"></i></div><div><h3><?= $totalLunas; ?></h3><p>Lunas</p></div></div>
                 <div class="stat-card"><div class="icon bg-danger"><i class="fas fa-clock"></i></div><div><h3><?= $totalBelumLunas; ?></h3><p>Belum Bayar</p></div></div>
                 <div class="stat-card"><div class="icon bg-partial"><i class="fas fa-coins"></i></div><div><h3><?= count(array_filter($rows, fn($r)=>$r['status_bayar']==='Kurang Bayar')) ?></h3><p>Kurang Bayar</p></div></div>
-                <div class="stat-card"><div class="icon bg-purple"><i class="fas fa-money-bill-wave"></i></div><div><h3><?= $filterMode === 'tanggal_bayar' ? count($rows) : salamRupiah($totalTagihan); ?></h3><p><?= $filterMode === 'tanggal_bayar' ? 'Transaksi diterima' : 'Total tagihan berjalan' ?></p></div></div>
-                <div class="stat-card"><div class="icon bg-warning"><i class="fas fa-receipt"></i></div><div><h3><?= salamRupiah($totalDibayar); ?></h3><p><?= $filterMode === 'tanggal_bayar' ? 'Penerimaan sesuai tanggal bayar' : 'Total dibayar untuk periode tagihan' ?></p></div></div>
+                <div class="stat-card"><div class="icon bg-purple"><i class="fas fa-money-bill-wave"></i></div><div><h3><?= $filterMode === 'tanggal_bayar' ? count($rows) : salamRupiah($totalTagihan); ?></h3><p><?= $filterMode === 'tanggal_bayar' ? 'Jumlah transaksi diterima' : 'Total tagihan periode' ?></p></div></div>
+                <div class="stat-card"><div class="icon bg-warning"><i class="fas fa-receipt"></i></div><div><h3><?= salamRupiah($totalDibayar); ?></h3><p><?= $filterMode === 'tanggal_bayar' ? 'Total uang diterima pada tanggal terpilih' : 'Total dibayar untuk tagihan periode terpilih' ?></p></div></div>
             </div>
 
             <div class="table-section">

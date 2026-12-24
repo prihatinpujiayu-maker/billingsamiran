@@ -1154,9 +1154,9 @@ function salamExportXlsx(
     $sheetRows[] = '<row r="8" ht="22" customHeight="1">'
         . salamExcelTextCell('A8', 'Total Data', 5)
         . salamExcelNumberCell('B8', count($rows), 6)
-        . salamExcelTextCell('C8', $filterMode === 'tanggal_bayar' ? 'Transaksi' : 'Total Tagihan Berjalan', 5)
+        . salamExcelTextCell('C8', $filterMode === 'tanggal_bayar' ? 'Jumlah transaksi diterima' : 'Total tagihan periode', 5)
         . salamExcelNumberCell('D8', $filterMode === 'tanggal_bayar' ? count($rows) : $totalTagihan, 7)
-        . salamExcelTextCell('E8', 'Total Dibayar', 5)
+        . salamExcelTextCell('E8', $filterMode === 'tanggal_bayar' ? 'Total uang diterima pada tanggal terpilih' : 'Total dibayar untuk tagihan periode terpilih', 5)
         . salamExcelNumberCell('F8', $totalDibayar, 7)
         . '</row>';
 
@@ -1648,9 +1648,9 @@ header('Content-Type: text/html; charset=utf-8');
             <td class="summary-label">Total Data</td>
             <td class="summary-value"><?= count($rows); ?></td>
             <?php if ($filterMode !== 'tanggal_bayar'): ?>
-            <td class="summary-label">Total Tagihan Berjalan</td>
+            <td class="summary-label">Total Tagihan Periode</td>
             <td class="summary-value"><?php $sum=0; foreach($rows as $r) $sum+=(float)$r['tagihan']; echo h(salamRupiah($sum)); ?></td><?php endif; ?>
-            <td class="summary-label">Total Dibayar</td>
+            <td class="summary-label"><?= $filterMode === 'tanggal_bayar' ? 'Total Uang Diterima pada Tanggal Terpilih' : 'Total Dibayar untuk Tagihan Periode'; ?></td>
             <td class="summary-value"><?php $sum=0; foreach($rows as $r) $sum+=(float)$r['nominal_dibayar']; echo h(salamRupiah($sum)); ?></td>
         </tr>
     </table>
