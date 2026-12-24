@@ -2297,7 +2297,7 @@ $exportQuery = http_build_query([
                         <textarea id="kas_keterangan" name="keterangan" placeholder="Keterangan transaksi..."></textarea>
                     </div>
                     <div style="padding:9px 11px; border:1px solid #bfdbfe; border-radius:8px; background:#eff6ff; color:#1e40af; font-size:12px;">
-                        Pembayaran bagi hasil yang dicatat lewat tombol <strong>Bayar</strong> sudah otomatis masuk ke catatan pengeluaran. Jangan catat pembayaran yang sama sekali lagi di sini.
+                        Hak bagi hasil Admin Samiran dihitung otomatis sebesar <strong>7% dari pembayaran tagihan internet</strong> pada periode terpilih. Perhitungannya tersedia di tab Bagi Hasil Internal dan tidak perlu dicatat ulang di transaksi operasional.
                     </div>
                 </div>
                 <div class="modal-card-foot">
