@@ -89,6 +89,9 @@ $alasanDiskonTerkunci = match (true) {
     default => 'Ada beberapa catatan tagihan atau diskon pada periode ini. Tinjau datanya terlebih dahulu.',
 };
 $tagihanForm = $data['nominal_tagihan_asli'] ?? $data['tagihan'] ?? 0;
+if ($_SERVER['REQUEST_METHOD'] === 'POST' && !$_POST && !$_FILES && (int)($_SERVER['CONTENT_LENGTH'] ?? 0) > 0) {
+    $errorMessage = 'Formulir tidak diterima PHP. Coba foto lebih kecil. Batas total formulir server ' . ini_get('post_max_size') . '.';
+}
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['update'])) {
     $nama = trim((string) ($_POST['nama'] ?? ''));
     $idPelanggan = trim((string) ($_POST['id_pelanggan'] ?? ''));
@@ -407,7 +410,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['update'])) {
             if ($stmt) {
                 $stmt->close();
             }
-            if ($fotoBaru !== null) {
+            if (!$ok && $fotoBaru !== null) {
                 salamHapusFotoRumah($fotoBaru);
             }
             $dbError = $e->getMessage();
@@ -793,9 +796,10 @@ if ($canAccessAllWilayah && !$isHistorical) {
                         <div class="col">
                             <label class="small" for="edit-foto-rumah">Foto Rumah</label>
                             <?php if (!empty($detail['foto_rumah'])): ?>
-                                <img class="edit-house-photo" src="<?= htmlspecialchars((string) $detail['foto_rumah']); ?>" alt="Foto rumah">
+                                <img class="edit-house-photo" src="foto_rumah.php?file=<?= rawurlencode((string) $detail['foto_rumah']); ?>" alt="Foto rumah">
                             <?php endif; ?>
                             <input type="file" id="edit-foto-rumah" name="foto_rumah" accept="image/jpeg,image/png,image/webp" <?= $isHistorical ? 'disabled' : ''; ?>>
+                            <small><?= $isHistorical ? 'Buka periode berjalan untuk mengganti foto rumah.' : 'JPG, PNG, atau WebP. Maksimal 5 MB atau sesuai batas server jika lebih kecil.' ?></small>
                         </div>
                     </div>
                 </details>

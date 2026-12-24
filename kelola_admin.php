@@ -292,11 +292,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         }
 
         $configLama = salamConfigPembayaranBilling();
-        $configPath = salamPathConfigWilayah();
-        if (!is_writable(is_file($configPath) ? $configPath : dirname($configPath))) {
-            kelolaSetFlash('error', 'PHP tidak dapat menulis config_wilayah.json. Pengaturan lama tetap digunakan.');
-            kelolaRedirect('#config-wilayah');
-        }
         $namaQrisBaru = kelolaNamaFileQrisValid($configLama['qris_image'] ?? '');
         $uploadQrisBaru = '';
         $uploadQris = $_FILES['qris_image'] ?? null;
@@ -336,7 +331,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             if ($uploadQrisBaru !== '') {
                 kelolaHapusFileQris($uploadQrisBaru);
             }
-            kelolaSetFlash('error', 'Config gagal disimpan. Pastikan file config_wilayah.json dapat ditulis oleh aplikasi.');
+            kelolaSetFlash('error', 'Pengaturan gagal disimpan. Periksa izin tulis PHP pada penyimpanan pengaturan dan ruang disk server.');
             kelolaRedirect('#config-wilayah');
         }
 

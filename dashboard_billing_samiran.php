@@ -5280,6 +5280,7 @@ window.pulihkanBiayaInstalasi = async function(id) {
                 body: formData
             })
             .then(async response => {
+                if (response.status === 413) throw new Error('Ukuran unggahan ditolak server. Pilih foto lebih kecil.');
                 const text = await response.text();
                 let data = null;
                 try { data = JSON.parse(text); } catch(e) { data = null; }

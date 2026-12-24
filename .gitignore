@@ -4,3 +4,8 @@
 !/uploads/bukti_bagi_hasil/.htaccess
 /uploads/qris_billing/
 /uploads/foto_rumah/qris/
+/uploads/**/.billing-settings/
+/uploads/foto_rumah_billing/
+/uploads/qris/foto_rumah/
+/uploads/foto_rumah/*.*
+!/uploads/foto_rumah/README.txt
