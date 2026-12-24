@@ -4115,11 +4115,185 @@ window.pulihkanBiayaInstalasi = async function(id) {
             return data;
         }
 
-        async function kirimResi(id, periode, history_id, nomor, nominalLunas = 0) {
+        function labelPeriodeResi(periode) {
+            const ym = String(periode || '').slice(0, 7);
+            if (!/^\d{4}-\d{2}$/.test(ym)) return 'Periode tidak diketahui';
+            return new Date(ym + '-01T00:00:00').toLocaleDateString('id-ID', {month:'long',year:'numeric'});
+        }
+
+        function kunciAlokasiResi(bagian) {
+            return String(bagian.periode || '').slice(0, 7) + '/' + Number(bagian.arsip_id || 0);
+        }
+
+        async function pilihResiWhatsApp(wa, receipts, customerRef) {
+            if (!receipts.length) return false;
+            receipts = receipts.map(receipt => {
+                const allocations = Array.isArray(receipt.alokasi) && receipt.alokasi.length
+                    ? receipt.alokasi
+                    : [{resi_id:receipt.transaksi, id:receipt.transaksi, periode:receipt.periode || customerRef.periode,
+                        arsip_id:receipt.history_id || 0, nominal:receipt.nominal, sisa:0}];
+                return {...receipt, alokasi:allocations};
+            });
+
+            const panel = document.createElement('div');
+            panel.className = 'bayar-form';
+            panel.style.textAlign = 'left';
+            const intro = document.createElement('p');
+            intro.textContent = 'Pilih transaksi resi, lalu centang periode yang ingin dicantumkan.';
+            intro.style.cssText = 'margin:0 0 10px;color:#64748b';
+            const daftarResi = document.createElement('div');
+            daftarResi.style.cssText = 'max-height:22vh;overflow:auto;border-bottom:1px solid #e2e8f0;margin-bottom:12px';
+            const daftarAlokasi = document.createElement('div');
+            daftarAlokasi.style.cssText = 'max-height:28vh;overflow:auto';
+            const pilihSemua = document.createElement('label');
+            pilihSemua.style.cssText = 'display:flex;gap:8px;align-items:center;margin:10px 0;font-weight:600';
+            const semua = document.createElement('input');
+            semua.type = 'checkbox';
+            pilihSemua.append(semua, ' Semua periode pada resi');
+            const tagihanSaja = document.createElement('button');
+            tagihanSaja.type = 'button';
+            tagihanSaja.textContent = 'Pilih tagihan periode ini saja';
+            tagihanSaja.style.cssText = 'border:1px solid #cbd5e1;border-radius:6px;padding:6px 10px;background:#fff;color:#334155;cursor:pointer;margin:2px 0 8px';
+            const total = document.createElement('div');
+            total.className = 'bayar-row';
+            total.style.cssText = 'border-top:1px solid #e2e8f0;padding-top:12px;margin-top:10px;font-weight:700';
+            total.setAttribute('aria-live', 'polite');
+            panel.append(intro, daftarResi, tagihanSaja, pilihSemua, daftarAlokasi, total);
+
+            let activeIndex = 0;
+            const remembered = new Map();
+            let allocationBoxes = [];
+            const money = value => 'Rp' + Number(value || 0).toLocaleString('id-ID');
+            const activeReceipt = () => receipts[activeIndex];
+            const selectedParts = () => activeReceipt().alokasi.filter((_, index) => allocationBoxes[index]?.checked);
+            const updateTotal = () => {
+                const picked = selectedParts();
+                semua.checked = picked.length === activeReceipt().alokasi.length;
+                semua.indeterminate = picked.length > 0 && !semua.checked;
+                total.textContent = 'Total periode terpilih: ' + money(picked.reduce((sum, part) => sum + Number(part.nominal || 0), 0));
+                if (Swal.getConfirmButton()) Swal.getConfirmButton().disabled = picked.length === 0;
+                if (Swal.getDenyButton()) Swal.getDenyButton().disabled = picked.length === 0;
+            };
+            const renderParts = () => {
+                daftarAlokasi.replaceChildren();
+                const receipt = activeReceipt();
+                const currentIndex = receipt.alokasi.findIndex(part => String(part.periode || '').slice(0, 7) === String(customerRef.periode || '').slice(0, 7));
+                tagihanSaja.disabled = currentIndex < 0;
+                tagihanSaja.style.opacity = currentIndex < 0 ? '.55' : '1';
+                const old = remembered.get(activeIndex) || new Set(receipt.alokasi.map(kunciAlokasiResi));
+                allocationBoxes = receipt.alokasi.map(part => {
+                    const row = document.createElement('label');
+                    row.className = 'bayar-row';
+                    row.style.cssText = 'display:flex;justify-content:space-between;gap:12px;align-items:center;padding:9px 2px';
+                    const kiri = document.createElement('span');
+                    kiri.style.cssText = 'display:flex;gap:8px;align-items:center';
+                    const check = document.createElement('input');
+                    check.type = 'checkbox';
+                    check.checked = old.has(kunciAlokasiResi(part));
+                    kiri.append(check, labelPeriodeResi(part.periode));
+                    const amount = document.createElement('b');
+                    amount.textContent = money(part.nominal);
+                    row.append(kiri, amount);
+                    daftarAlokasi.append(row);
+                    check.onchange = () => {
+                        remembered.set(activeIndex, new Set(selectedParts().map(kunciAlokasiResi)));
+                        updateTotal();
+                    };
+                    return check;
+                });
+                updateTotal();
+            };
+            receipts.forEach((receipt, index) => {
+                const row = document.createElement('label');
+                row.className = 'bayar-row';
+                row.style.cssText = 'display:flex;justify-content:space-between;gap:10px;align-items:center;padding:8px 2px';
+                const kiri = document.createElement('span');
+                kiri.style.cssText = 'display:flex;gap:8px;align-items:center';
+                const radio = document.createElement('input');
+                radio.type = 'radio';
+                radio.name = 'resi-terpilih';
+                radio.checked = index === 0;
+                const title = document.createElement('span');
+                title.textContent = receipt.label || labelPeriodeResi(receipt.periode);
+                kiri.append(radio, title);
+                const amount = document.createElement('b');
+                amount.textContent = money(receipt.nominal);
+                row.append(kiri, amount);
+                daftarResi.append(row);
+                radio.onchange = () => {
+                    remembered.set(activeIndex, new Set(selectedParts().map(kunciAlokasiResi)));
+                    activeIndex = index;
+                    renderParts();
+                };
+            });
+            semua.onchange = () => {
+                allocationBoxes.forEach(box => box.checked = semua.checked);
+                remembered.set(activeIndex, new Set(selectedParts().map(kunciAlokasiResi)));
+                updateTotal();
+            };
+            tagihanSaja.onclick = () => {
+                const receipt = activeReceipt();
+                const currentPeriod = String(customerRef.periode || '').slice(0, 7);
+                allocationBoxes.forEach((box, index) => {
+                    box.checked = String(receipt.alokasi[index]?.periode || '').slice(0, 7) === currentPeriod;
+                });
+                remembered.set(activeIndex, new Set(selectedParts().map(kunciAlokasiResi)));
+                updateTotal();
+            };
+            renderParts();
+            const result = await Swal.fire({
+                titleText: 'Pilih rincian resi', html: panel, width: 540,
+                showCancelButton: true, cancelButtonText: 'Batal',
+                showDenyButton: true, denyButtonText: 'Cetak Nota', confirmButtonText: 'Kirim Resi WhatsApp',
+                didOpen: updateTotal,
+                preConfirm: async () => {
+                    const receipt = activeReceipt();
+                    const alokasiPilihan = selectedParts().map(kunciAlokasiResi);
+                    if (!alokasiPilihan.length) return false;
+                    const chat = window.open('about:blank', '_blank');
+                    try {
+                        const response = await transaksiBilling({
+                            ...customerRef, aksi:'resi', periode:receipt.periode || customerRef.periode,
+                            history_id:Number(receipt.history_id || 0), transaksi:Number(receipt.transaksi),
+                            alokasi_pilihan:alokasiPilihan
+                        });
+                        return {pesan:response.pesan, chat};
+                    } catch (error) {
+                        if (chat && !chat.closed) chat.close();
+                        Swal.showValidationMessage(error.message || 'Resi gagal disiapkan.');
+                        return false;
+                    }
+                },
+                preDeny: () => {
+                    const receipt = activeReceipt();
+                    const picked = selectedParts();
+                    if (!picked.length) return false;
+                    const params = new URLSearchParams({
+                        id:String(customerRef.id), periode:receipt.periode || customerRef.periode,
+                        history_id:String(receipt.history_id || 0), transaksi:String(receipt.transaksi),
+                        alokasi:picked.map(kunciAlokasiResi).join(',')
+                    });
+                    const tab = window.open('nota_samiran.php?' + params.toString(), '_blank');
+                    if (!tab) window.location.assign('nota_samiran.php?' + params.toString());
+                    return true;
+                }
+            });
+            if (result.isConfirmed && result.value) {
+                const url = 'https://wa.me/' + wa + '?text=' + encodeURIComponent(result.value.pesan);
+                const chat = result.value.chat;
+                if (!chat) window.location.assign(url);
+                else if (!chat.closed) chat.location.replace(url);
+                return true;
+            }
+            return result.isDenied;
+        }
+
+        async function kirimResi(id, periode, history_id, nomor, nominalLunas = 0, receiptsJson = '[]') {
             const wa = normaliseWhatsAppNumber(nomor);
             if (!wa) return Swal.fire('Nomor WhatsApp belum valid','Lengkapi nomor pelanggan terlebih dahulu.','warning');
             const ref = {id,periode,history_id};
-            let pembayaran = null;
+            let receipts = [];
+            try { receipts = JSON.parse(receiptsJson || '[]'); } catch (_) {}
             if (nominalLunas > 0) {
                 try {
                     const data = await transaksiBilling({...ref,aksi:'detail'});
@@ -4128,38 +4302,65 @@ window.pulihkanBiayaInstalasi = async function(id) {
                         loadStats();
                         return Swal.fire('Tagihan berubah','Periksa kembali nominal dan status pembayaran.','info');
                     }
-                    const bulan = new Date(periode+'-01T00:00:00').toLocaleDateString('id-ID',{month:'long',year:'numeric'});
+                    const bulan = labelPeriodeResi(periode);
                     const ok = await Swal.fire({
-                        titleText:'Lunasi dan kirim resi?',
-                        text:'Sudah menerima Rp'+nominalLunas.toLocaleString('id-ID')+' dari '+data.nama+' untuk '+bulan+'?',
+                        titleText:'Catat pelunasan dan pilih resi?',
+                        text:'Konfirmasi bahwa '+data.nama+' sudah membayar Rp'+nominalLunas.toLocaleString('id-ID')+' untuk '+bulan+'.',
                         showCancelButton:true, cancelButtonText:'Batal', focusCancel:true,
-                        confirmButtonText:'Ya, lunasi dan buka WhatsApp'
+                        confirmButtonText:'Ya, catat pelunasan'
                     });
                     if (!ok.isConfirmed) return;
-                    pembayaran = {...ref,aksi:'bayar',nominal:nominalLunas,sisa:data.sisa,dibayar:0,token:data.token};
-                } catch(e) { return Swal.fire('Periksa tagihan',e.message,'error'); }
+                    let tersimpan = false;
+                    try {
+                        const hasil = await transaksiBilling({
+                            ...ref, aksi:'bayar', nominal:nominalLunas, sisa:data.sisa,
+                            dibayar:data.dibayar, token:data.token
+                        });
+                        tersimpan = true;
+                        loadData(currentPage,currentSearch,currentFilter);
+                        loadStats();
+                        const item = hasil.riwayat.at(-1);
+                        if (!item) throw new Error('Pembayaran tersimpan, tetapi resi belum dapat disiapkan.');
+                        const allocations = item.alokasi?.length ? item.alokasi : [{
+                            resi_id:item.id, id:item.id, periode, arsip_id:history_id,
+                            nominal:item.nominal, sisa:item.sisa
+                        }];
+                        await pilihResiWhatsApp(wa, [{
+                            transaksi:Number(item.id), periode, history_id:Number(history_id || 0),
+                            label:allocations.length > 1 ? 'Pembayaran gabungan' : labelPeriodeResi(periode),
+                            nominal:allocations.reduce((sum, part) => sum + Number(part.nominal || 0), 0),
+                            alokasi:allocations
+                        }], ref);
+                    } catch (error) {
+                        Swal.fire(tersimpan ? 'Pembayaran sudah tersimpan' : 'Pembayaran gagal', error.message, 'error');
+                    }
+                    return;
+                } catch (error) {
+                    return Swal.fire('Periksa tagihan', error.message, 'error');
+                }
             }
-            const chat = window.open('about:blank','_blank');
-            let tersimpan = false;
             try {
-                if (chat) {
-                    chat.opener = null;
-                    chat.document.title = 'Menyiapkan resi';
+                const data = await transaksiBilling({...ref,aksi:'detail'});
+                if (!receipts.length) {
+                    receipts = data.riwayat.map(item => {
+                        const group = item.alokasi || [];
+                        const resiId = group[0]?.resi_id || item.id || item.tanggal_bayar;
+                        return {
+                            transaksi: Number(item.id), periode, history_id:Number(history_id || 0),
+                            label: group.length > 1 ? 'Pembayaran gabungan' :
+                                new Date(periode+'-01T00:00:00').toLocaleDateString('id-ID',{month:'long',year:'numeric'}),
+                            nominal: group.length ? group.reduce((sum, part) => sum + Number(part.nominal), 0) : Number(item.nominal),
+                            alokasi: group.length ? group : [{resi_id:resiId,id:item.id,periode,arsip_id:Number(history_id || 0),nominal:Number(item.nominal),sisa:Number(item.sisa)}],
+                            pesan: item.pesan
+                        };
+                    });
+                    const seen = new Set();
+                    receipts = receipts.filter(item => !seen.has(item.transaksi) && seen.add(item.transaksi));
                 }
-                const data = await transaksiBilling(pembayaran || {...ref,aksi:'detail'});
-                if (pembayaran) {
-                    tersimpan = true;
-                    loadData(currentPage,currentSearch,currentFilter);
-                    loadStats();
-                }
-                const pesan = data.riwayat.at(-1)?.pesan;
-                if (!pesan) throw new Error('Belum ada bukti pembayaran. Periksa kembali status tagihan.');
-                const url = 'https://wa.me/' + wa + '?text=' + encodeURIComponent(pesan);
-                if (!chat) window.location.assign(url);
-                else if (!chat.closed) chat.location.replace(url);
+                if (!receipts.length) return Swal.fire('Belum ada resi','Belum ada pembayaran tercatat untuk pelanggan ini.','info');
+                await pilihResiWhatsApp(wa, receipts, ref);
             } catch(e) {
-                if (chat && !chat.closed) chat.close();
-                Swal.fire(tersimpan ? 'Pembayaran sudah tersimpan' : 'Periksa resi',e.message,'error');
+                Swal.fire('Periksa resi', e.message, 'error');
             }
         }
 

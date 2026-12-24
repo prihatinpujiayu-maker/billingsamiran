@@ -625,11 +625,11 @@ function salamPetugasResi(array $item): string
     return in_array($nama, ['Data lama', '-'], true) ? '' : $nama;
 }
 
-function salamPesanResi(array $data, array $item, array $config): string
+function salamPesanResi(array $data, array $item, array $config, ?array $alokasiDipilih = null): string
 {
     $template = salamTemplatePesanBilling('teks_resi', $config);
     if (!str_contains($template, '{rincian}')) $template .= "\n{rincian}";
-    $alokasi = $item['alokasi'] ?? [];
+    $alokasi = $alokasiDipilih ?? ($item['alokasi'] ?? []);
     $id = $alokasi[0]['resi_id'] ?? $item['id'] ?? null;
     $lines = ['Bukti pembayaran internet'.($id ? ' #P-'.$id : ''), 'ID Pelanggan: '.$data['id_pelanggan']];
     $paket = trim((string)($data['paket'] ?? ''));
@@ -639,12 +639,12 @@ function salamPesanResi(array $data, array $item, array $config): string
     if ($petugas !== '') $lines[] = 'Petugas: '.$petugas;
     if ($alokasi) {
         foreach ($alokasi as $bagian) {
-            $lines[] = salamBulananIndonesia($bagian['periode'].'-01',false).': '.salamRupiah($bagian['nominal'])
-                . ($bagian['sisa'] > 0 ? ' (sisa '.salamRupiah($bagian['sisa']).')' : ' (Lunas)');
+            $lines[] = salamBulananIndonesia(substr((string)$bagian['periode'],0,7).'-01',false).': '.salamRupiah($bagian['nominal'])
+                . ($bagian['sisa'] > 0 ? ' (kurang '.salamRupiah($bagian['sisa']).')' : ' (Lunas)');
         }
-        $lines[] = 'Total diterima: '.salamRupiah(array_sum(array_column($alokasi,'nominal')));
+        $lines[] = 'Total pembayaran periode terpilih: '.salamRupiah(array_sum(array_column($alokasi,'nominal')));
     } else {
-        $lines[] = 'Periode: '.salamBulananIndonesia($data['periode'].'-01',false);
+        $lines[] = 'Periode: '.salamBulananIndonesia(substr((string)$data['periode'],0,7).'-01',false);
         $lines[] = 'Tagihan: '.salamRupiah($item['tagihan'] ?? $data['tagihan']);
         $lines[] = 'Diterima: '.salamRupiah($item['nominal']);
         $lines[] = 'Sisa saat transaksi: '.salamRupiah($item['sisa']);

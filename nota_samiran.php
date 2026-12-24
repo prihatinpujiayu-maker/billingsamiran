@@ -52,9 +52,41 @@ $tanggalCetak = salamTanggalWaktuIndonesia();
 $periodeTagihan = substr($periode, 0, 4) === '2025' || substr((string)($data['waktu'] ?? ''), 0, 4) === '2025' ? 'Sisa Tagihan 2025 ? ' . $data['waktu'] . ' ? #' . $data['tagihan_riwayat_id'] : salamBulananIndonesia($data['waktu'] ?? null, false);
 $masaAktif = salamBulananIndonesia($data['langganan_selesai'] ?? null, true);
 $grup = salamAlokasiResi($koneksi,$id,(int)($transaksi['id'] ?? 0));
+if (!$grup && $transaksi) {
+    $grup = [[
+        'resi_id' => (int) $transaksi['id'],
+        'id' => (int) $transaksi['id'],
+        'periode' => $periode . '-01',
+        'arsip_id' => $arsip,
+        'nominal' => (float) $transaksi['nominal'],
+        'sisa' => (float) $transaksi['sisa'],
+        'tanggal_bayar' => $transaksi['tanggal_bayar'],
+    ]];
+}
+$alokasiParam = trim((string) ($_GET['alokasi'] ?? ''));
+if ($alokasiParam !== '') {
+    $keysDiminta = array_values(array_unique(array_filter(explode(',', $alokasiParam), 'strlen')));
+    $grupTersedia = [];
+    foreach ($grup as $bagian) {
+        $key = salamPeriodeYm((string) $bagian['periode']) . '/' . (int) ($bagian['arsip_id'] ?? 0);
+        $grupTersedia[$key] = $bagian;
+    }
+    foreach ($keysDiminta as $key) {
+        if (!isset($grupTersedia[$key])) exit('Periode yang dipilih tidak cocok dengan resi ini.');
+    }
+    $grup = array_values(array_map(static fn(string $key): array => $grupTersedia[$key], $keysDiminta));
+    if (!$grup) exit('Pilih minimal satu periode untuk nota.');
+}
 if ($grup) {
     $nomorNota = 'P-'.$grup[0]['resi_id'];
-    if (count($grup)>1) $periodeTagihan = 'Pembayaran gabungan';
+    $periodeTerpilih = [];
+    foreach ($grup as $bagian) {
+        $ym = salamPeriodeYm((string) $bagian['periode']);
+        $periodeTerpilih[$ym] = salamBulananIndonesia($ym . '-01', false);
+    }
+    $periodeTagihan = count($periodeTerpilih) > 1
+        ? 'Pembayaran gabungan: ' . implode(', ', $periodeTerpilih)
+        : (reset($periodeTerpilih) ?: $periodeTagihan);
     $statusNota = array_sum(array_column($grup,'sisa')) > 0 ? 'Kurang Bayar' : 'Lunas';
 } elseif ($transaksi) $nomorNota .= '-P'.$transaksi['id'];
 $tanggalBayar = $adaBayar ? salamBulananIndonesia($data['tanggal_bayar'] ?? null, true) : '-';
@@ -320,10 +352,10 @@ $tanggalBayar = $adaBayar ? salamBulananIndonesia($data['tanggal_bayar'] ?? null
         <table>
             <?php if ($grup): ?>
             <?php foreach ($grup as $bagian): ?>
-            <tr><td><?= salamBulananIndonesia($bagian['periode'].'-01',false) ?></td><td><?= salamRupiah($bagian['nominal']) ?></td></tr>
-            <?php if ($bagian['sisa'] > 0): ?><tr><td>Sisa bulan ini</td><td><?= salamRupiah($bagian['sisa']) ?></td></tr><?php endif; ?>
+            <tr><td><?= salamBulananIndonesia(salamPeriodeYm((string)$bagian['periode']).'-01',false) ?></td><td><?= salamRupiah($bagian['nominal']) ?></td></tr>
+            <?php if ($bagian['sisa'] > 0): ?><tr><td>Kurang bayar</td><td><?= salamRupiah($bagian['sisa']) ?></td></tr><?php endif; ?>
             <?php endforeach; ?>
-            <tr><td class="total">Total diterima</td><td class="total"><?= salamRupiah(array_sum(array_column($grup,'nominal'))) ?></td></tr>
+            <tr><td class="total">Total dibayar</td><td class="total"><?= salamRupiah(array_sum(array_column($grup,'nominal'))) ?></td></tr>
             <?php if (salamPetugasResi($transaksi) !== ''): ?>
             <tr><td>Petugas</td><td><?= htmlspecialchars(salamPetugasResi($transaksi)) ?></td></tr>
             <?php endif; ?>

@@ -73,6 +73,9 @@ $paketTersimpan = (string) ($data['paket'] ?? '');
 $paketTampilanAwal = salamNamaPaketTampilan($paketTersimpan, $tarifTersimpan);
 $tarifNormalPeriode = (float) ($data['tarif_langganan'] ?? $diskonPeriodeIni['tarif_normal'] ?? 0);
 $statusBayarTersimpan = (string) ($data['status_bayar'] ?? 'Belum Lunas');
+$tagihanLunas = !$isHistorical && $statusBayarTersimpan === 'Lunas';
+$keteranganTagihanLunas = $profilSaja ? 'Tagihan terakhir pelanggan sudah lunas.' : 'Tagihan periode ini sudah lunas.';
+$pesanTagihanLunas = $keteranganTagihanLunas . ' Nama, ID pelanggan, kode pelanggan, dan nomor WA tetap bisa diubah. Alamat, detail alamat, paket, tarif, periode tagihan, masa aktif, status pembayaran, dan status layanan tidak dapat diubah.';
 $sudahAdaPembayaran = $statusBayarTersimpan !== 'Belum Lunas' || (float) ($data['nominal_dibayar'] ?? 0) > 0;
 $bolehDiskon = !$profilSaja && !$diskonAmbigu && substr($requestedPeriode, 0, 4) !== '2025'
     && !$sudahAdaPembayaran;
@@ -131,8 +134,47 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['update'])) {
     if ($diskonBerubah && (!$bolehDiskon || $nominalDiskonInput < 0)) {
         $errorMessage = 'Diskon belum dapat diubah pada tagihan ini. Tinjau status pembayaran dan catatan periode.';
     }
+    $editProfilTanpaTagihan = !$profilSaja && !$isHistorical
+        && $tarif !== false
+        && round((float) $tarif - $tarifTersimpan, 2) === 0.0
+        && (string) ($_POST['waktu'] ?? '') === (string) ($data['waktu'] ?? '')
+        && (string) ($_POST['langganan_selesai'] ?? '') === (string) ($data['langganan_selesai'] ?? '')
+        && !salamPaketBenarBerubah($paketTersimpan, $paket)
+        && !$diskonBerubah
+        && !$instalasiDiubah;
     $statusForm = $_POST['status_bayar_awal'] ?? $statusBayarTersimpan;
-    if (!$profilSaja && $statusForm !== $statusBayarTersimpan) {
+    if ($tagihanLunas) {
+        $lockedFieldChanged = false;
+        if (array_key_exists('paket', $_POST) && strcasecmp(trim($paket), trim($paketTersimpan)) !== 0) {
+            $lockedFieldChanged = true;
+        }
+        if (array_key_exists('tarif_langganan', $_POST) && $tarif !== false
+            && round((float) $tarif - $tarifTersimpan, 2) !== 0.0) {
+            $lockedFieldChanged = true;
+        }
+        if (array_key_exists('waktu', $_POST)
+            && (string) $_POST['waktu'] !== (string) ($data['waktu'] ?? '')) {
+            $lockedFieldChanged = true;
+        }
+        if (array_key_exists('langganan_selesai', $_POST)
+            && (string) $_POST['langganan_selesai'] !== (string) ($data['langganan_selesai'] ?? '')) {
+            $lockedFieldChanged = true;
+        }
+        if ($canAccessAllWilayah && array_key_exists('alamat', $_POST)
+            && salamNamaWilayahTampilan($alamat) !== salamNamaWilayahTampilan($alamatPelanggan['alamat'])) {
+            $lockedFieldChanged = true;
+        }
+        if ($detailAlamatInput !== null && trim($detailAlamatInput) !== trim($detailAlamat)) {
+            $lockedFieldChanged = true;
+        }
+        if ($statusForm !== $statusBayarTersimpan || isset($_POST['status_bayar'])) {
+            $lockedFieldChanged = true;
+        }
+        if ($lockedFieldChanged) {
+            $errorMessage = $pesanTagihanLunas;
+        }
+    }
+    if (!$profilSaja && !$editProfilTanpaTagihan && $statusForm !== $statusBayarTersimpan) {
         $errorMessage = 'Status pembayaran sudah berubah. Buka ulang formulir dan coba lagi.';
     }
     $periodeTagihan = trim((string) ($_POST['waktu'] ?? ''));
@@ -245,7 +287,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['update'])) {
         }
 
         // Urutan SET menjaga status lama tersedia sampai metadata pembayaran selesai diproses.
-        $sql = $profilSaja
+        $sql = ($profilSaja || $editProfilTanpaTagihan)
             ? 'UPDATE pelanggan_samiran SET nama = ?, id_pelanggan = ?, kode_pelanggan = ?, nomor_pelanggan = ?, alamat = ?, paket = ? WHERE id = ?'
             : "UPDATE pelanggan_samiran
                 SET nama = ?, id_pelanggan = ?, kode_pelanggan = ?, nomor_pelanggan = ?,
@@ -268,7 +310,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['update'])) {
             if (!$koneksi->begin_transaction()) {
                 throw new RuntimeException('Gagal memulai penyimpanan pelanggan.');
             }
-            $cek = $koneksi->prepare('SELECT id_pelanggan, paket, waktu, tagihan, status_bayar, nominal_dibayar FROM pelanggan_samiran WHERE id = ? FOR UPDATE');
+            $cek = $koneksi->prepare('SELECT id_pelanggan, paket, waktu, tagihan, tarif_langganan, langganan_selesai, alamat, detail_alamat, status_pelanggan, status_bayar, nominal_dibayar FROM pelanggan_samiran WHERE id = ? FOR UPDATE');
             if (!$cek || !$cek->execute([$id])) {
                 throw new RuntimeException('Nomor pelanggan gagal diperiksa.');
             }
@@ -277,21 +319,50 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['update'])) {
             if (!$nomorAktual) {
                 throw new RuntimeException('Data pelanggan sudah tidak tersedia.');
             }
+            if (!$isHistorical && ($nomorAktual['status_bayar'] ?? '') === 'Lunas') {
+                $lockedFieldChangedAktual = false;
+                if (array_key_exists('paket', $_POST) && strcasecmp(trim($paket), trim((string) $nomorAktual['paket'])) !== 0) {
+                    $lockedFieldChangedAktual = true;
+                }
+                if (array_key_exists('tarif_langganan', $_POST) && $tarif !== false
+                    && round((float) $tarif - (float) $nomorAktual['tarif_langganan'], 2) !== 0.0) {
+                    $lockedFieldChangedAktual = true;
+                }
+                if (array_key_exists('waktu', $_POST)
+                    && (string) $_POST['waktu'] !== (string) $nomorAktual['waktu']) {
+                    $lockedFieldChangedAktual = true;
+                }
+                if (array_key_exists('langganan_selesai', $_POST)
+                    && (string) $_POST['langganan_selesai'] !== (string) $nomorAktual['langganan_selesai']) {
+                    $lockedFieldChangedAktual = true;
+                }
+                if ($canAccessAllWilayah && array_key_exists('alamat', $_POST)
+                    && salamNamaWilayahTampilan($alamat) !== salamNamaWilayahTampilan((string) $nomorAktual['alamat'])) {
+                    $lockedFieldChangedAktual = true;
+                }
+                if ($detailAlamatInput !== null
+                    && trim($detailAlamatInput) !== trim((string) ($nomorAktual['detail_alamat'] ?? ''))) {
+                    $lockedFieldChangedAktual = true;
+                }
+                if ($lockedFieldChangedAktual) {
+                    throw new DomainException($pesanTagihanLunas);
+                }
+            }
             if ($paketBelumDiisi && (string) $nomorAktual['paket'] !== $paketTersimpan) {
                 throw new RuntimeException('Paket pelanggan sudah berubah. Buka ulang formulir.');
             }
-            if (!$profilSaja && ((float)$nomorAktual['nominal_dibayar'] > 0 &&
+            if (!$profilSaja && !$editProfilTanpaTagihan && ((float)$nomorAktual['nominal_dibayar'] > 0 &&
                 ($tagihanPeriode != $nomorAktual['tagihan'] || $periodeTagihan !== $nomorAktual['waktu']))) {
                 throw new RuntimeException('Periode dan nominal yang sudah dibayar tidak dapat diubah.');
             }
-            if (!$profilSaja && ($nomorAktual['waktu'] !== $data['waktu']
+            if (!$profilSaja && !$editProfilTanpaTagihan && ($nomorAktual['waktu'] !== $data['waktu']
                 || $nomorAktual['status_bayar'] !== $statusBayarTersimpan
                 || (float) $nomorAktual['tagihan'] !== (float) $data['tagihan'])) {
                 throw new RuntimeException('Tagihan sudah berubah. Buka ulang formulir.');
             }
             salamPastikanNomorPelangganUnik($koneksi, $idPelanggan, $id, trim((string) $nomorAktual['id_pelanggan']));
             $stmt = $koneksi->prepare($sql);
-            if ($stmt && $profilSaja) {
+            if ($stmt && ($profilSaja || $editProfilTanpaTagihan)) {
                 $stmt->bind_param('ssssssi', $nama, $idPelanggan, $kode, $nomor, $alamat, $paket, $id);
             } elseif ($stmt) {
                 $stmt->bind_param('ssssssdssssssddsi', $nama, $idPelanggan, $kode, $nomor,
@@ -465,6 +536,14 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['update'])) {
     if (!$isHistorical && is_string($detailAlamatInput)) {
         $detailAlamat = $detailAlamatInput;
     }
+    if ($tagihanLunas) {
+        $data['paket'] = $paketTersimpan;
+        $data['tarif_langganan'] = $tarifTersimpan;
+        $data['waktu'] = (string) ($masterData['waktu'] ?? $data['waktu'] ?? '');
+        $data['langganan_selesai'] = (string) ($masterData['langganan_selesai'] ?? $data['langganan_selesai'] ?? '');
+        $alamatUntukForm = $alamatPelanggan['alamat'];
+        $detailAlamat = $alamatPelanggan['detail_alamat'];
+    }
 }
 $opsiAlamatPelanggan = [];
 if ($canAccessAllWilayah && !$isHistorical) {
@@ -511,6 +590,7 @@ if ($canAccessAllWilayah && !$isHistorical) {
         .btn{padding:10px 14px;border-radius:8px;border:0;cursor:pointer;font-weight:600;text-decoration:none;display:inline-block;text-align:center}
         .btn-primary{background:linear-gradient(90deg,var(--accent),#2980b9);color:#fff}.btn-muted{background:#f1f5f9;color:#213}
         .error-message{background:#ffeeee;color:var(--danger);padding:12px;border-radius:6px;margin-bottom:15px;border-left:4px solid var(--danger)}
+        .locked-notice{background:#fff8e6;color:#805b00;padding:11px 13px;border:1px solid #f4d58d;border-left:4px solid #e2aa25;border-radius:7px;margin:0 0 12px;font-size:13px;line-height:1.45}
         
         /* Tombol Aksi Riwayat & Diskon */
         .btn-action-icon {
@@ -589,15 +669,18 @@ if ($canAccessAllWilayah && !$isHistorical) {
             <?php if (!empty($errorMessage)): ?>
                 <div class="error-message"><strong>Error:</strong> <?= htmlspecialchars($errorMessage); ?></div>
             <?php endif; ?>
+            <?php if ($tagihanLunas): ?>
+                <div class="locked-notice" role="status"><?= htmlspecialchars($pesanTagihanLunas); ?></div>
+            <?php endif; ?>
 
             <form method="post" enctype="multipart/form-data">
                 <input type="hidden" name="konteks_form" value="<?= htmlspecialchars($konteksForm); ?>">
                 <p class="note edit-context">Status layanan saat ini
                     <strong><?= htmlspecialchars((string) $masterData['status_pelanggan']); ?></strong>.
-                    Untuk mengubahnya, klik status pelanggan di dashboard.
+                    <?= $tagihanLunas ? 'Tidak dapat diubah karena ' . htmlspecialchars(strtolower($keteranganTagihanLunas)) : 'Untuk mengubahnya, klik status pelanggan di dashboard.' ?>
                 </p>
                 <?php if ($profilSaja): ?>
-                    <p class="note edit-context">Tagihan periode ini belum tersedia. Profil pelanggan masih bisa diperbarui.</p>
+                    <p class="note edit-context"><?= $tagihanLunas ? 'Data kontak pelanggan masih bisa diperbarui.' : 'Tagihan periode ini belum tersedia. Profil pelanggan masih bisa diperbarui.' ?></p>
                 <?php elseif ($isHistorical): ?>
                     <p class="note edit-context">Tagihan lama &middot; <?= htmlspecialchars(salamBulananIndonesia($requestedPeriode . '-01', false)); ?></p>
                 <?php endif; ?>
@@ -621,23 +704,23 @@ if ($canAccessAllWilayah && !$isHistorical) {
                     </div>
                     <div class="col">
                         <label class="small" for="edit-paket">Paket</label>
-                        <input type="text" id="edit-paket" name="paket" <?= $isHistorical ? 'readonly' : ''; ?> value="<?= htmlspecialchars(salamNamaPaketTampilan($data['paket'] ?? null, $tarifTersimpan)); ?>" required>
+                        <input type="text" id="edit-paket" name="paket" <?= ($isHistorical || $tagihanLunas) ? 'readonly' : ''; ?> value="<?= htmlspecialchars(salamNamaPaketTampilan($data['paket'] ?? null, $tarifTersimpan)); ?>" required>
                     </div>
                     <?php if (!$profilSaja && !$isHistorical): ?>
                     <div class="col">
                         <label class="small" for="tarif-langganan">Tarif Langganan</label>
-                        <input type="number" id="tarif-langganan" name="tarif_langganan" value="<?= htmlspecialchars((string) ($data['tarif_langganan'] ?? $tarifTersimpan)); ?>" min="0" step="0.01" required>
+                        <input type="number" id="tarif-langganan" name="tarif_langganan" value="<?= htmlspecialchars((string) ($data['tarif_langganan'] ?? $tarifTersimpan)); ?>" min="0" step="0.01" required <?= $tagihanLunas ? 'readonly' : ''; ?>>
                     </div>
                     <?php endif; ?>
 
                     <?php if (!$profilSaja): ?>
                     <div class="col">
                         <label class="small" for="edit-periode">Periode Tagihan</label>
-                        <input type="date" id="edit-periode" name="waktu" value="<?= htmlspecialchars((string) ($data['waktu'] ?? '')); ?>" required <?= $isHistorical ? 'readonly' : ''; ?>>
+                        <input type="date" id="edit-periode" name="waktu" value="<?= htmlspecialchars((string) ($data['waktu'] ?? '')); ?>" required <?= ($isHistorical || $tagihanLunas) ? 'readonly' : ''; ?>>
                     </div>
                     <div class="col">
                         <label class="small" for="edit-masa-aktif">Masa Aktif Sampai</label>
-                        <input type="date" id="edit-masa-aktif" name="langganan_selesai" value="<?= htmlspecialchars((string) ($data['langganan_selesai'] ?? '')); ?>" required>
+                        <input type="date" id="edit-masa-aktif" name="langganan_selesai" value="<?= htmlspecialchars((string) ($data['langganan_selesai'] ?? '')); ?>" required <?= $tagihanLunas ? 'readonly' : ''; ?>>
                     </div>
                     <div class="col">
                         <label class="small" for="tagihan">Tagihan Periode Ini (otomatis)</label>
@@ -656,7 +739,7 @@ if ($canAccessAllWilayah && !$isHistorical) {
                     <div class="edit-fields edit-fields-wide">
                         <div class="col">
                             <label class="small" for="edit-alamat">Alamat</label>
-                            <input type="text" id="edit-alamat" name="alamat" <?= ($canAccessAllWilayah && !$isHistorical) ? 'list="alamat-salam-options"' : ''; ?> autocomplete="off" value="<?= htmlspecialchars($canAccessAllWilayah ? salamNamaWilayahDariAlamat($alamatUntukForm) : salamWilayahLogin()); ?>" placeholder="Pilih atau ketik nama daerah" required <?= ($canAccessAllWilayah && !$isHistorical) ? '' : 'readonly'; ?>>
+                            <input type="text" id="edit-alamat" name="alamat" <?= ($canAccessAllWilayah && !$isHistorical && !$tagihanLunas) ? 'list="alamat-salam-options"' : ''; ?> autocomplete="off" value="<?= htmlspecialchars($canAccessAllWilayah ? salamNamaWilayahDariAlamat($alamatUntukForm) : salamWilayahLogin()); ?>" placeholder="Pilih atau ketik nama daerah" required <?= ($canAccessAllWilayah && !$isHistorical && !$tagihanLunas) ? '' : 'readonly'; ?>>
                             <datalist id="alamat-salam-options">
                                 <?php foreach ($opsiAlamatPelanggan as $alamatOption): ?>
                                     <option value="<?= htmlspecialchars($alamatOption); ?>"></option>
@@ -769,7 +852,7 @@ if ($canAccessAllWilayah && !$isHistorical) {
                         <?php if (!$isHistorical): ?>
                         <div class="col">
                             <label class="small" for="edit-detail-alamat">Detail Alamat (opsional)</label>
-                            <input type="text" id="edit-detail-alamat" name="detail_alamat" maxlength="255" value="<?= htmlspecialchars($detailAlamat, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8'); ?>" placeholder="RT 003/RW 002, dekat balai desa" <?= array_key_exists('detail_alamat', $masterData) ? '' : 'disabled'; ?>>
+                            <input type="text" id="edit-detail-alamat" name="detail_alamat" maxlength="255" value="<?= htmlspecialchars($detailAlamat, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8'); ?>" placeholder="RT 003/RW 002, dekat balai desa" <?= !array_key_exists('detail_alamat', $masterData) ? 'disabled' : ($tagihanLunas ? 'readonly' : ''); ?>>
                         </div>
                         <div class="col">
                             <label class="small" for="edit-merek-router">Merek Router (opsional)</label>

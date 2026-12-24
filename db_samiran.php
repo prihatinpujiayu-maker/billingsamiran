@@ -7,7 +7,8 @@ date_default_timezone_set('Asia/Jakarta');
 $host = 'localhost';
 $username = 'root';
 $password = '';
-$dbname = 's4';
+$explicitDatabase = getenv('BILLING_SAMIRAN_DB_NAME');
+$dbname = $explicitDatabase ?: 's4';
 
 $koneksi = @new mysqli($host, $username, $password, $dbname);
 
