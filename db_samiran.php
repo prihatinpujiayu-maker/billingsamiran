@@ -5,10 +5,10 @@ date_default_timezone_set('Asia/Jakarta');
  * Nilai dapat dioverride melalui environment variable tanpa mengubah source code.
  */
 $host = 'localhost';
-$username ='billing';  
-$password ='s0t0kudus'; 
+$username ='root';  
+$password =''; 
 $explicitDatabase = getenv('BILLING_SAMIRAN_DB_NAME');
-$dbname = $explicitDatabase ?: 'samiran_billing';
+$dbname = $explicitDatabase ?: 's4';
 
 $koneksi = @new mysqli($host, $username, $password, $dbname);
 

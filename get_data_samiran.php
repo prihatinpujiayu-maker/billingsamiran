@@ -282,6 +282,7 @@ function salamTemplatePilihanTagihan(array $row): string
     return str_contains($pesan,'{bulan_dipilih}') ? $pesan : $pesan."\n\n".$rincian;
 }
 
+$configResi = salamConfigPembayaranBilling();
 ob_start();
 ?>
 <table class="modern-table">
@@ -344,6 +345,29 @@ ob_start();
             'bulan'=>salamBulananIndonesia($bill['periode'].'-01',false),
             'nominal'=>$bill['nominal'], 'dibayar'=>$bill['dibayar'] ?? 0,
             'aktif'=>$bill['periode'] === $rowPeriode,
+        ];
+    }
+    $pilihanResi = [];
+    foreach (salamDaftarResiPelanggan($koneksi, $pelangganId) as $resi) {
+        $resiItem = $resi['item'];
+        $resiItem['alokasi'] = $resi['alokasi'];
+        $periodeResi = [];
+        foreach ($resi['alokasi'] as $bagian) {
+            $ym = salamPeriodeYm((string) $bagian['periode']);
+            $periodeResi[$ym] = salamBulananIndonesia($ym . '-01', false);
+        }
+        $periodeResi = array_values($periodeResi);
+        $labelResi = count($periodeResi) > 1
+            ? 'Pembayaran gabungan: ' . implode(', ', $periodeResi)
+            : ($periodeResi[0] ?? 'Pembayaran');
+        $pilihanResi[] = [
+            'label' => $labelResi,
+            'nominal' => (float) $resi['total'],
+            'transaksi' => (int) $resiItem['id'],
+            'periode' => salamPeriodeYm((string) $resiItem['periode']),
+            'history_id' => (int) ($resiItem['arsip_id'] ?? 0),
+            'alokasi' => $resi['alokasi'],
+            'pesan' => salamPesanResi($row, $resiItem, $configResi),
         ];
     }
 
@@ -478,10 +502,11 @@ ob_start();
     data-current-message="<?= $isCurrentUnpaid ? esc($currentMessage) : '' ?>"
     data-template="<?= esc(salamTemplatePilihanTagihan($row)) ?>">Kirim Tagihan</button>
 <?php endif; ?>
-<?php if ($statusBayar === 'Lunas' || $partial || $isCurrentUnpaid): ?>
+<?php if ($statusBayar === 'Lunas' || $partial || $isCurrentUnpaid || $pilihanResi): ?>
 <button type="button" class="action-btn btn-resi"
-    title="<?= $partial ? 'Kirim bukti cicilan terakhir' : ($statusBayar === 'Lunas' ? 'Kirim ulang resi' : 'Lunasi periode ini dan kirim resi') ?>"
-    onclick="kirimResi(<?= esc($args) ?>, '<?= esc($wa) ?>', <?= $label === 'Belum Bayar' ? (float)$row['tagihan'] : 0 ?>)">Kirim Resi</button>
+    title="<?= $isCurrentUnpaid && !$partial ? 'Catat pelunasan dan kirim resi' : 'Pilih atau kirim ulang resi pembayaran' ?>"
+    data-receipts="<?= esc(json_encode($pilihanResi, JSON_THROW_ON_ERROR | JSON_INVALID_UTF8_SUBSTITUTE)) ?>"
+    onclick="kirimResi(<?= esc($args) ?>, '<?= esc($wa) ?>', <?= $isCurrentUnpaid && !$partial ? (float)$row['tagihan'] : 0 ?>, this.dataset.receipts)">Kirim Resi</button>
 <?php endif; ?>
 <button class="action-btn btn-print" title="<?= $partial ? 'Cetak bukti cicilan' : 'Cetak nota pembayaran' ?>" onclick="window.open('nota_samiran.php?id=<?= $pelangganId; ?>&periode=<?= esc($rowPeriode); ?>&history_id=<?= $historyId; ?>', '_blank')"><?= $statusBayar === 'Lunas' ? 'Cetak Resi' : 'Cetak Nota' ?></button>
 <button class="action-btn btn-edit icon-only" onclick="openEditModal(<?= $pelangganId; ?>, '<?= esc($rowPeriode); ?>', <?= $historyId; ?>)" title="Edit"><i class="fas fa-edit"></i></button>

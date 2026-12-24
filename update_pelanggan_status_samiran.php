@@ -39,6 +39,10 @@ try {
         exit;
     }
 
+    if (($pelanggan['status_bayar'] ?? '') === 'Lunas') {
+        throw new DomainException('Tagihan periode berjalan sudah lunas. Status Aktif/Tidak Aktif tidak dapat diubah dari dashboard untuk periode ini.');
+    }
+
     if ($status === 'Tidak Aktif') {
         $stmt = $koneksi->prepare("UPDATE pelanggan_samiran SET status_pelanggan='Tidak Aktif' WHERE id=?");
         if (!$stmt) throw new RuntimeException($koneksi->error);
@@ -161,7 +165,9 @@ try {
     } catch (Throwable $ignored) {
     }
     error_log('Pembaruan status pelanggan gagal: ' . $e->getMessage());
-    echo json_encode(['success' => false, 'message' => 'Status pelanggan gagal diperbarui.']);
+    echo json_encode(['success' => false, 'message' => $e instanceof DomainException
+        ? $e->getMessage()
+        : 'Status pelanggan gagal diperbarui.']);
 }
 
 $koneksi->close();

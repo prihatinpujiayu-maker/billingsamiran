@@ -206,6 +206,47 @@ function salamRiwayatBayar(mysqli $db, int $id, string $periode, int $arsip): ar
     return $stmt->get_result()->fetch_all(MYSQLI_ASSOC);
 }
 
+/** Daftar resi aktif pelanggan, dengan seluruh periode yang dibayar dalam satu transaksi. */
+function salamDaftarResiPelanggan(mysqli $db, int $id): array
+{
+    if ($id <= 0) return [];
+    $stmt = $db->prepare('SELECT r.id,r.periode,r.arsip_id,r.tanggal_bayar,r.petugas,
+            r.nominal,r.tagihan,r.sisa,COALESCE(a.resi_id,r.id) AS resi_id
+        FROM riwayat_pembayaran_samiran r
+        LEFT JOIN alokasi_pembayaran_samiran a ON a.transaksi_id=r.id
+        WHERE r.pelanggan_id=?
+          AND NOT EXISTS (SELECT 1 FROM pembatalan_pembayaran_samiran b WHERE b.transaksi_id=r.id)
+        ORDER BY r.id ASC');
+    $stmt->execute([$id]);
+    $rows = $stmt->get_result()->fetch_all(MYSQLI_ASSOC);
+    $stmt->close();
+
+    $receipts = [];
+    foreach ($rows as $row) {
+        $receiptId = (int) ($row['resi_id'] ?? $row['id']);
+        if (!isset($receipts[$receiptId])) {
+            $receipts[$receiptId] = [
+                'receipt_id' => $receiptId,
+                'item' => $row,
+                'alokasi' => [],
+                'total' => 0.0,
+            ];
+        }
+        $receipts[$receiptId]['alokasi'][] = [
+            'resi_id' => $receiptId,
+            'id' => (int) $row['id'],
+            'periode' => (string) $row['periode'],
+            'arsip_id' => (int) $row['arsip_id'],
+            'nominal' => (float) $row['nominal'],
+            'sisa' => (float) $row['sisa'],
+            'tanggal_bayar' => $row['tanggal_bayar'],
+        ];
+        $receipts[$receiptId]['total'] += (float) $row['nominal'];
+    }
+
+    return array_reverse(array_values($receipts));
+}
+
 // Siapkan hanya satu periode berikutnya, tanpa memajukan siklus pelanggan.
 function salamOpsiMuka(mysqli $db, array $ref, array $detail): ?array
 {
@@ -305,6 +346,23 @@ function salamPembayaran(mysqli $db, array $input, string $petugas): array
             }
             $detail = salamProsesPeriode($db,$ref,$petugas,$waktu);
             $detail['alokasi'] = $plan;
+            $resiId = (int) $ids[0];
+            $detail['resi_baru'] = [
+                'id' => $resiId,
+                'resi_id' => $resiId,
+                'periode' => $plan[0]['periode'],
+                'history_id' => (int) $plan[0]['history_id'],
+                'tanggal_bayar' => $waktu,
+                'petugas' => $petugas,
+                'nominal' => array_sum(array_column($plan, 'nominal')),
+                'alokasi' => array_map(static fn(array $part): array => [
+                    'resi_id' => $resiId,
+                    'periode' => $part['periode'],
+                    'arsip_id' => (int) ($part['history_id'] ?? 0),
+                    'nominal' => (float) $part['nominal'],
+                    'sisa' => round(max(0, (float) $part['sisa'] - (float) $part['nominal']), 2),
+                ], $plan),
+            ];
         } elseif ($batal) {
             if (!empty($input['seluruh_resi'])) {
                 throw new DomainException('Muat ulang halaman. Pembatalan hanya berlaku untuk bulan yang dipilih.');
