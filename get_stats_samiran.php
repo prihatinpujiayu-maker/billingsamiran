@@ -5,6 +5,7 @@ if (session_status() === PHP_SESSION_NONE) {
 require_once __DIR__ . '/db_samiran.php';
 require_once __DIR__ . '/helpers_samiran.php';
 require_once __DIR__ . '/tagihan_periode_helper.php';
+require_once __DIR__ . '/riwayat_status_pelanggan_helper.php';
 require_once __DIR__ . '/diskon_helper.php';
 header('Content-Type: application/json; charset=utf-8');
 salamRequireLogin();
@@ -19,7 +20,8 @@ if (salamCanAccessAllWilayah() && $wilayahFilter !== '' && strtolower($wilayahFi
 }
 $scope = implode(' AND ', $conditions);
 
-$total = (int) ($koneksi->query("SELECT COUNT(*) total FROM pelanggan_samiran WHERE {$scope}")?->fetch_assoc()['total'] ?? 0);
+$terdaftar = salamTerdaftarPadaPeriodeSql($koneksi, $periodeRange);
+$total = (int) ($koneksi->query("SELECT COUNT(*) total FROM pelanggan_samiran p WHERE ({$scope}) AND {$terdaftar}")?->fetch_assoc()['total'] ?? 0);
 
 $periodeEsc = $koneksi->real_escape_string($periode);
 $periodeMulai = $koneksi->real_escape_string($periodeRange['start']);
