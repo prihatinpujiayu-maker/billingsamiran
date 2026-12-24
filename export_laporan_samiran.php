@@ -27,7 +27,7 @@ if (!in_array($filterMode, ['periode', 'tanggal_bayar'], true)) {
     $filterMode = 'periode';
 }
 $defaultPeriodeAkhir = date('Y-m');
-$defaultPeriodeAwal = substr($defaultPeriodeAkhir, 0, 4) . '-01';
+$defaultPeriodeAwal = $defaultPeriodeAkhir;
 
 $rawBulanAwal = trim($_GET['bulan_awal'] ?? substr($defaultPeriodeAwal, 5, 2));
 $rawTahunAwal = trim($_GET['tahun_awal'] ?? substr($defaultPeriodeAwal, 0, 4));
@@ -83,7 +83,6 @@ if ($exportType === 'keuangan') {
                 'instalasi' => 0.0,
                 'instalasi_pelanggan_tercatat' => 0.0,
                 'setoran_instalasi_kas' => 0.0,
-                'wifi_koin' => 0.0,
                 'lainnya' => 0.0,
                 'total_aktual' => 0.0,
             ],
@@ -326,7 +325,7 @@ if ($exportType === 'keuangan') {
                 <i class="fas fa-print"></i> Cetak / Simpan PDF
             </button>
         </div>
-        <div class="report-title">Laporan Rekapitulasi Keuangan Operasional &amp; Arus Kas</div>
+        <div class="report-title">Laporan Rekapitulasi Keuangan Operasional</div>
         <div class="report-subtitle">Sistem Billing SAMIRAN / UKOOMED | Periode: <strong><?= htmlspecialchars($periodeLabel); ?></strong> | Dicetak: <?= salamTanggalWaktuIndonesia(); ?></div>
 
         <!-- META TABLE INFO -->
@@ -334,15 +333,15 @@ if ($exportType === 'keuangan') {
             <tr>
                 <td class="meta-label">Periode Laporan</td>
                 <td class="meta-value"><strong><?= htmlspecialchars($periodeLabel); ?></strong></td>
-                <td class="meta-label">Status Kas Periode</td>
+                <td class="meta-label">Perbandingan Periode</td>
                 <td class="meta-value">
                     <span class="badge-status <?= $ringkasan['saldo_kas'] >= 0 ? 'badge-surplus' : 'badge-defisit'; ?>">
-                        <?= $ringkasan['saldo_kas'] >= 0 ? 'Surplus / Kas Positif' : 'Defisit Kas'; ?>
+                        <?= $ringkasan['saldo_kas'] >= 0 ? 'Pemasukan lebih besar' : 'Pengeluaran lebih besar'; ?>
                     </span>
                 </td>
             </tr>
             <tr>
-                <td class="meta-label">Saldo Kas Aktual</td>
+                <td class="meta-label">Selisih Pemasukan dan Pengeluaran</td>
                 <td class="meta-value" style="font-weight:bold; color:#0284c7; font-size:12px;"><?= salamRupiah($ringkasan['saldo_kas']); ?></td>
                 <td class="meta-label">Dicetak Pada</td>
                 <td class="meta-value"><?= salamTanggalWaktuIndonesia(); ?></td>
@@ -370,7 +369,7 @@ if ($exportType === 'keuangan') {
                     <td class="money"><?= salamRupiah($ringkasan['pengeluaran']['total_aktual']); ?></td>
                 </tr>
                 <tr>
-                    <td class="label-bold">Saldo Kas Aktual</td>
+                    <td class="label-bold">Selisih Pemasukan dan Pengeluaran</td>
                     <td class="money" style="color:#0284c7; font-size:12px;"><?= salamRupiah($ringkasan['saldo_kas']); ?></td>
                     <td class="label-cell">Total Penyetoran (Rumus Excel)</td>
                     <td class="money" style="color:#7c3aed;"><?= salamRupiah($ringkasan['total_penyetoran_excel'] ?? 0); ?></td>
@@ -378,11 +377,11 @@ if ($exportType === 'keuangan') {
             </tbody>
         </table>
         <div class="report-subtitle" style="margin-top:-8px; margin-bottom:10px;">
-            Total Penyetoran = Pendapatan Internet + Penyetoran Instalasi + WiFi Koin - Bagi Hasil Penarik - Operasional - Freelance. Nilai ini berbeda dari Saldo Kas Aktual.
+            Selisih periode = total pemasukan tercatat dikurangi total pengeluaran tercatat. Ini bukan saldo uang tunai atau rekening.
         </div>
         <?php if (($ringkasan['pemasukan']['instalasi_pelanggan_tercatat'] ?? 0) > 0 && ($ringkasan['pemasukan']['setoran_instalasi_kas'] ?? 0) > 0): ?>
             <div class="report-subtitle" style="margin-top:-6px; margin-bottom:10px; color:#92400e;">
-                Catatan: pembayaran instalasi pelanggan dan setoran instalasi kas belum memiliki tautan transaksi untuk memastikan apakah keduanya transaksi yang berbeda atau setoran yang sama.
+                Catatan: pembayaran instalasi pelanggan dan setoran instalasi manual belum memiliki tautan transaksi untuk memastikan apakah keduanya transaksi yang berbeda atau transaksi yang sama.
             </div>
         <?php endif; ?>
 
@@ -396,8 +395,8 @@ if ($exportType === 'keuangan') {
             </colgroup>
             <thead>
                 <tr>
-                    <th colspan="2" class="th-header-green">2. RINCIAN PEMASUKAN KAS RIIL</th>
-                    <th colspan="2" class="th-header-red">3. RINCIAN PENGELUARAN KAS RIIL</th>
+                    <th colspan="2" class="th-header-green">2. RINCIAN PEMASUKAN TERCATAT</th>
+                    <th colspan="2" class="th-header-red">3. RINCIAN PENGELUARAN TERCATAT</th>
                 </tr>
             </thead>
             <tbody>
@@ -414,27 +413,27 @@ if ($exportType === 'keuangan') {
                     <td class="money"><?= salamRupiah($ringkasan['pengeluaran']['bagi_hasil']); ?></td>
                 </tr>
                 <tr>
-                    <td class="label-cell">Penyetoran WiFi Koin</td>
-                    <td class="money"><?= salamRupiah($ringkasan['pemasukan']['wifi_koin']); ?></td>
+                    <td class="label-cell">Pemasukan Operasional Lainnya</td>
+                    <td class="money"><?= salamRupiah($ringkasan['pemasukan']['lainnya']); ?></td>
                     <td class="label-cell">Upah Tenaga Freelance / Teknisi</td>
                     <td class="money"><?= salamRupiah($ringkasan['pengeluaran']['freelance']); ?></td>
                 </tr>
                 <tr>
-                    <td class="label-cell">Pemasukan Operasional Lainnya</td>
-                    <td class="money"><?= salamRupiah($ringkasan['pemasukan']['lainnya']); ?></td>
+                    <td class="label-cell"></td>
+                    <td class="money"></td>
                     <td class="label-cell">Pengeluaran Operasional Lainnya</td>
                     <td class="money"><?= salamRupiah($ringkasan['pengeluaran']['lainnya']); ?></td>
                 </tr>
                 <tr style="font-weight:bold;">
-                    <td class="label-bold" style="background:#eafaf1 !important; color:#14532d;">Total Pemasukan Kas Aktual</td>
+                    <td class="label-bold" style="background:#eafaf1 !important; color:#14532d;">Total Pemasukan Tercatat</td>
                     <td class="money" style="background:#dcfce7 !important; color:#15803d; font-size:12px;"><?= salamRupiah($ringkasan['pemasukan']['total_aktual']); ?></td>
-                    <td class="label-bold" style="background:#fef2f2 !important; color:#7f1d1d;">Total Pengeluaran Kas Aktual</td>
+                    <td class="label-bold" style="background:#fef2f2 !important; color:#7f1d1d;">Total Pengeluaran Tercatat</td>
                     <td class="money" style="background:#fee2e2 !important; color:#b91c1c; font-size:12px;"><?= salamRupiah($ringkasan['pengeluaran']['total_aktual']); ?></td>
                 </tr>
             </tbody>
         </table>
 
-        <!-- 4. JURNAL TRANSAKSI KAS OPERASIONAL -->
+        <!-- 4. CATATAN TRANSAKSI OPERASIONAL -->
         <table class="report-table">
             <colgroup>
                 <col style="width: 4%;">
@@ -448,7 +447,7 @@ if ($exportType === 'keuangan') {
             </colgroup>
             <thead>
                 <tr>
-                    <th colspan="8" class="th-header-slate">4. JURNAL TRANSAKSI KAS OPERASIONAL (PERIODE: <?= htmlspecialchars($periodeLabel); ?>)</th>
+                    <th colspan="8" class="th-header-slate">4. CATATAN TRANSAKSI OPERASIONAL (PERIODE: <?= htmlspecialchars($periodeLabel); ?>)</th>
                 </tr>
                 <tr>
                     <th class="th-sub-blue">No</th>
@@ -470,7 +469,7 @@ if ($exportType === 'keuangan') {
                             <td class="text-center" style="color:#94a3b8;">-</td>
                             <td style="color:#94a3b8;">-</td>
                             <td style="color:#64748b; font-style:italic;">
-                                <?= $k === 1 ? '(Belum ada pencatatan kas manual untuk periode ini)' : '-'; ?>
+                                <?= $k === 1 ? '(Belum ada transaksi manual untuk periode ini)' : '-'; ?>
                             </td>
                             <td style="color:#94a3b8;">-</td>
                             <td style="color:#94a3b8;">-</td>
@@ -483,7 +482,7 @@ if ($exportType === 'keuangan') {
                         $jenisTransaksi = (string) ($t['jenis_transaksi'] ?? $t['jenis'] ?? '');
                         $isMasuk = in_array($jenisTransaksi, ['pemasukan', 'masuk'], true);
                         $badgeClass = $isMasuk ? 'badge-masuk' : 'badge-keluar';
-                        $jenisText = $isMasuk ? 'Kas Masuk' : 'Kas Keluar';
+                        $jenisText = $isMasuk ? 'Pemasukan' : 'Pengeluaran';
                         $nominalColor = $isMasuk ? '#16a34a' : '#dc2626';
                         $prefix = $isMasuk ? '+ ' : '- ';
                         $tanggalTransaksi = $t['tanggal_transaksi'] ?? $t['tanggal'] ?? null;
@@ -516,23 +515,42 @@ if ($exportType === 'keuangan') {
 }
 
 if ($exportType === 'bagihasil') {
-    if ($isRentangTidakValid) {
-        $hitung = [
-            'periode_awal' => $periodeAwal,
-            'periode_akhir' => $periodeAkhir,
-            'pemasukan_kotor' => 0.0,
-            'persen_operasional' => $persenAlokasiOperasional,
-            'alokasi_operasional' => 0.0,
-            'dasar_bersih' => 0.0,
-            'items' => [],
-        ];
-        $riwayat = [];
-    } else {
-        $tglAwalFilter = $filterMode === 'tanggal_bayar' ? $tanggalAwal : null;
-        $tglAkhirFilter = $filterMode === 'tanggal_bayar' ? $tanggalAkhir : null;
-        $hitung = salamHitungBagiHasilPeriode($koneksi, $periodeAwal, $periodeAkhir, $filterMode, $tglAwalFilter, $tglAkhirFilter);
-        $riwayat = salamGetRiwayatPembayaranBagiHasil($koneksi, $periodeAwal, $periodeAkhir);
-    }
+    $rekapHakAdmin = $isRentangTidakValid
+        ? ['persentase' => 7.0, 'mode' => $filterMode, 'baris' => [], 'total_penerimaan' => 0.0, 'total_hak_admin' => 0.0]
+        : salamGetRekapHakAdminSamiran($koneksi, $periodeAwal, $periodeAkhir, $filterMode, $tanggalAwal, $tanggalAkhir);
+    $penerimaanHakAdmin = (float) ($rekapHakAdmin['total_penerimaan'] ?? 0);
+    $hakAdminSamiran = (float) ($rekapHakAdmin['total_hak_admin'] ?? 0);
+    $hitung = [
+        'periode_awal' => $periodeAwal,
+        'periode_akhir' => $periodeAkhir,
+        'filter_mode' => $filterMode,
+        'pemasukan_kotor' => $penerimaanHakAdmin,
+        'rekap_bulanan' => $rekapHakAdmin['baris'] ?? [],
+        'items' => $isRentangTidakValid ? [] : [[
+            'id' => 0,
+            'nama_penerima' => 'Admin Samiran',
+            'peran' => 'Hak Tetap',
+            'persentase' => 7.0,
+            'nominal_bagi_hasil' => $hakAdminSamiran,
+            'nominal_dibayar' => 0.0,
+            'sisa_kewajiban' => 0.0,
+            'status_bayar' => 'Rekap Otomatis',
+        ]],
+        'snapshot_tersimpan' => false,
+    ];
+    $riwayat = $isRentangTidakValid
+        ? []
+        : salamGetRiwayatPembayaranBagiHasil($koneksi, $periodeAwal, $periodeAkhir);
+
+    $totalHakBagiHasil = array_sum(array_map(static function (array $item): float {
+        return (float) ($item['nominal_bagi_hasil'] ?? 0);
+    }, $hitung['items'] ?? []));
+    $snapshotLama = !empty($hitung['snapshot_tersimpan']) && (
+        count($hitung['items'] ?? []) !== 1
+        || (string) ($hitung['items'][0]['nama_penerima'] ?? '') !== 'Admin Samiran'
+        || abs((float) ($hitung['items'][0]['persentase'] ?? 0) - 7.0) > 0.001
+        || abs((float) ($hitung['items'][0]['persen_operasional'] ?? 0)) > 0.001
+    );
 
     $filename = 'bagi_hasil_samiran_' . str_replace('-', '_', $periodeAwal) . '_sd_' . str_replace('-', '_', $periodeAkhir);
 
@@ -731,12 +749,12 @@ if ($exportType === 'bagihasil') {
             <tr>
                 <td class="meta-label">Periode Perhitungan</td>
                 <td class="meta-value"><strong><?= htmlspecialchars($periodeLabel); ?></strong></td>
-                <td class="meta-label">Net Pool Bagi Hasil</td>
-                <td class="meta-value" style="font-weight:bold; color:#15803d; font-size:12px;"><?= salamRupiah($hitung['dasar_bersih']); ?></td>
+                <td class="meta-label"><?= $snapshotLama ? 'Total Hak Snapshot Lama' : 'Hak Admin Samiran (7%)'; ?></td>
+                <td class="meta-value" style="font-weight:bold; color:#15803d; font-size:12px;"><?= salamRupiah($totalHakBagiHasil); ?></td>
             </tr>
             <tr>
-                <td class="meta-label">Alokasi Biaya Op (<?= rtrim(rtrim(number_format((float)$hitung['persen_operasional'], 2, ',', '.'), '0'), ','); ?>%)</td>
-                <td class="meta-value" style="font-weight:bold; color:#7c3aed;"><?= salamRupiah($hitung['alokasi_operasional']); ?></td>
+                <td class="meta-label">Aturan</td>
+                <td class="meta-value" style="font-weight:bold; color:#7c3aed;"><?= $snapshotLama ? 'Arsip historis sesuai snapshot tersimpan' : 'Tetap 7% dari penerimaan tagihan internet'; ?></td>
                 <td class="meta-label">Dicetak Pada</td>
                 <td class="meta-value"><?= salamTanggalWaktuIndonesia(); ?></td>
             </tr>
@@ -751,7 +769,7 @@ if ($exportType === 'bagihasil') {
             </colgroup>
             <thead>
                 <tr>
-                    <th colspan="3" class="th-header-amber">1. DASAR PERHITUNGAN &amp; ALOKASI BIAYA OPERASIONAL</th>
+                    <th colspan="3" class="th-header-amber"><?= $snapshotLama ? '1. RINGKASAN SNAPSHOT BAGI HASIL LAMA' : '1. DASAR BAGI HASIL ADMIN SAMIRAN (7%)'; ?></th>
                 </tr>
                 <tr>
                     <th class="th-sub-blue" style="text-align:left; padding-left:10px;">Komponen Pendapatan</th>
@@ -761,88 +779,79 @@ if ($exportType === 'bagihasil') {
             </thead>
             <tbody>
                 <tr>
-                    <td class="label-cell">Penerimaan Kotor Internet (termasuk cicilan)</td>
-                    <td class="text-center">Total Tagihan Lunas Periode</td>
+                    <td class="label-cell">Penerimaan Tagihan Internet</td>
+                    <td class="text-center">Total penerimaan periode</td>
                     <td class="money"><?= salamRupiah($hitung['pemasukan_kotor']); ?></td>
                 </tr>
                 <tr>
-                    <td class="label-cell">Alokasi Biaya Operasional (<?= rtrim(rtrim(number_format((float)$hitung['persen_operasional'], 2, ',', '.'), '0'), ','); ?>%)</td>
-                    <td class="text-center"><?= rtrim(rtrim(number_format((float)$hitung['persen_operasional'], 2, ',', '.'), '0'), ','); ?>% dari Penerimaan Kotor</td>
-                    <td class="money" style="color:#7c3aed;">- <?= salamRupiah($hitung['alokasi_operasional']); ?></td>
+                    <td class="label-cell"><?= $snapshotLama ? 'Ketentuan' : 'Persentase tetap Admin Samiran'; ?></td>
+                    <td class="text-center"><?= $snapshotLama ? 'Nilai historis dipertahankan' : '7% dari penerimaan tagihan internet'; ?></td>
+                    <td class="money" style="color:#7c3aed;"><?= $snapshotLama ? 'Arsip' : '7%'; ?></td>
                 </tr>
                 <tr style="font-weight:bold;">
-                    <td class="label-bold" style="background:#eafaf1 !important; color:#14532d;">Dasar Pendapatan Bersih Bagi Hasil (Net Pool)</td>
-                    <td class="text-center" style="background:#eafaf1 !important; color:#14532d;">Penerimaan Kotor - Biaya Op</td>
-                    <td class="money" style="background:#dcfce7 !important; color:#15803d; font-size:12px;"><?= salamRupiah($hitung['dasar_bersih']); ?></td>
+                    <td class="label-bold" style="background:#eafaf1 !important; color:#14532d;"><?= $snapshotLama ? 'Total Hak pada Snapshot' : 'Hak Bagi Hasil Admin Samiran'; ?></td>
+                    <td class="text-center" style="background:#eafaf1 !important; color:#14532d;"><?= $snapshotLama ? 'Sesuai snapshot historis' : ($filterMode === 'periode' ? 'Jumlah hak 7% tiap bulan terpilih' : 'Penerimaan tanggal terpilih dikali 7%'); ?></td>
+                    <td class="money" style="background:#dcfce7 !important; color:#15803d; font-size:12px;"><?= salamRupiah($totalHakBagiHasil); ?></td>
                 </tr>
             </tbody>
         </table>
 
-        <!-- 2. TABEL RINCIAN PENERIMA -->
+        <!-- 2. REKAP SESUAI FILTER -->
         <table class="report-table">
             <colgroup>
-                <col style="width: 4%;">
-                <col style="width: 22%;">
-                <col style="width: 14%;">
-                <col style="width: 10%;">
-                <col style="width: 13%;">
-                <col style="width: 13%;">
-                <col style="width: 14%;">
-                <col style="width: 10%;">
+                <col style="width: 6%;">
+                <col style="width: 28%;">
+                <col style="width: 25%;">
+                <col style="width: 16%;">
+                <col style="width: 25%;">
             </colgroup>
             <thead>
                 <tr>
-                    <th colspan="8" class="th-header-blue">2. RINCIAN HAK BAGI HASIL TIAP PIHAK</th>
+                    <th colspan="5" class="th-header-blue">2. REKAP PEMBAYARAN DAN HAK ADMIN SAMIRAN</th>
                 </tr>
                 <tr>
                     <th class="th-sub-blue">No</th>
-                    <th class="th-sub-blue">Nama Penerima</th>
-                    <th class="th-sub-blue">Peran</th>
-                    <th class="th-sub-blue">Porsi (%)</th>
-                    <th class="th-sub-blue">Hak Bagi Hasil</th>
-                    <th class="th-sub-blue">Sudah Dibayar</th>
-                    <th class="th-sub-blue">Sisa Kewajiban</th>
-                    <th class="th-sub-blue">Status</th>
+                    <th class="th-sub-blue"><?= $filterMode === 'periode' ? 'Periode' : 'Rentang Tanggal Bayar'; ?></th>
+                    <th class="th-sub-blue">Pembayaran Tagihan yang Masuk</th>
+                    <th class="th-sub-blue">Persentase</th>
+                    <th class="th-sub-blue">Hak Admin Samiran</th>
                 </tr>
             </thead>
             <tbody>
-                <?php if (empty($hitung['items'])): ?>
-                    <?php for ($k = 1; $k <= 2; $k++): ?>
-                        <tr>
-                            <td class="text-center" style="color:#94a3b8;"><?= $k; ?></td>
-                            <td style="color:#64748b; font-style:italic;"><?= $k === 1 ? '(Belum ada data konfigurasi bagi hasil)' : '-'; ?></td>
-                            <td style="color:#94a3b8;">-</td>
-                            <td class="text-center" style="color:#94a3b8;">0%</td>
-                            <td class="money" style="color:#94a3b8;">Rp0</td>
-                            <td class="money" style="color:#94a3b8;">Rp0</td>
-                            <td class="money" style="color:#94a3b8;">Rp0</td>
-                            <td class="text-center" style="color:#94a3b8;">-</td>
-                        </tr>
-                    <?php endfor; ?>
+                <?php if (empty($hitung['rekap_bulanan'])): ?>
+                    <tr>
+                        <td class="text-center" style="color:#94a3b8;">1</td>
+                        <td colspan="4" style="color:#64748b; font-style:italic;">Tidak ada data untuk filter yang dipilih.</td>
+                    </tr>
                 <?php else: ?>
-                    <?php $bNo = 1; foreach ($hitung['items'] as $it): ?>
+                    <?php $bNo = 1; foreach ($hitung['rekap_bulanan'] as $barisRekap): ?>
                         <tr>
                             <td class="text-center"><?= $bNo++; ?></td>
-                            <td><strong><?= htmlspecialchars($it['nama_penerima']); ?></strong></td>
-                            <td><?= htmlspecialchars($it['peran']); ?></td>
-                            <td class="text-center" style="font-weight:bold;"><?= (float)$it['persentase']; ?>%</td>
-                            <td class="money"><?= salamRupiah($it['nominal_bagi_hasil']); ?></td>
-                            <td class="money" style="color:#15803d;"><?= salamRupiah($it['nominal_dibayar']); ?></td>
-                            <td class="money" style="color:<?= $it['sisa_kewajiban'] > 0 ? '#b91c1c' : '#15803d'; ?>;">
-                                <?= salamRupiah($it['sisa_kewajiban']); ?>
-                            </td>
-                            <td class="text-center">
-                                <span class="<?= $it['status_bayar'] === 'Sudah Dibayar' ? 'status-lunas' : ($it['status_bayar'] === 'Dibayar Sebagian' ? 'status-sebagian' : 'status-belum'); ?>">
-                                    <?= htmlspecialchars($it['status_bayar']); ?>
-                                </span>
-                            </td>
+                            <td><strong><?php if (($barisRekap['jenis'] ?? '') === 'tanggal_bayar'): ?>
+                                    <?= htmlspecialchars(salamBulananIndonesia($barisRekap['tanggal_awal'], true)); ?><?php if ($barisRekap['tanggal_awal'] !== $barisRekap['tanggal_akhir']): ?> - <?= htmlspecialchars(salamBulananIndonesia($barisRekap['tanggal_akhir'], true)); ?><?php endif; ?>
+                                <?php else: ?>
+                                    <?= htmlspecialchars(salamBulananIndonesia($barisRekap['periode'] . '-01', false)); ?>
+                                <?php endif; ?></strong></td>
+                            <td class="money"><?= salamRupiah($barisRekap['penerimaan']); ?></td>
+                            <td class="text-center" style="font-weight:bold;">7%</td>
+                            <td class="money"><?= salamRupiah($barisRekap['hak_admin']); ?></td>
                         </tr>
                     <?php endforeach; ?>
                 <?php endif; ?>
             </tbody>
+            <?php if (!empty($hitung['rekap_bulanan'])): ?>
+                <tfoot>
+                    <tr style="font-weight:bold;background:#eafaf1;">
+                        <td colspan="2" class="text-right"><?= $filterMode === 'periode' ? 'Total Periode Terpilih' : 'Total Filter Terpilih'; ?></td>
+                        <td class="money"><?= salamRupiah($hitung['pemasukan_kotor']); ?></td>
+                        <td class="text-center">7%</td>
+                        <td class="money" style="color:#15803d;"><?= salamRupiah($totalHakBagiHasil); ?></td>
+                    </tr>
+                </tfoot>
+            <?php endif; ?>
         </table>
 
-        <!-- 3. RIWAYAT PEMBAYARAN -->
+        <!-- 3. ARSIP PENCAIRAN AKTUAL -->
         <table class="report-table">
             <colgroup>
                 <col style="width: 4%;">
@@ -856,7 +865,7 @@ if ($exportType === 'bagihasil') {
             </colgroup>
             <thead>
                 <tr>
-                    <th colspan="8" class="th-header-slate">3. RIWAYAT PEMBAYARAN / PENCAIRAN BAGI HASIL</th>
+                    <th colspan="8" class="th-header-slate">3. ARSIP PENCAIRAN AKTUAL</th>
                 </tr>
                 <tr>
                     <th class="th-sub-blue">No</th>
@@ -991,7 +1000,8 @@ function salamRowMatchesSearch(array $row, string $search): bool {
     return false;
 }
 
-$baseLaporanSql = salamSqlLaporanBilling($filterMode === 'tanggal_bayar');
+$diskonSiapLaporan = salamDiskonTableReady($koneksi);
+$baseLaporanSql = salamSqlLaporanBilling($filterMode === 'tanggal_bayar', $diskonSiapLaporan);
 
 $conditions = ['1 = 1'];
 $types = 'ssss';
@@ -1054,15 +1064,15 @@ if ($filterMode === 'tanggal_bayar') {
     $periodeLabel = $tanggalAwal === $tanggalAkhir
         ? $tanggalAwalLabel
         : $tanggalAwalLabel . ' - ' . $tanggalAkhirLabel;
-    $filenameBase = 'laporan_billing_semua_wilayah_tanggal_'
+    $filenameBase = 'laporan_keuangan_billing_samiran_tanggal_'
         . str_replace('-', '_', $tanggalAwal) . '_sd_' . str_replace('-', '_', $tanggalAkhir);
 } elseif ($periodeAwal === $periodeAkhir) {
     $periodeLabel = salamBulananIndonesia($periodeAwal . '-01', false);
-    $filenameBase = 'laporan_billing_semua_wilayah_' . str_replace('-', '_', $periodeAwal);
+    $filenameBase = 'laporan_keuangan_billing_samiran_' . str_replace('-', '_', $periodeAwal);
 } else {
     $periodeLabel = salamBulananIndonesia($periodeAwal . '-01', false)
         . ' - ' . salamBulananIndonesia($periodeAkhir . '-01', false);
-    $filenameBase = 'laporan_billing_semua_wilayah_'
+    $filenameBase = 'laporan_keuangan_billing_samiran_'
         . str_replace('-', '_', $periodeAwal) . '_sd_' . str_replace('-', '_', $periodeAkhir);
 }
 

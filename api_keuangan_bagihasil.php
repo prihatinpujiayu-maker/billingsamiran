@@ -46,7 +46,7 @@ if ($action === 'tambah_transaksi') {
 
         echo json_encode([
             'success' => true,
-            'message' => 'Transaksi kas berhasil dicatat.',
+            'message' => 'Transaksi berhasil dicatat.',
             'id' => $insertId
         ]);
     } catch (\Throwable $e) {
@@ -73,7 +73,7 @@ if ($action === 'hapus_transaksi') {
     $chk->close();
 
     if ($row && ($row['sumber_transaksi'] ?? '') === 'bagi_hasil') {
-        echo json_encode(['success' => false, 'message' => 'Transaksi otomatis dari pembayaran bagi hasil tidak dapat dihapus manual dari jurnal kas.']);
+        echo json_encode(['success' => false, 'message' => 'Transaksi otomatis dari pembayaran bagi hasil tidak dapat dihapus manual dari catatan transaksi.']);
         exit;
     }
 
@@ -84,7 +84,7 @@ if ($action === 'hapus_transaksi') {
 
     echo json_encode([
         'success' => $ok,
-        'message' => $ok ? 'Transaksi kas berhasil dihapus.' : 'Gagal menghapus transaksi.'
+        'message' => $ok ? 'Transaksi berhasil dihapus.' : 'Gagal menghapus transaksi.'
     ]);
     exit;
 }
@@ -183,7 +183,6 @@ if ($action === 'batalkan_draft_snapshot') {
 
 if ($action === 'bayar_bagihasil') {
     $bagiHasilId = (int) ($_POST['bagi_hasil_id'] ?? 0);
-    $konfigId = (int) ($_POST['konfigurasi_id'] ?? 0);
     $periodeAwal = trim((string) ($_POST['periode_awal'] ?? ''));
     $periodeAkhir = trim((string) ($_POST['periode_akhir'] ?? ''));
     $nominal = (float) ($_POST['nominal_bayar'] ?? $_POST['nominal'] ?? 0);
@@ -238,15 +237,15 @@ if ($action === 'bayar_bagihasil') {
 
     try {
         // Jika snapshot belum ada, buat dahulu agar pembayaran punya catatan hak periode.
-        if ($bagiHasilId <= 0 && $konfigId > 0 && $periodeAwal && $periodeAkhir) {
+        if ($bagiHasilId <= 0 && $periodeAwal && $periodeAkhir) {
             $snapshotDisimpan = salamSimpanPerhitunganBagiHasil($koneksi, $periodeAwal, $periodeAkhir, $adminNama);
             $chk = $koneksi->prepare("SELECT id FROM bagi_hasil_periode_samiran
-                WHERE periode_awal = ? AND periode_akhir = ? AND konfigurasi_id = ?
-                  AND status_persetujuan <> 'Dibatalkan' LIMIT 1");
+                WHERE periode_awal = ? AND periode_akhir = ? AND status_persetujuan <> 'Dibatalkan'
+                ORDER BY id ASC LIMIT 1");
             if ($chk) {
                 $ymAwal = substr($periodeAwal, 0, 7);
                 $ymAkhir = substr($periodeAkhir, 0, 7);
-                $chk->bind_param('ssi', $ymAwal, $ymAkhir, $konfigId);
+                $chk->bind_param('ss', $ymAwal, $ymAkhir);
                 $chk->execute();
                 $resChk = $chk->get_result()->fetch_assoc();
                 if ($resChk) {
@@ -292,146 +291,9 @@ if ($action === 'bayar_bagihasil') {
 }
 
 if ($action === 'simpan_konfigurasi') {
-    $configs = $_POST['konfigurasi'] ?? [];
-    $isBulkConfig = !empty($configs) && is_array($configs);
-    $potonganOpInput = $isBulkConfig
-        ? ($_POST['alokasi_operasional_persen'] ?? null)
-        : ($_POST['potongan_operasional_persen'] ?? $_POST['alokasi_operasional_persen'] ?? 5.0);
-    if (!is_numeric($potonganOpInput) || (float) $potonganOpInput < 0 || (float) $potonganOpInput > 100) {
-        echo json_encode(['success' => false, 'message' => 'Alokasi biaya operasional harus antara 0% dan 100%.']);
-        exit;
-    }
-    $potonganOp = (float) $potonganOpInput;
-
-    if ($isBulkConfig) {
-        $totalPersentase = 0.0;
-        $idsConfig = [];
-        foreach ($configs as $cfg) {
-            if (!is_array($cfg)) {
-                echo json_encode(['success' => false, 'message' => 'Format konfigurasi penerima tidak valid.']);
-                exit;
-            }
-            $cId = (int) ($cfg['id'] ?? 0);
-            $cNama = trim((string) ($cfg['nama_penerima'] ?? ''));
-            $cPeran = trim((string) ($cfg['peran'] ?? ''));
-            $persenInput = $cfg['persentase'] ?? null;
-            if ($cId <= 0 || $cNama === '' || $cPeran === ''
-                || !is_numeric($persenInput) || (float) $persenInput < 0 || (float) $persenInput > 100
-                || isset($idsConfig[$cId])) {
-                echo json_encode(['success' => false, 'message' => 'Data penerima atau persentasenya tidak valid.']);
-                exit;
-            }
-            $idsConfig[$cId] = true;
-            $totalPersentase += (float) $persenInput;
-        }
-        if (abs($totalPersentase - 100.0) > 0.01) {
-            echo json_encode(['success' => false, 'message' => 'Total persentase penerima bagi hasil harus tepat 100%.']);
-            exit;
-        }
-
-        if (!salamAmbilKunciBagiHasil($koneksi)) {
-            echo json_encode(['success' => false, 'message' => 'Proses bagi hasil sedang berlangsung. Coba kembali beberapa saat lagi.']);
-            exit;
-        }
-        try {
-            if (!$koneksi->begin_transaction()) {
-                throw new \RuntimeException('Transaksi penyimpanan tidak dapat dimulai.');
-            }
-            $cek = $koneksi->prepare("SELECT id FROM konfigurasi_bagi_hasil_samiran WHERE id = ? FOR UPDATE");
-            $up = $koneksi->prepare("UPDATE konfigurasi_bagi_hasil_samiran
-                SET nama_pihak = ?, peran = ?, persentase = ?, potongan_operasional_persen = ?
-                WHERE id = ?");
-            if (!$cek || !$up) {
-                throw new \RuntimeException('Gagal menyiapkan penyimpanan konfigurasi.');
-            }
-            foreach ($configs as $cfg) {
-                $cId = (int) ($cfg['id'] ?? 0);
-                $cNama = trim((string) ($cfg['nama_penerima'] ?? ''));
-                $cPeran = trim((string) ($cfg['peran'] ?? ''));
-                $cPersen = (float) ($cfg['persentase'] ?? 0);
-                $cek->bind_param('i', $cId);
-                $cek->execute();
-                $ada = $cek->get_result()->fetch_assoc();
-                if (!$ada) {
-                    throw new \RuntimeException('Konfigurasi penerima tidak ditemukan. Muat ulang halaman lalu coba lagi.');
-                }
-                $up->bind_param('ssddi', $cNama, $cPeran, $cPersen, $potonganOp, $cId);
-                if (!$up->execute()) {
-                    throw new \RuntimeException('Perubahan konfigurasi gagal ditulis ke database.');
-                }
-
-                $cekNilai = $koneksi->prepare("SELECT persentase, potongan_operasional_persen
-                    FROM konfigurasi_bagi_hasil_samiran WHERE id = ?");
-                if (!$cekNilai) {
-                    throw new \RuntimeException('Gagal memverifikasi konfigurasi tersimpan.');
-                }
-                $cekNilai->bind_param('i', $cId);
-                $cekNilai->execute();
-                $tersimpan = $cekNilai->get_result()->fetch_assoc();
-                $cekNilai->close();
-                if (!$tersimpan
-                    || abs((float) $tersimpan['persentase'] - $cPersen) > 0.001
-                    || abs((float) $tersimpan['potongan_operasional_persen'] - $potonganOp) > 0.001) {
-                    throw new \RuntimeException('Konfigurasi tidak cocok dengan nilai yang dikirim.');
-                }
-            }
-            $cek->close();
-            $up->close();
-            if (!$koneksi->commit()) {
-                throw new \RuntimeException('Perubahan konfigurasi gagal disimpan.');
-            }
-            echo json_encode(['success' => true, 'message' => 'Konfigurasi bagi hasil berhasil disimpan.']);
-        } catch (\Throwable $e) {
-            $koneksi->rollback();
-            echo json_encode(['success' => false, 'message' => 'Gagal menyimpan: ' . $e->getMessage()]);
-        } finally {
-            salamLepasKunciBagiHasil($koneksi);
-        }
-        exit;
-    }
-
-    $id = (int) ($_POST['id'] ?? 0);
-    $namaPihak = trim((string) ($_POST['nama_pihak'] ?? ''));
-    $peran = trim((string) ($_POST['peran'] ?? ''));
-    $persen = (float) ($_POST['persentase'] ?? 0);
-    $status = in_array($_POST['status'] ?? '', ['aktif', 'nonaktif'], true) ? $_POST['status'] : 'aktif';
-    $keterangan = trim((string) ($_POST['keterangan'] ?? ''));
-
-    if ($namaPihak === '' || $peran === '') {
-        echo json_encode(['success' => false, 'message' => 'Nama pihak dan peran wajib diisi.']);
-        exit;
-    }
-    if ($persen < 0 || $persen > 100) {
-        echo json_encode(['success' => false, 'message' => 'Persentase bagi hasil harus antara 0% dan 100%.']);
-        exit;
-    }
-
-    if (!salamAmbilKunciBagiHasil($koneksi)) {
-        echo json_encode(['success' => false, 'message' => 'Proses bagi hasil sedang berlangsung. Coba kembali beberapa saat lagi.']);
-        exit;
-    }
-    try {
-        if ($id > 0) {
-            $stmt = $koneksi->prepare("UPDATE konfigurasi_bagi_hasil_samiran SET
-                nama_pihak = ?, peran = ?, persentase = ?, potongan_operasional_persen = ?, status = ?, keterangan = ?
-                WHERE id = ?");
-            $stmt->bind_param('ssddssi', $namaPihak, $peran, $persen, $potonganOp, $status, $keterangan, $id);
-        } else {
-            $stmt = $koneksi->prepare("INSERT INTO konfigurasi_bagi_hasil_samiran
-                (nama_pihak, peran, persentase, potongan_operasional_persen, status, keterangan)
-                VALUES (?, ?, ?, ?, ?, ?)");
-            $stmt->bind_param('ssddss', $namaPihak, $peran, $persen, $potonganOp, $status, $keterangan);
-        }
-
-        $ok = $stmt->execute();
-        $stmt->close();
-    } finally {
-        salamLepasKunciBagiHasil($koneksi);
-    }
-
     echo json_encode([
-        'success' => $ok,
-        'message' => $ok ? 'Konfigurasi bagi hasil berhasil disimpan.' : 'Gagal menyimpan konfigurasi.'
+        'success' => false,
+        'message' => 'Bagi hasil internal sudah tetap: Admin Samiran menerima 7% dari penerimaan tagihan internet. Pengaturan persentase tidak tersedia.'
     ]);
     exit;
 }

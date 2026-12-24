@@ -124,10 +124,10 @@ function keuXlsxSendFile(string $tempFile, string $filenameBase): void {
 }
 
 /**
- * Export XLSX Rekapitulasi Keuangan & Arus Kas
+ * Export XLSX Rekapitulasi Keuangan
  * Menghasilkan file .xlsx dengan 2 sheet:
  * 1. Rekap Keuangan (Laporan lengkap dengan kartu ringkasan, rincian, dan jurnal)
- * 2. Jurnal Kas Operasional (Tabel standar baris 1 header dengan autoFilter & frozen pane)
+ * 2. Transaksi Operasional (Tabel standar baris 1 header dengan autoFilter & frozen pane)
  */
 function salamExportKeuanganXlsx(
     array $ringkasan,
@@ -150,7 +150,7 @@ function salamExportKeuanganXlsx(
 
     // Row 1: Title Banner
     $sheet1Rows[] = '<row r="1" ht="30" customHeight="1">'
-        . keuXlsxTextCell('A1', 'LAPORAN REKAPITULASI KEUANGAN OPERASIONAL & ARUS KAS', 1)
+        . keuXlsxTextCell('A1', 'LAPORAN REKAPITULASI KEUANGAN OPERASIONAL', 1)
         . keuXlsxTextCell('B1', '', 1) . keuXlsxTextCell('C1', '', 1) . keuXlsxTextCell('D1', '', 1)
         . keuXlsxTextCell('E1', '', 1) . keuXlsxTextCell('F1', '', 1) . keuXlsxTextCell('G1', '', 1) . keuXlsxTextCell('H1', '', 1)
         . '</row>';
@@ -183,28 +183,28 @@ function salamExportKeuanganXlsx(
     $mergeCells1[] = 'A5:C5';
     $mergeCells1[] = 'E5:G5';
 
-    // Row 6: Saldo kas aktual, sesuai kartu ketiga di halaman
+    // Row 6: Selisih pemasukan dan pengeluaran pada periode terpilih.
     $sheet1Rows[] = '<row r="6" ht="20" customHeight="1">'
-        . keuXlsxTextCell('A6', 'Saldo Kas Aktual', 8) . keuXlsxTextCell('B6', '', 8) . keuXlsxTextCell('C6', '', 8)
+        . keuXlsxTextCell('A6', 'Selisih Pemasukan dan Pengeluaran', 8) . keuXlsxTextCell('B6', '', 8) . keuXlsxTextCell('C6', '', 8)
         . keuXlsxNumberCell('D6', $ringkasan['saldo_kas'] ?? 0, 21)
         . keuXlsxTextCell('E6', '', 8) . keuXlsxTextCell('F6', '', 8) . keuXlsxTextCell('G6', '', 8) . keuXlsxTextCell('H6', '', 8)
         . '</row>';
     $mergeCells1[] = 'A6:C6';
     $mergeCells1[] = 'E6:G6';
 
-    // Row 7: Nilai rumus PIC Excel terpisah dari saldo kas aktual.
+    // Row 7: Nilai rumus PIC Excel terpisah dari selisih periode.
     $sheet1Rows[] = '<row r="7" ht="20" customHeight="1">'
         . keuXlsxTextCell('A7', 'Total Penyetoran (Rumus Excel)', 8) . keuXlsxTextCell('B7', '', 8) . keuXlsxTextCell('C7', '', 8)
         . keuXlsxNumberCell('D7', $ringkasan['total_penyetoran_excel'] ?? 0, 13)
-        . keuXlsxTextCell('E7', 'Berbeda dari Saldo Kas Aktual', 7)
+        . keuXlsxTextCell('E7', 'Berdasarkan rumus penyetoran tersendiri', 7)
         . '</row>';
     $mergeCells1[] = 'A7:C7';
     $mergeCells1[] = 'E7:H7';
 
     // Row 8: Rumus PIC dan batas pencocokan sumber instalasi.
     $sheet1Rows[] = '<row r="8" ht="30" customHeight="1">'
-        . keuXlsxTextCell('A8', 'Catatan: pembayaran instalasi pelanggan dan setoran kas belum tertaut.', 7)
-        . keuXlsxTextCell('E8', 'Rumus: Pendapatan Internet + Setoran Instalasi + WiFi Koin - Bagi Hasil Penarik - Operasional - Freelance.', 7)
+        . keuXlsxTextCell('A8', 'Catatan: pembayaran instalasi pelanggan dan setoran instalasi manual belum tertaut.', 7)
+        . keuXlsxTextCell('E8', 'Rumus: Pendapatan Internet + Setoran Instalasi - Bagi Hasil Penarik - Operasional - Freelance.', 7)
         . '</row>';
     $mergeCells1[] = 'A8:D8';
     $mergeCells1[] = 'E8:H8';
@@ -214,8 +214,8 @@ function salamExportKeuanganXlsx(
 
     // Row 10: Section 2 & 3 Headers (Green & Red)
     $sheet1Rows[] = '<row r="10" ht="24" customHeight="1">'
-        . keuXlsxTextCell('A10', '2. RINCIAN PEMASUKAN KAS RIIL', 4) . keuXlsxTextCell('B10', '', 4) . keuXlsxTextCell('C10', '', 4) . keuXlsxTextCell('D10', '', 4)
-        . keuXlsxTextCell('E10', '3. RINCIAN PENGELUARAN KAS RIIL', 5) . keuXlsxTextCell('F10', '', 5) . keuXlsxTextCell('G10', '', 5) . keuXlsxTextCell('H10', '', 5)
+        . keuXlsxTextCell('A10', '2. RINCIAN PEMASUKAN TERCATAT', 4) . keuXlsxTextCell('B10', '', 4) . keuXlsxTextCell('C10', '', 4) . keuXlsxTextCell('D10', '', 4)
+        . keuXlsxTextCell('E10', '3. RINCIAN PENGELUARAN TERCATAT', 5) . keuXlsxTextCell('F10', '', 5) . keuXlsxTextCell('G10', '', 5) . keuXlsxTextCell('H10', '', 5)
         . '</row>';
     $mergeCells1[] = 'A10:D10';
     $mergeCells1[] = 'E10:H10';
@@ -242,8 +242,8 @@ function salamExportKeuanganXlsx(
 
     // Row 13: Cat 3
     $sheet1Rows[] = '<row r="13" ht="20" customHeight="1">'
-        . keuXlsxTextCell('A13', 'Penyetoran WiFi Koin', 7) . keuXlsxTextCell('B13', '', 7) . keuXlsxTextCell('C13', '', 7)
-        . keuXlsxNumberCell('D13', $ringkasan['pemasukan']['wifi_koin'] ?? 0, 10)
+        . keuXlsxTextCell('A13', 'Pemasukan Operasional Lainnya', 7) . keuXlsxTextCell('B13', '', 7) . keuXlsxTextCell('C13', '', 7)
+        . keuXlsxNumberCell('D13', $ringkasan['pemasukan']['lainnya'] ?? 0, 10)
         . keuXlsxTextCell('E13', 'Upah Tenaga Freelance / Teknisi', 7) . keuXlsxTextCell('F13', '', 7) . keuXlsxTextCell('G13', '', 7)
         . keuXlsxNumberCell('H13', $ringkasan['pengeluaran']['freelance'] ?? 0, 10)
         . '</row>';
@@ -252,8 +252,8 @@ function salamExportKeuanganXlsx(
 
     // Row 14: Cat 4
     $sheet1Rows[] = '<row r="14" ht="20" customHeight="1">'
-        . keuXlsxTextCell('A14', 'Pemasukan Operasional Lainnya', 7) . keuXlsxTextCell('B14', '', 7) . keuXlsxTextCell('C14', '', 7)
-        . keuXlsxNumberCell('D14', $ringkasan['pemasukan']['lainnya'] ?? 0, 10)
+        . keuXlsxTextCell('A14', '', 7) . keuXlsxTextCell('B14', '', 7) . keuXlsxTextCell('C14', '', 7)
+        . keuXlsxTextCell('D14', '', 7)
         . keuXlsxTextCell('E14', 'Pengeluaran Operasional Lainnya', 7) . keuXlsxTextCell('F14', '', 7) . keuXlsxTextCell('G14', '', 7)
         . keuXlsxNumberCell('H14', $ringkasan['pengeluaran']['lainnya'] ?? 0, 10)
         . '</row>';
@@ -262,9 +262,9 @@ function salamExportKeuanganXlsx(
 
     // Row 15: Subtotals
     $sheet1Rows[] = '<row r="15" ht="22" customHeight="1">'
-        . keuXlsxTextCell('A15', 'Total Pemasukan Kas Aktual:', 8) . keuXlsxTextCell('B15', '', 8) . keuXlsxTextCell('C15', '', 8)
+        . keuXlsxTextCell('A15', 'Total Pemasukan Tercatat:', 8) . keuXlsxTextCell('B15', '', 8) . keuXlsxTextCell('C15', '', 8)
         . keuXlsxNumberCell('D15', $ringkasan['pemasukan']['total_aktual'] ?? 0, 12)
-        . keuXlsxTextCell('E15', 'Total Pengeluaran Kas Aktual:', 8) . keuXlsxTextCell('F15', '', 8) . keuXlsxTextCell('G15', '', 8)
+        . keuXlsxTextCell('E15', 'Total Pengeluaran Tercatat:', 8) . keuXlsxTextCell('F15', '', 8) . keuXlsxTextCell('G15', '', 8)
         . keuXlsxNumberCell('H15', $ringkasan['pengeluaran']['total_aktual'] ?? 0, 13)
         . '</row>';
     $mergeCells1[] = 'A15:C15';
@@ -275,7 +275,7 @@ function salamExportKeuanganXlsx(
 
     // Row 17: Section 4 Header (Dark Slate)
     $sheet1Rows[] = '<row r="17" ht="24" customHeight="1">'
-        . keuXlsxTextCell('A17', '4. JURNAL TRANSAKSI KAS OPERASIONAL', 6)
+        . keuXlsxTextCell('A17', '4. CATATAN TRANSAKSI OPERASIONAL', 6)
         . keuXlsxTextCell('B17', '', 6) . keuXlsxTextCell('C17', '', 6) . keuXlsxTextCell('D17', '', 6)
         . keuXlsxTextCell('E17', '', 6) . keuXlsxTextCell('F17', '', 6) . keuXlsxTextCell('G17', '', 6) . keuXlsxTextCell('H17', '', 6)
         . '</row>';
@@ -297,7 +297,7 @@ function salamExportKeuanganXlsx(
             $jenisTransaksi = (string) ($trx['jenis_transaksi'] ?? $trx['jenis'] ?? '');
             $isMasuk = in_array($jenisTransaksi, ['pemasukan', 'masuk'], true);
             $badgeStyle = $isMasuk ? 16 : 17;
-            $jenisLabel = $isMasuk ? 'Kas Masuk' : 'Kas Keluar';
+            $jenisLabel = $isMasuk ? 'Pemasukan' : 'Pengeluaran';
             $tanggalTransaksi = $trx['tanggal_transaksi'] ?? $trx['tanggal'] ?? '-';
             $kategoriTransaksi = ucwords(str_replace('_', ' ', (string) ($trx['kategori'] ?? '-')));
             $sheet1Rows[] = '<row r="' . $currRow . '" ht="22" customHeight="1">'
@@ -320,7 +320,7 @@ function salamExportKeuanganXlsx(
                 . keuXlsxTextCell('B' . $currRow, '-', 18)
                 . keuXlsxTextCell('C' . $currRow, '-', 18)
                 . keuXlsxTextCell('D' . $currRow, '-', 19)
-                . keuXlsxTextCell('E' . $currRow, $k === 1 ? '(Belum ada pencatatan kas manual periode ini)' : '-', 19)
+                . keuXlsxTextCell('E' . $currRow, $k === 1 ? '(Belum ada transaksi manual periode ini)' : '-', 19)
                 . keuXlsxTextCell('F' . $currRow, '-', 19)
                 . keuXlsxTextCell('G' . $currRow, '-', 19)
                 . keuXlsxNumberCell('H' . $currRow, 0, 10)
@@ -354,7 +354,7 @@ function salamExportKeuanganXlsx(
         . '</worksheet>';
 
     // =========================================================================
-    // SHEET 2: JURNAL TRANSAKSI KAS (Tabular standar, autoFilter, frozen pane)
+    // SHEET 2: TRANSAKSI OPERASIONAL (Tabular standar, autoFilter, frozen pane)
     // =========================================================================
     $sheet2Rows = [];
     $sheet2Headers = ['No', 'Tanggal', 'Jenis Transaksi', 'Kategori', 'Keterangan', 'Sumber / Ref', 'Pihak Terkait / Penerima', 'Nominal (Rp)'];
@@ -369,7 +369,7 @@ function salamExportKeuanganXlsx(
         $no = 1;
         foreach ($transaksiList as $trx) {
             $badgeStyle = ($trx['jenis'] ?? '') === 'masuk' ? 16 : 17;
-            $jenisLabel = ($trx['jenis'] ?? '') === 'masuk' ? 'Kas Masuk' : 'Kas Keluar';
+            $jenisLabel = ($trx['jenis'] ?? '') === 'masuk' ? 'Pemasukan' : 'Pengeluaran';
             $sheet2Rows[] = '<row r="' . $s2Row . '" ht="24" customHeight="1">'
                 . keuXlsxNumberCell('A' . $s2Row, $no++, 14)
                 . keuXlsxTextCell('B' . $s2Row, $trx['tanggal'] ?? '-', 14)
@@ -388,7 +388,7 @@ function salamExportKeuanganXlsx(
             . keuXlsxTextCell('B2', '-', 18)
             . keuXlsxTextCell('C2', '-', 18)
             . keuXlsxTextCell('D2', '-', 19)
-            . keuXlsxTextCell('E2', '(Belum ada catatan kas manual)', 19)
+            . keuXlsxTextCell('E2', '(Belum ada transaksi manual)', 19)
             . keuXlsxTextCell('F2', '-', 19)
             . keuXlsxTextCell('G2', '-', 19)
             . keuXlsxNumberCell('H2', 0, 10)
@@ -415,7 +415,7 @@ function salamExportKeuanganXlsx(
         . '<workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">'
         . '<sheets>'
         . '<sheet name="Rekap Keuangan" sheetId="1" r:id="rId1"/>'
-        . '<sheet name="Jurnal Kas Operasional" sheetId="2" r:id="rId2"/>'
+        . '<sheet name="Transaksi Operasional" sheetId="2" r:id="rId2"/>'
         . '</sheets>'
         . '</workbook>';
 
@@ -469,8 +469,8 @@ function salamExportKeuanganXlsx(
 /**
  * Export XLSX Bagi Hasil Internal
  * Menghasilkan file .xlsx dengan 3 sheet:
- * 1. Rekap Bagi Hasil (Executive summary, dasar perhitungan, dan pembagian per pihak)
- * 2. Daftar Hak Bagi Hasil (Tabel standar dengan autoFilter & frozen pane)
+ * 1. Rekap Bagi Hasil (dasar penerimaan dan hak tetap Admin Samiran 7%)
+ * 2. Rekap Bulanan (sesuai rentang filter di halaman)
  * 3. Riwayat Pembayaran (Tabel pencairan bagi hasil lengkap)
  */
 function salamExportBagiHasilXlsx(
@@ -484,7 +484,15 @@ function salamExportBagiHasilXlsx(
         exit('Export XLSX membutuhkan ekstensi PHP ZIP. Aktifkan extension=zip di php.ini server Anda.');
     }
 
-    $persenOperasionalLabel = rtrim(rtrim(number_format((float) ($hitung['persen_operasional'] ?? 5.0), 2, ',', '.'), '0'), ',');
+    $totalHakBagiHasil = array_sum(array_map(static function (array $item): float {
+        return (float) ($item['nominal_bagi_hasil'] ?? 0);
+    }, $hitung['items'] ?? []));
+    $snapshotLama = !empty($hitung['snapshot_tersimpan']) && (
+        count($hitung['items'] ?? []) !== 1
+        || (string) (($hitung['items'][0]['nama_penerima'] ?? '') ?: '') !== 'Admin Samiran'
+        || abs((float) ($hitung['items'][0]['persentase'] ?? 0) - 7.0) > 0.001
+        || abs((float) ($hitung['items'][0]['persen_operasional'] ?? 0)) > 0.001
+    );
     $stylesXml = keuXlsxGetStylesXml();
 
     // =========================================================================
@@ -512,7 +520,7 @@ function salamExportBagiHasilXlsx(
 
     // Row 4: Section 1 Header (Blue)
     $sheet1Rows[] = '<row r="4" ht="24" customHeight="1">'
-        . keuXlsxTextCell('A4', '1. DASAR PERHITUNGAN & ALOKASI BIAYA OPERASIONAL', 3)
+        . keuXlsxTextCell('A4', $snapshotLama ? '1. RINGKASAN SNAPSHOT BAGI HASIL LAMA' : '1. DASAR PENERIMAAN & HAK TETAP ADMIN SAMIRAN (7%)', 3)
         . keuXlsxTextCell('B4', '', 3) . keuXlsxTextCell('C4', '', 3) . keuXlsxTextCell('D4', '', 3)
         . keuXlsxTextCell('E4', '', 3) . keuXlsxTextCell('F4', '', 3) . keuXlsxTextCell('G4', '', 3) . keuXlsxTextCell('H4', '', 3)
         . '</row>';
@@ -520,7 +528,7 @@ function salamExportBagiHasilXlsx(
 
     // Row 5: Penerimaan Kotor
     $sheet1Rows[] = '<row r="5" ht="20" customHeight="1">'
-        . keuXlsxTextCell('A5', 'Penerimaan Kotor Tagihan Internet (Lunas)', 9)
+        . keuXlsxTextCell('A5', 'Penerimaan Tagihan Internet', 9)
         . keuXlsxTextCell('B5', '', 9) . keuXlsxTextCell('C5', '', 9) . keuXlsxTextCell('D5', '', 9) . keuXlsxTextCell('E5', '', 9)
         . keuXlsxNumberCell('F5', $hitung['pemasukan_kotor'] ?? 0, 11)
         . keuXlsxTextCell('G5', '', 10) . keuXlsxTextCell('H5', '', 10)
@@ -528,21 +536,21 @@ function salamExportBagiHasilXlsx(
     $mergeCells1[] = 'A5:E5';
     $mergeCells1[] = 'F5:H5';
 
-    // Row 6: Alokasi Biaya Operasional sesuai pengaturan/snapshot periode
+    // Row 6: Persentase tetap hak Admin Samiran
     $sheet1Rows[] = '<row r="6" ht="20" customHeight="1">'
-        . keuXlsxTextCell('A6', 'Alokasi Biaya Operasional (' . $persenOperasionalLabel . '%)', 7)
+        . keuXlsxTextCell('A6', $snapshotLama ? 'Aturan Snapshot Lama' : 'Persentase Tetap Admin Samiran', 7)
         . keuXlsxTextCell('B6', '', 7) . keuXlsxTextCell('C6', '', 7) . keuXlsxTextCell('D6', '', 7) . keuXlsxTextCell('E6', '', 7)
-        . keuXlsxNumberCell('F6', $hitung['alokasi_operasional'] ?? 0, 13)
+        . keuXlsxTextCell('F6', $snapshotLama ? 'Arsip historis' : '7%', 13)
         . keuXlsxTextCell('G6', '', 10) . keuXlsxTextCell('H6', '', 10)
         . '</row>';
     $mergeCells1[] = 'A6:E6';
     $mergeCells1[] = 'F6:H6';
 
-    // Row 7: Dasar Pendapatan Bersih
+    // Row 7: Total hak bagi hasil Admin Samiran
     $sheet1Rows[] = '<row r="7" ht="22" customHeight="1">'
-        . keuXlsxTextCell('A7', 'Dasar Pendapatan Bersih Bagi Hasil (Net Pool):', 8)
+        . keuXlsxTextCell('A7', $snapshotLama ? 'Total Hak pada Snapshot Lama:' : 'Hak Bagi Hasil Admin Samiran (7%):', 8)
         . keuXlsxTextCell('B7', '', 8) . keuXlsxTextCell('C7', '', 8) . keuXlsxTextCell('D7', '', 8) . keuXlsxTextCell('E7', '', 8)
-        . keuXlsxNumberCell('F7', $hitung['dasar_bersih'] ?? 0, 12)
+        . keuXlsxNumberCell('F7', $totalHakBagiHasil, 12)
         . keuXlsxTextCell('G7', '', 10) . keuXlsxTextCell('H7', '', 10)
         . '</row>';
     $mergeCells1[] = 'A7:E7';
@@ -553,14 +561,14 @@ function salamExportBagiHasilXlsx(
 
     // Row 9: Section 2 Header (Blue)
     $sheet1Rows[] = '<row r="9" ht="24" customHeight="1">'
-        . keuXlsxTextCell('A9', '2. RINCIAN HAK BAGI HASIL TIAP PIHAK', 3)
+        . keuXlsxTextCell('A9', $snapshotLama ? '2. ARSIP HAK SNAPSHOT SEBELUMNYA' : '2. HAK BAGI HASIL ADMIN SAMIRAN', 3)
         . keuXlsxTextCell('B9', '', 3) . keuXlsxTextCell('C9', '', 3) . keuXlsxTextCell('D9', '', 3)
         . keuXlsxTextCell('E9', '', 3) . keuXlsxTextCell('F9', '', 3) . keuXlsxTextCell('G9', '', 3) . keuXlsxTextCell('H9', '', 3)
         . '</row>';
     $mergeCells1[] = 'A9:H9';
 
     // Row 10: Table 2 Headers
-    $hdr2 = ['No', 'Nama Penerima', 'Peran', 'Porsi (%)', 'Hak Bagi Hasil', 'Sudah Dibayar', 'Sisa Kewajiban', 'Status'];
+    $hdr2 = ['No', 'Nama Penerima', 'Peran', 'Persentase', 'Hak Admin Samiran', 'Pembayaran Internet', 'Dasar Hitung', 'Status Rekap'];
     $hdr2Cells = '';
     foreach ($hdr2 as $idx => $h) {
         $hdr2Cells .= keuXlsxTextCell(keuXlsxCol($idx + 1) . '10', $h, 3);
@@ -571,18 +579,15 @@ function salamExportBagiHasilXlsx(
     if (!empty($hitung['items'])) {
         $bNo = 1;
         foreach ($hitung['items'] as $it) {
-            $st = $it['status_bayar'] ?? 'Belum Dibayar';
-            $stStyle = $st === 'Sudah Dibayar' ? 16 : ($st === 'Dibayar Sebagian' ? 20 : 17);
-            $sisaStyle = ($it['sisa_kewajiban'] ?? 0) > 0 ? 13 : 12;
             $sheet1Rows[] = '<row r="' . $currRow . '" ht="22" customHeight="1">'
                 . keuXlsxNumberCell('A' . $currRow, $bNo++, 14)
                 . keuXlsxTextCell('B' . $currRow, $it['nama_penerima'] ?? '-', 8)
                 . keuXlsxTextCell('C' . $currRow, $it['peran'] ?? '-', 7)
                 . keuXlsxTextCell('D' . $currRow, ((float)($it['persentase'] ?? 0)) . '%', 15)
                 . keuXlsxNumberCell('E' . $currRow, $it['nominal_bagi_hasil'] ?? 0, 10)
-                . keuXlsxNumberCell('F' . $currRow, $it['nominal_dibayar'] ?? 0, 12)
-                . keuXlsxNumberCell('G' . $currRow, $it['sisa_kewajiban'] ?? 0, $sisaStyle)
-                . keuXlsxTextCell('H' . $currRow, $st, $stStyle)
+                . keuXlsxNumberCell('F' . $currRow, $hitung['pemasukan_kotor'] ?? 0, 11)
+                . keuXlsxTextCell('G' . $currRow, ($hitung['filter_mode'] ?? 'periode') === 'periode' ? 'Hak 7% tiap bulan dijumlahkan' : 'Penerimaan x 7%', 10)
+                . keuXlsxTextCell('H' . $currRow, 'Otomatis', 10)
                 . '</row>';
             $currRow++;
         }
@@ -595,7 +600,7 @@ function salamExportBagiHasilXlsx(
                 . keuXlsxTextCell('D' . $currRow, '0%', 18)
                 . keuXlsxNumberCell('E' . $currRow, 0, 10)
                 . keuXlsxNumberCell('F' . $currRow, 0, 10)
-                . keuXlsxNumberCell('G' . $currRow, 0, 10)
+                . keuXlsxTextCell('G' . $currRow, '-', 18)
                 . keuXlsxTextCell('H' . $currRow, '-', 18)
                 . '</row>';
             $currRow++;
@@ -609,7 +614,7 @@ function salamExportBagiHasilXlsx(
     // Section 3 Header (Dark Slate)
     $s3Row = $currRow;
     $sheet1Rows[] = '<row r="' . $s3Row . '" ht="24" customHeight="1">'
-        . keuXlsxTextCell('A' . $s3Row, '3. RIWAYAT PEMBAYARAN / PENCAIRAN BAGI HASIL', 6)
+        . keuXlsxTextCell('A' . $s3Row, '3. RIWAYAT PENCAIRAN AKTUAL (ARSIP)', 6)
         . keuXlsxTextCell('B' . $s3Row, '', 6) . keuXlsxTextCell('C' . $s3Row, '', 6) . keuXlsxTextCell('D' . $s3Row, '', 6)
         . keuXlsxTextCell('E' . $s3Row, '', 6) . keuXlsxTextCell('F' . $s3Row, '', 6) . keuXlsxTextCell('G' . $s3Row, '', 6) . keuXlsxTextCell('H' . $s3Row, '', 6)
         . '</row>';
@@ -681,54 +686,70 @@ function salamExportBagiHasilXlsx(
         . '</worksheet>';
 
     // =========================================================================
-    // SHEET 2: DAFTAR HAK BAGI HASIL (Tabular standar, autoFilter, frozen pane)
+    // SHEET 2: REKAP BULANAN / RENTANG TANGGAL SESUAI FILTER
     // =========================================================================
     $sheet2Rows = [];
     $s2Hdr = '';
-    foreach ($hdr2 as $idx => $h) {
+    $rekapHeaders = ['No', 'Periode / Rentang Tanggal Bayar', 'Pembayaran Tagihan yang Masuk', 'Persentase', 'Hak Admin Samiran'];
+    foreach ($rekapHeaders as $idx => $h) {
         $s2Hdr .= keuXlsxTextCell(keuXlsxCol($idx + 1) . '1', $h, 3);
     }
     $sheet2Rows[] = '<row r="1" ht="32" customHeight="1">' . $s2Hdr . '</row>';
     $s2Row = 2;
-    if (!empty($hitung['items'])) {
+    $rekapHakBulanan = $hitung['rekap_bulanan'] ?? [];
+    if (!empty($rekapHakBulanan)) {
         $bNo = 1;
-        foreach ($hitung['items'] as $it) {
-            $st = $it['status_bayar'] ?? 'Belum Dibayar';
-            $stStyle = $st === 'Sudah Dibayar' ? 16 : ($st === 'Dibayar Sebagian' ? 20 : 17);
-            $sisaStyle = ($it['sisa_kewajiban'] ?? 0) > 0 ? 13 : 12;
+        foreach ($rekapHakBulanan as $barisRekap) {
+            if (($barisRekap['jenis'] ?? '') === 'tanggal_bayar') {
+                $tanggalAwalRekap = salamBulananIndonesia($barisRekap['tanggal_awal'] ?? '', true);
+                $tanggalAkhirRekap = salamBulananIndonesia($barisRekap['tanggal_akhir'] ?? '', true);
+                $labelPeriode = 'Tanggal Bayar: ' . $tanggalAwalRekap
+                    . ($tanggalAwalRekap === $tanggalAkhirRekap ? '' : ' s.d. ' . $tanggalAkhirRekap);
+            } else {
+                $labelPeriode = salamBulananIndonesia(($barisRekap['periode'] ?? '') . '-01', false);
+            }
             $sheet2Rows[] = '<row r="' . $s2Row . '" ht="24" customHeight="1">'
                 . keuXlsxNumberCell('A' . $s2Row, $bNo++, 14)
-                . keuXlsxTextCell('B' . $s2Row, $it['nama_penerima'] ?? '-', 8)
-                . keuXlsxTextCell('C' . $s2Row, $it['peran'] ?? '-', 7)
-                . keuXlsxTextCell('D' . $s2Row, ((float)($it['persentase'] ?? 0)) . '%', 15)
-                . keuXlsxNumberCell('E' . $s2Row, $it['nominal_bagi_hasil'] ?? 0, 10)
-                . keuXlsxNumberCell('F' . $s2Row, $it['nominal_dibayar'] ?? 0, 12)
-                . keuXlsxNumberCell('G' . $s2Row, $it['sisa_kewajiban'] ?? 0, $sisaStyle)
-                . keuXlsxTextCell('H' . $s2Row, $st, $stStyle)
+                . keuXlsxTextCell('B' . $s2Row, $labelPeriode, 8)
+                . keuXlsxNumberCell('C' . $s2Row, $barisRekap['penerimaan'] ?? 0, 11)
+                . keuXlsxTextCell('D' . $s2Row, '7%', 15)
+                . keuXlsxNumberCell('E' . $s2Row, $barisRekap['hak_admin'] ?? 0, 12)
                 . '</row>';
             $s2Row++;
         }
     } else {
         $sheet2Rows[] = '<row r="2" ht="24" customHeight="1">'
             . keuXlsxNumberCell('A2', 1, 18)
-            . keuXlsxTextCell('B2', '(Belum ada data bagi hasil)', 19)
-            . keuXlsxTextCell('C2', '-', 19)
-            . keuXlsxTextCell('D2', '0%', 18)
+            . keuXlsxTextCell('B2', '(Tidak ada data untuk filter yang dipilih)', 19)
+            . keuXlsxNumberCell('C2', 0, 10)
+            . keuXlsxTextCell('D2', '7%', 18)
             . keuXlsxNumberCell('E2', 0, 10)
-            . keuXlsxNumberCell('F2', 0, 10)
-            . keuXlsxNumberCell('G2', 0, 10)
-            . keuXlsxTextCell('H2', '-', 18)
             . '</row>';
         $s2Row = 3;
     }
-    $lastRowS2 = max(2, $s2Row - 1);
+    $lastDataRowS2 = max(2, $s2Row - 1);
+    if (!empty($rekapHakBulanan)) {
+        $sheet2Rows[] = '<row r="' . $s2Row . '" ht="24" customHeight="1">'
+            . keuXlsxTextCell('A' . $s2Row, ($hitung['filter_mode'] ?? 'periode') === 'periode' ? 'Total Periode Terpilih' : 'Total Filter Terpilih', 8)
+            . keuXlsxTextCell('B' . $s2Row, '', 8)
+            . keuXlsxNumberCell('C' . $s2Row, $hitung['pemasukan_kotor'] ?? 0, 11)
+            . keuXlsxTextCell('D' . $s2Row, '7%', 15)
+            . keuXlsxNumberCell('E' . $s2Row, $totalHakBagiHasil, 12)
+            . '</row>';
+        $s2Row++;
+    }
+    $cols2 = '<col min="1" max="1" width="8" customWidth="1"/>'
+        . '<col min="2" max="2" width="32" customWidth="1"/>'
+        . '<col min="3" max="3" width="28" customWidth="1"/>'
+        . '<col min="4" max="4" width="14" customWidth="1"/>'
+        . '<col min="5" max="5" width="24" customWidth="1"/>';
     $sheet2Xml = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
         . '<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">'
         . '<sheetViews><sheetView workbookViewId="0"><pane ySplit="1" topLeftCell="A2" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews>'
         . '<sheetFormatPr defaultRowHeight="20"/>'
-        . '<cols>' . $cols1 . '</cols>'
+        . '<cols>' . $cols2 . '</cols>'
         . '<sheetData>' . implode('', $sheet2Rows) . '</sheetData>'
-        . '<autoFilter ref="A1:H' . $lastRowS2 . '"/>'
+        . '<autoFilter ref="A1:E' . $lastDataRowS2 . '"/>'
         . '<pageMargins left="0.25" right="0.25" top="0.35" bottom="0.35" header="0.15" footer="0.15"/>'
         . '<pageSetup orientation="landscape" paperSize="9" fitToWidth="1" fitToHeight="0"/>'
         . '</worksheet>';
@@ -790,7 +811,7 @@ function salamExportBagiHasilXlsx(
         . '<workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">'
         . '<sheets>'
         . '<sheet name="Rekap Bagi Hasil" sheetId="1" r:id="rId1"/>'
-        . '<sheet name="Daftar Hak Bagi Hasil" sheetId="2" r:id="rId2"/>'
+        . '<sheet name="Rekap Bulanan" sheetId="2" r:id="rId2"/>'
         . '<sheet name="Riwayat Pembayaran" sheetId="3" r:id="rId3"/>'
         . '</sheets>'
         . '</workbook>';

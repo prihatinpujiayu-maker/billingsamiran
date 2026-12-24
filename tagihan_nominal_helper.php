@@ -1,4 +1,5 @@
 <?php
+require_once __DIR__ . '/diskon_helper.php';
 
 /** Data lunas lama menyimpan nol pada tagihan dan nominal transaksi pada pembayaran. */
 function salamSqlNominalTagihanBerjalan(string $alias = 'p'): string
@@ -31,13 +32,16 @@ function salamKunciPembayaranSql(string $alias): string
 }
 
 // Satu baris per tagihan untuk mode periode, satu per penerimaan untuk mode tanggal.
-function salamSqlLaporanBilling(bool $tanggal): string
+function salamSqlLaporanBilling(bool $tanggal, bool $diskonSiap = false): string
 {
     $parts = [];
     foreach (['p','t'] as $a) {
         $master = $a === 'p';
         $date = $master ? 'p.waktu' : 't.periode';
-        $nominal = $master ? salamSqlNominalTagihanBerjalan() : 't.nominal_tagihan';
+        $nominalNormal = $master ? salamSqlNominalTagihanBerjalan() : 't.nominal_tagihan';
+        $nominal = $diskonSiap
+            ? salamSqlTagihanSetelahDiskon($nominalNormal, $master ? 'p.id' : 't.pelanggan_id', $date)
+            : $nominalNormal;
         $fields = $master
             ? "p.id, p.id AS pelanggan_id, p.id_pelanggan, p.kode_pelanggan, p.nama,
                p.nomor_pelanggan, p.alamat, p.paket, p.tarif_langganan, p.langganan_selesai,
@@ -48,8 +52,8 @@ function salamSqlLaporanBilling(bool $tanggal): string
         $from = $master ? 'pelanggan_samiran p' : 'tagihan_samiran t LEFT JOIN pelanggan_samiran p ON p.id=t.pelanggan_id';
         $paid = "COALESCE($a.nominal_dibayar,0)";
         $when = "$a.tanggal_bayar";
-        $status = "CASE WHEN $a.status_bayar='Lunas' THEN 'Lunas' WHEN $paid>0 THEN 'Kurang Bayar' ELSE 'Belum Bayar' END";
         $left = "GREATEST(0, $nominal - $paid)";
+        $status = "CASE WHEN $left <= 0.0001 THEN 'Lunas' WHEN $paid > 0 THEN 'Kurang Bayar' ELSE 'Belum Bayar' END";
         $where = "DATE_FORMAT($date,'%Y-%m') BETWEEN ? AND ?";
         if ($tanggal) {
             $from .= ' LEFT JOIN riwayat_pembayaran_samiran r ON '.salamKunciPembayaranSql($a);

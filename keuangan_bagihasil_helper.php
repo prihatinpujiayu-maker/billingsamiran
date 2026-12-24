@@ -142,14 +142,86 @@ function salamNormalisasiRentangTanggal(string $periodeAwal, string $periodeAkhi
  */
 function salamGetPemasukanBillingPeriode(mysqli $koneksi, string $periodeAwal, string $periodeAkhir, string $filterMode = 'periode'): float
 {
-    // Setoran dan bagi hasil mengikuti tanggal uang diterima, termasuk cicilan.
+    // Setoran dan bagi hasil mengikuti pembayaran yang benar-benar diterima,
+    // termasuk cicilan dan pembatalan; denominator hak memakai data billing yang sama.
     [$awal, $akhir] = salamNormalisasiRentangTanggal($periodeAwal, $periodeAkhir);
-    $sql = salamSqlLaporanBilling(true);
+    $diskonSiap = salamDiskonTableReady($koneksi);
+    $sql = salamSqlLaporanBilling(true, $diskonSiap);
     $stmt = $koneksi->prepare("SELECT COALESCE(SUM(q.nominal_dibayar),0) AS total FROM ($sql) q");
     $stmt->execute([$awal,$akhir,$awal,$akhir]);
     $total = (float) $stmt->get_result()->fetch_assoc()['total'];
     $stmt->close();
     return $total;
+}
+
+/**
+ * Membuat rekap hak Admin Samiran dengan aturan yang sama untuk halaman dan export.
+ * Pada filter bulan, hak dibulatkan per bulan lalu dijumlahkan seperti tabel halaman.
+ * Pada filter tanggal bayar, hak dihitung dari total penerimaan di rentang tanggal.
+ */
+function salamGetRekapHakAdminSamiran(
+    mysqli $koneksi,
+    string $periodeAwal,
+    string $periodeAkhir,
+    string $filterMode = 'periode',
+    ?string $tanggalAwal = null,
+    ?string $tanggalAkhir = null
+): array {
+    $rekap = [
+        'persentase' => 7.0,
+        'mode' => $filterMode,
+        'baris' => [],
+        'total_penerimaan' => 0.0,
+        'total_hak_admin' => 0.0,
+    ];
+
+    if ($filterMode === 'tanggal_bayar') {
+        if ($tanggalAwal === null || $tanggalAkhir === null
+            || !preg_match('/^\d{4}-\d{2}-\d{2}$/', $tanggalAwal)
+            || !preg_match('/^\d{4}-\d{2}-\d{2}$/', $tanggalAkhir)
+            || $tanggalAwal > $tanggalAkhir) {
+            return $rekap;
+        }
+
+        $penerimaan = salamGetPemasukanBillingPeriode($koneksi, $tanggalAwal, $tanggalAkhir, 'tanggal_bayar');
+        $hakAdmin = round($penerimaan * ($rekap['persentase'] / 100));
+        $rekap['baris'][] = [
+            'jenis' => 'tanggal_bayar',
+            'tanggal_awal' => $tanggalAwal,
+            'tanggal_akhir' => $tanggalAkhir,
+            'penerimaan' => $penerimaan,
+            'hak_admin' => $hakAdmin,
+        ];
+        $rekap['total_penerimaan'] = $penerimaan;
+        $rekap['total_hak_admin'] = $hakAdmin;
+        return $rekap;
+    }
+
+    if (!preg_match('/^\d{4}-(0[1-9]|1[0-2])$/', $periodeAwal)
+        || !preg_match('/^\d{4}-(0[1-9]|1[0-2])$/', $periodeAkhir)
+        || $periodeAwal > $periodeAkhir) {
+        return $rekap;
+    }
+
+    $rekap['mode'] = 'periode';
+    $bulan = new DateTimeImmutable($periodeAwal . '-01');
+    $bulanAkhir = new DateTimeImmutable($periodeAkhir . '-01');
+    while ($bulan <= $bulanAkhir) {
+        $periode = $bulan->format('Y-m');
+        $penerimaan = salamGetPemasukanBillingPeriode($koneksi, $periode, $periode, 'periode');
+        $hakAdmin = round($penerimaan * ($rekap['persentase'] / 100));
+        $rekap['baris'][] = [
+            'jenis' => 'periode',
+            'periode' => $periode,
+            'penerimaan' => $penerimaan,
+            'hak_admin' => $hakAdmin,
+        ];
+        $rekap['total_penerimaan'] += $penerimaan;
+        $rekap['total_hak_admin'] += $hakAdmin;
+        $bulan = $bulan->modify('+1 month');
+    }
+
+    return $rekap;
 }
 
 /**
@@ -188,7 +260,6 @@ function salamGetRekapTransaksiKasPeriode(mysqli $koneksi, string $periodeAwal, 
     $result = [
         'pemasukan' => [
             'setoran_instalasi' => 0.0,
-            'wifi_koin' => 0.0,
             'pemasukan_lain' => 0.0,
             'total' => 0.0
         ],
@@ -216,7 +287,11 @@ function salamGetRekapTransaksiKasPeriode(mysqli $koneksi, string $periodeAwal, 
             $j = $r['jenis'];
             $k = $r['kategori'];
             $nom = (float) $r['total'];
-            if (isset($result[$j][$k])) {
+            if ($j === 'pemasukan' && in_array($k, ['wifi_koin', 'pemasukan_lain'], true)) {
+                // Kategori WiFi Koin sudah tidak aktif; riwayatnya digabung ke
+                // pemasukan operasional lainnya agar total kas tetap utuh.
+                $result['pemasukan']['pemasukan_lain'] += $nom;
+            } elseif (isset($result[$j][$k])) {
                 $result[$j][$k] = $nom;
             } elseif ($j === 'pemasukan') {
                 $result['pemasukan']['pemasukan_lain'] += $nom;
@@ -227,10 +302,7 @@ function salamGetRekapTransaksiKasPeriode(mysqli $koneksi, string $periodeAwal, 
         $stmt->close();
     }
 
-    $result['pemasukan']['total'] = array_sum([
-        $result['pemasukan']['wifi_koin'],
-        $result['pemasukan']['pemasukan_lain']
-    ]);
+    $result['pemasukan']['total'] = $result['pemasukan']['pemasukan_lain'];
 
     $result['pengeluaran']['total'] = array_sum([
         $result['pengeluaran']['biaya_operasional'],
@@ -269,10 +341,9 @@ function salamGetRingkasanKeuanganLengkap(
     $transaksiKas = salamGetRekapTransaksiKasPeriode($koneksi, $pAwal, $pAkhir);
     $setoranInstalasiKas = $transaksiKas['pemasukan']['setoran_instalasi'];
     $pemasukanInstalasi = $pemasukanInstalasiTable + $setoranInstalasiKas;
-    $wifiKoin = $transaksiKas['pemasukan']['wifi_koin'];
     $pemasukanLain = $transaksiKas['pemasukan']['pemasukan_lain'];
 
-    $totalPemasukanAktual = $pemasukanInternet + $pemasukanInstalasi + $wifiKoin + $pemasukanLain;
+    $totalPemasukanAktual = $pemasukanInternet + $pemasukanInstalasi + $pemasukanLain;
 
     // 3. Pengeluaran Aktual
     $pengeluaranOperasional = $transaksiKas['pengeluaran']['biaya_operasional'];
@@ -283,11 +354,15 @@ function salamGetRingkasanKeuanganLengkap(
 
     $totalPengeluaranAktual = $pengeluaranOperasional + $pengeluaranFreelance + $pengeluaranBagiHasil + $pengeluaranLain;
 
-    // 4. Saldo Kas Riil
+    // 4. Selisih pemasukan dan pengeluaran pada periode yang dipilih.
     $saldoKas = $totalPemasukanAktual - $totalPengeluaranAktual;
 
-    // 5. Perhitungan Alokasi Bagi Hasil Internal mengikuti pengaturan tersimpan.
+    // 5. Hak bagi hasil baru mengikuti ketentuan tetap Admin Samiran sebesar 7%.
     $configs = salamGetKonfigurasiBagiHasil($koneksi, true);
+    if (!$configs) {
+        // ID konfigurasi hanya dipakai sebagai referensi teknis snapshot lama.
+        $configs = salamGetKonfigurasiBagiHasil($koneksi);
+    }
     $alokasiPersenOp = salamGetAlokasiOperasionalPersen($configs);
     $alokasiAktif = salamHitungAlokasiBagiHasilAktif($pemasukanInternet, $alokasiPersenOp, $configs);
     $alokasiBiayaOperasional = $alokasiAktif['nominal_operasional'];
@@ -353,7 +428,6 @@ function salamGetRingkasanKeuanganLengkap(
             'instalasi' => $pemasukanInstalasi,
             'instalasi_pelanggan_tercatat' => $pemasukanInstalasiTable,
             'setoran_instalasi_kas' => $setoranInstalasiKas,
-            'wifi_koin' => $wifiKoin,
             'lainnya' => $pemasukanLain,
             'total_aktual' => $totalPemasukanAktual,
         ],
@@ -369,7 +443,6 @@ function salamGetRingkasanKeuanganLengkap(
         // alokasi bagi hasil dan operasional hasil perhitungan di atas tidak dikurangkan lagi.
         'total_penyetoran_excel' => $pemasukanInternet
             + $setoranInstalasiKas
-            + $wifiKoin
             - $transaksiKas['pengeluaran']['bagi_hasil_penarik']
             - $pengeluaranOperasional
             - $pengeluaranFreelance,
@@ -402,106 +475,57 @@ function salamGetKonfigurasiBagiHasil(mysqli $koneksi, bool $aktifSaja = false):
     return $rows;
 }
 
-/**
- * Mengambil persentase alokasi operasional dari konfigurasi penerima.
- * Semua baris konfigurasi menyimpan nilai global yang sama dari form pengaturan.
- */
+/** Persentase bagi hasil internal yang sudah ditetapkan untuk Admin Samiran. */
+const SALAM_BAGI_HASIL_ADMIN_PERSENTASE = 7.0;
+
+/** Ketentuan baru tidak memotong alokasi operasional sebelum menghitung 7%. */
 function salamGetAlokasiOperasionalPersen(array $configs): float
 {
-    $configsAktif = array_values(array_filter($configs, static function (array $cfg): bool {
-        return !isset($cfg['status']) || $cfg['status'] === 'aktif';
-    }));
-    if ($configsAktif) {
-        $configs = $configsAktif;
-    }
-
-    foreach ($configs as $cfg) {
-        if (isset($cfg['potongan_operasional_persen'])
-            && is_numeric($cfg['potongan_operasional_persen'])
-            && (float) $cfg['potongan_operasional_persen'] >= 0
-            && (float) $cfg['potongan_operasional_persen'] <= 100) {
-            return (float) $cfg['potongan_operasional_persen'];
-        }
-    }
-
-    return 5.00;
+    return 0.0;
 }
 
 /**
- * Menghitung alokasi bagi hasil dari konfigurasi aktif.
- * Penarik memakai pendapatan internet bruto; penerima lain memakai pendapatan
- * setelah operasional, lalu dibatasi pada saldo yang tersisa setelah hak penarik.
+ * Hak Admin Samiran selalu 7% dari penerimaan tagihan internet aktual.
+ * Parameter konfigurasi dipakai hanya untuk mempertahankan ID teknis snapshot lama;
+ * nama penerima, dasar, dan persentase tidak lagi dapat diatur dari aplikasi.
  */
 function salamHitungAlokasiBagiHasilAktif(float $pemasukanKotor, float $persenOperasional, array $configs): array
 {
     $pemasukanKotor = max(0.0, $pemasukanKotor);
-    $persenOperasional = max(0.0, min(100.0, $persenOperasional));
-    $nominalOperasional = round($pemasukanKotor * ($persenOperasional / 100.0), 2);
-    $dasarSetelahOperasional = max(0.0, round($pemasukanKotor - $nominalOperasional, 2));
-
-    $items = [];
-    $indexPenarik = [];
-    $indexPenerimaLain = [];
+    $konfigurasiId = 0;
+    $fallbackId = 0;
     foreach ($configs as $cfg) {
-        $peran = (string) ($cfg['peran'] ?? '');
-        $isPenarik = salamAdalahPeranPenarikBagiHasil($peran);
-        $persentase = max(0.0, min(100.0, (float) ($cfg['persentase'] ?? 0)));
-        $dasar = $isPenarik ? $pemasukanKotor : $dasarSetelahOperasional;
-        $index = count($items);
-        $items[] = [
-            'id' => (int) ($cfg['id'] ?? 0),
-            'nama_penerima' => (string) ($cfg['nama_pihak'] ?? ''),
-            'peran' => $peran,
-            'dasar_pendapatan_label' => $isPenarik
-                ? 'Penerimaan Internet (Sebelum Operasional)'
-                : 'Penerimaan Internet Bersih (Setelah Operasional)',
-            'pemasukan_kotor' => $pemasukanKotor,
-            'persen_operasional' => $persenOperasional,
-            'nominal_operasional' => $nominalOperasional,
-            'dasar_bersih' => $dasar,
-            'persentase' => $persentase,
-            'nominal_bagi_hasil' => round($dasar * ($persentase / 100.0), 2),
-        ];
-        if ($isPenarik) {
-            $indexPenarik[] = $index;
-        } else {
-            $indexPenerimaLain[] = $index;
+        $id = (int) ($cfg['id'] ?? 0);
+        if ($id <= 0) continue;
+        if (!$fallbackId) $fallbackId = $id;
+        $identitas = strtolower(trim((string) ($cfg['peran'] ?? '') . ' ' . (string) ($cfg['nama_pihak'] ?? '')));
+        if (strpos($identitas, 'pengelola') !== false || strpos($identitas, 'admin samiran') !== false) {
+            $konfigurasiId = $id;
+            break;
         }
     }
-
-    // Batasi kumpulan hak penarik pada pendapatan yang tersedia setelah biaya operasional.
-    $batasiKumpulan = static function (array $indices, float $batas, array &$items): float {
-        $totalAwal = 0.0;
-        foreach ($indices as $index) {
-            $totalAwal += (float) $items[$index]['nominal_bagi_hasil'];
-        }
-        if ($totalAwal <= $batas || $totalAwal <= 0.0) {
-            return $totalAwal;
-        }
-
-        $faktor = $batas / $totalAwal;
-        $totalTeralokasi = 0.0;
-        $jumlah = count($indices);
-        foreach ($indices as $urutan => $index) {
-            $nominal = round((float) $items[$index]['nominal_bagi_hasil'] * $faktor, 2);
-            if ($urutan === $jumlah - 1) {
-                $nominal = min($nominal, max(0.0, round($batas - $totalTeralokasi, 2)));
-            }
-            $items[$index]['nominal_bagi_hasil'] = $nominal;
-            $totalTeralokasi += $nominal;
-        }
-        return min($batas, round($totalTeralokasi, 2));
-    };
-
-    $totalBagiHasilPenarik = $batasiKumpulan($indexPenarik, $dasarSetelahOperasional, $items);
-    $sisaSetelahPenarik = max(0.0, round($dasarSetelahOperasional - $totalBagiHasilPenarik, 2));
-    $batasiKumpulan($indexPenerimaLain, $sisaSetelahPenarik, $items);
+    $konfigurasiId = $konfigurasiId ?: $fallbackId;
+    $nominalTetap = round($pemasukanKotor * (SALAM_BAGI_HASIL_ADMIN_PERSENTASE / 100.0), 2);
+    $dasarSetelahOperasional = $pemasukanKotor;
+    $nominalOperasional = 0.0;
+    $items = [[
+        'id' => $konfigurasiId,
+        'nama_penerima' => 'Admin Samiran',
+        'peran' => 'Pengelola SAMIRAN',
+        'dasar_pendapatan_label' => 'Penerimaan Tagihan Internet',
+        'pemasukan_kotor' => $pemasukanKotor,
+        'persen_operasional' => 0.0,
+        'nominal_operasional' => 0.0,
+        'dasar_bersih' => $dasarSetelahOperasional,
+        'persentase' => SALAM_BAGI_HASIL_ADMIN_PERSENTASE,
+        'nominal_bagi_hasil' => $nominalTetap,
+    ]];
 
     return [
         'nominal_operasional' => $nominalOperasional,
         'dasar_setelah_operasional' => $dasarSetelahOperasional,
-        'total_bagi_hasil_penarik' => $totalBagiHasilPenarik,
-        'sisa_setelah_penarik' => $sisaSetelahPenarik,
+        'total_bagi_hasil_penarik' => 0.0,
+        'sisa_setelah_penarik' => max(0.0, round($dasarSetelahOperasional - $nominalTetap, 2)),
         'items' => $items,
     ];
 }
@@ -569,6 +593,10 @@ function salamHitungBagiHasilPeriode(
     $pemasukanInternet = salamGetPemasukanBillingPeriode($koneksi, $pAwal, $pAkhir, $filterMode);
 
     $configs = salamGetKonfigurasiBagiHasil($koneksi, true);
+    if (!$configs) {
+        // ID konfigurasi hanya dipakai sebagai referensi teknis snapshot lama.
+        $configs = salamGetKonfigurasiBagiHasil($koneksi);
+    }
     $alokasiPersenOp = salamGetAlokasiOperasionalPersen($configs);
     $alokasiAktif = salamHitungAlokasiBagiHasilAktif($pemasukanInternet, $alokasiPersenOp, $configs);
     $nominalOperasional = $alokasiAktif['nominal_operasional'];
@@ -1059,7 +1087,7 @@ function salamCatatPembayaranBagiHasil(
         if (!$stmtUp->execute()) throw new RuntimeException('Sisa kewajiban gagal diperbarui.');
         $stmtUp->close();
 
-        // 3. Catat otomatis ke transaksi_keuangan_samiran sebagai pengeluaran kas aktual
+        // 3. Catat otomatis ke transaksi_keuangan_samiran sebagai pengeluaran tercatat.
         $ketKas = "Bagi hasil {$row['nama_penerima']} ({$row['peran']}) periode {$row['periode_awal']} s/d {$row['periode_akhir']}";
         if ($referensiBukti !== '') {
             $ketKas .= " - Ref: {$referensiBukti}";
@@ -1082,7 +1110,7 @@ function salamCatatPembayaranBagiHasil(
 
         if (!$koneksi->commit()) throw new RuntimeException('Pembayaran gagal diselesaikan.');
         $transaksiAktif = false;
-        return ['success' => true, 'pembayaran_id' => (int) $pembayaranId, 'message' => 'Pembayaran bagi hasil berhasil dicatat dan masuk ke arus kas pengeluaran.'];
+        return ['success' => true, 'pembayaran_id' => (int) $pembayaranId, 'message' => 'Pembayaran bagi hasil berhasil dicatat dan masuk ke catatan pengeluaran.'];
     } catch (\Throwable $e) {
         return ['success' => false, 'message' => 'Gagal mencatat pembayaran: ' . $e->getMessage()];
     } finally {
@@ -1184,7 +1212,7 @@ function salamCatatTransaksiKas(mysqli $koneksi, array $data): int
 
     // Pembayaran bagi hasil dari tombol "Bayar" sudah tercatat otomatis.
     // Tolak input manual yang cocok persis dengan jurnal otomatis agar satu
-    // pencairan tidak masuk dua kali ke saldo kas.
+    // pencairan tidak masuk dua kali ke ringkasan pengeluaran.
     if ($jenis === 'pengeluaran'
         && in_array($kategori, ['bagi_hasil_penarik', 'bagi_hasil_internal'], true)
         && trim((string) $pihak) !== '') {
