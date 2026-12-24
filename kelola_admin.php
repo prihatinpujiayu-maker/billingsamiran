@@ -1624,10 +1624,10 @@ document.addEventListener('DOMContentLoaded', function () {
         if (banks.length) info.push('Untuk transfer bisa melalui:\n' + banks.join('\n'));
         const note = byId('catatan_pembayaran').value.trim();
         if (note) info.push(note);
-        if (qr) info.push('Pembayaran QRIS (buka tautan untuk melihat kode):\n' +
+        if (qr) info.push('*Bayar via QRIS*\n' +
             (draftUrl ? '[Tautan tersedia setelah disimpan]' : savedUrl || '[Tautan QRIS belum tersedia]'));
         if (contact) info.push('Konfirmasikan pembayaran ke nomor wa.me/' + contact);
-        const parts = info.length ? [info.join('\n')] : [];
+        const parts = info.length ? [info.join('\n\n')] : [];
         if (wallets.length) parts.push('Pembayaran bulanan bisa melalui e-wallet seperti:\n' + wallets.join('\n'));
         const values = {
             nama: 'Budi (contoh)', layanan: byId('nama_layanan').value.trim() || 'Reguler CLEON',

@@ -235,12 +235,17 @@ function salamUrlFileQrCodePembayaran(array $config): string
 {
     $path = salamPathFileQrCodePembayaran($config);
     if ($path === '') return '';
+    $file = basename($path);
+    $kode = substr($file, 0, 16);
+    $link = salamNamaQrisDariKode($kode) === $file
+        ? '/qris.php?q=' . $kode
+        : '/qris.php?file=' . rawurlencode($file);
     // Gunakan alamat publik aplikasi saat dashboard dibuka lewat jaringan lokal.
     $base = rtrim(trim((string) getenv('BILLING_SAMIRAN_PUBLIC_URL')), '/');
     if ($base !== '') {
         if (!filter_var($base, FILTER_VALIDATE_URL) || !str_starts_with($base, 'https://')
             || strpbrk($base, '?#@') !== false) return '';
-        return $base . '/qris.php?file=' . rawurlencode(basename($path));
+        return $base . $link;
     }
     $host = trim((string) ($_SERVER['HTTP_HOST'] ?? ''));
     if (preg_match('/\A[a-z0-9.-]+(?::\d{1,5})?\z/i', $host) !== 1) {
@@ -259,7 +264,7 @@ function salamUrlFileQrCodePembayaran(array $config): string
     $isHttps = (!empty($_SERVER['HTTPS']) && strtolower((string) $_SERVER['HTTPS']) !== 'off')
         || (int) ($_SERVER['SERVER_PORT'] ?? 0) === 443;
     $scheme = $isHttps ? 'https' : 'http';
-    return $scheme . '://' . $host . $basePath . '/qris.php?file=' . rawurlencode(basename($path));
+    return $scheme . '://' . $host . $basePath . $link;
 }
 
 function salamConfigMemilikiDataPembayaranLama(array $config): bool
@@ -367,7 +372,7 @@ function salamBangunInfoPembayaran(array $config): string
     if ($qrisDipilih) {
         $urlQris = salamUrlFileQrCodePembayaran($config);
         if ($urlQris !== '') {
-            $utama[] = "Pembayaran QRIS (buka tautan untuk melihat kode):\n" . $urlQris;
+            $utama[] = "*Bayar via QRIS*\n" . $urlQris;
         } else {
             $utama[] = 'Pembayaran melalui QRIS dipilih, tetapi gambar kode QRIS belum tersedia. Silakan hubungi admin.';
         }
@@ -376,7 +381,7 @@ function salamBangunInfoPembayaran(array $config): string
         $utama[] = 'Konfirmasikan pembayaran ke nomor wa.me/' . $nomorWhatsApp;
     }
 
-    $bagian = $utama === [] ? [] : [implode("\n", $utama)];
+    $bagian = $utama === [] ? [] : [implode("\n\n", $utama)];
     if ($ewallet !== []) {
         $bagian[] = "Pembayaran bulanan bisa melalui e-wallet seperti:\n" . implode("\n", $ewallet);
     }

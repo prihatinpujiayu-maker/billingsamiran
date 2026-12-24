@@ -22,6 +22,22 @@ function salamPathFileQrCodePembayaran(array $config): string
     return '';
 }
 
+// Hanya terima kode yang menunjuk tepat satu gambar QRIS.
+function salamNamaQrisDariKode(string $kode): string
+{
+    if (!preg_match('/\A[a-f0-9]{16}\z/i', $kode)) return '';
+    $nama = '';
+    foreach (salamDirektoriQris() as $dir) {
+        foreach (glob($dir . '/' . $kode . '*') ?: [] as $path) {
+            $file = kelolaNamaFileQrisValid(basename($path));
+            if ($file === '' || is_link($path) || !is_file($path)) continue;
+            if ($nama !== '' && $nama !== $file) return '';
+            $nama = $file;
+        }
+    }
+    return $nama;
+}
+
 function kelolaNamaFileQrisValid(?string $namaFile): string
 {
     $namaFile = trim((string) $namaFile);
