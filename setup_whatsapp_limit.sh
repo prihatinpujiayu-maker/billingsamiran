@@ -18,4 +18,4 @@ CREATE TABLE IF NOT EXISTS message_send_log (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 SQL
 
-echo "Tabel pembatasan WhatsApp Billing Salam siap digunakan."
+echo "Tabel log WhatsApp Billing Samiran siap digunakan."

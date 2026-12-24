@@ -5,17 +5,14 @@ date_default_timezone_set('Asia/Jakarta');
  * Nilai dapat dioverride melalui environment variable tanpa mengubah source code.
  */
 $host = 'localhost';
-$username ='root';  
-$password =''; 
+$username = 'root';
+$password = '';
 $explicitDatabase = getenv('BILLING_SAMIRAN_DB_NAME');
 $dbname = $explicitDatabase ?: 's4';
 
 $koneksi = @new mysqli($host, $username, $password, $dbname);
 
 if ($koneksi->connect_error) {
-    if ($explicitDatabase) {
-        throw new RuntimeException('Database Billing yang dikonfigurasi tidak dapat dibuka.');
-    }
     die('Koneksi database Billing gagal: ' . $koneksi->connect_error);
 }
 

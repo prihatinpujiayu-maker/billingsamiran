@@ -10,6 +10,9 @@ if (!in_array($_SERVER['REQUEST_METHOD'], ['GET', 'HEAD'], true)) {
 }
 
 $nama = $_GET['file'] ?? '';
+if (isset($_GET['q'])) {
+    $nama = is_string($_GET['q']) ? salamNamaQrisDariKode($_GET['q']) : '';
+}
 $path = is_string($nama) ? salamPathFileQrCodePembayaran(['qris_image' => $nama]) : '';
 $tipe = ['jpg' => 'image/jpeg', 'png' => 'image/png', 'webp' => 'image/webp'];
 $mime = $tipe[strtolower(pathinfo($path, PATHINFO_EXTENSION))] ?? '';

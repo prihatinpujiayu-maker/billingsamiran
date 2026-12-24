@@ -15,9 +15,62 @@
 
 require_once __DIR__ . '/qris_storage.php';
 
+// Pisahkan pengaturan server dari gambar dan dari berkas yang dikelola Git.
+function salamFolderConfigCadangan(): array
+{
+    $uploads = __DIR__ . '/uploads';
+    $folders = [$uploads, ...salamDirektoriQris(), $uploads . '/foto_rumah', $uploads . '/bukti_bagi_hasil'];
+    return array_map(static fn($dir) => $dir . '/.billing-settings', $folders);
+}
+
 function salamPathConfigWilayah(): string
 {
+    // Setelah beralih, jangan kembali ke versi Git saat permission berubah.
+    foreach (salamFolderConfigCadangan() as $dir) {
+        if (!is_dir($dir) || is_link($dir)) continue;
+        foreach (glob($dir . '/settings-*.json') ?: [] as $path) {
+            if (is_file($path) && !is_link($path)) return $path;
+        }
+    }
     return __DIR__ . '/config_wilayah.json';
+}
+
+function salamTulisConfigWilayah(string $json): bool
+{
+    $path = salamPathConfigWilayah();
+    $utama = __DIR__ . '/config_wilayah.json';
+    if ($path === $utama && is_writable(is_file($path) ? $path : dirname($path))) {
+        $bytes = @file_put_contents($path, $json, LOCK_EX);
+        if ($bytes !== false) return $bytes === strlen($json);
+    }
+
+    // Hanya buat lokasi baru saat belum ada salinan aktif.
+    $folders = $path === $utama ? salamFolderConfigCadangan() : [dirname($path)];
+    foreach ($folders as $dir) {
+        if (!is_dir(dirname($dir)) || is_link($dir)) continue;
+        if (!is_dir($dir) && !@mkdir($dir, 0700) && !is_dir($dir)) continue;
+        $lock = @fopen($dir . '/.lock', 'c');
+        if (!$lock) continue;
+        try {
+            if (!flock($lock, LOCK_EX)) return false;
+            $active = salamPathConfigWilayah();
+            if ($active !== $utama && dirname($active) !== $dir) return false;
+            if ($active === $utama) {
+                // Jangan tampilkan daftar file. Nama acak tidak dikirim ke browser.
+                if (@file_put_contents($dir . '/index.html', '') === false ||
+                    @file_put_contents($dir . '/.htaccess', "Require all denied\n") === false) continue;
+                $active = $dir . '/settings-' . bin2hex(random_bytes(16)) . '.json';
+            }
+            $tmp = $dir . '/.' . bin2hex(random_bytes(16)) . '.tmp';
+            if (@file_put_contents($tmp, $json) === strlen($json) && @rename($tmp, $active)) {
+                return true;
+            }
+            @unlink($tmp);
+        } finally {
+            fclose($lock);
+        }
+    }
+    return false;
 }
 
 function salamConfigDefaultWilayah(): array
@@ -182,12 +235,17 @@ function salamUrlFileQrCodePembayaran(array $config): string
 {
     $path = salamPathFileQrCodePembayaran($config);
     if ($path === '') return '';
+    $file = basename($path);
+    $kode = substr($file, 0, 16);
+    $link = salamNamaQrisDariKode($kode) === $file
+        ? '/qris.php?q=' . $kode
+        : '/qris.php?file=' . rawurlencode($file);
     // Gunakan alamat publik aplikasi saat dashboard dibuka lewat jaringan lokal.
     $base = rtrim(trim((string) getenv('BILLING_SAMIRAN_PUBLIC_URL')), '/');
     if ($base !== '') {
         if (!filter_var($base, FILTER_VALIDATE_URL) || !str_starts_with($base, 'https://')
             || strpbrk($base, '?#@') !== false) return '';
-        return $base . '/qris.php?file=' . rawurlencode(basename($path));
+        return $base . $link;
     }
     $host = trim((string) ($_SERVER['HTTP_HOST'] ?? ''));
     if (preg_match('/\A[a-z0-9.-]+(?::\d{1,5})?\z/i', $host) !== 1) {
@@ -206,7 +264,7 @@ function salamUrlFileQrCodePembayaran(array $config): string
     $isHttps = (!empty($_SERVER['HTTPS']) && strtolower((string) $_SERVER['HTTPS']) !== 'off')
         || (int) ($_SERVER['SERVER_PORT'] ?? 0) === 443;
     $scheme = $isHttps ? 'https' : 'http';
-    return $scheme . '://' . $host . $basePath . '/qris.php?file=' . rawurlencode(basename($path));
+    return $scheme . '://' . $host . $basePath . $link;
 }
 
 function salamConfigMemilikiDataPembayaranLama(array $config): bool
@@ -314,7 +372,7 @@ function salamBangunInfoPembayaran(array $config): string
     if ($qrisDipilih) {
         $urlQris = salamUrlFileQrCodePembayaran($config);
         if ($urlQris !== '') {
-            $utama[] = "Pembayaran QRIS (buka tautan untuk melihat kode):\n" . $urlQris;
+            $utama[] = "*Bayar via QRIS*\n" . $urlQris;
         } else {
             $utama[] = 'Pembayaran melalui QRIS dipilih, tetapi gambar kode QRIS belum tersedia. Silakan hubungi admin.';
         }
@@ -323,7 +381,7 @@ function salamBangunInfoPembayaran(array $config): string
         $utama[] = 'Konfirmasikan pembayaran ke nomor wa.me/' . $nomorWhatsApp;
     }
 
-    $bagian = $utama === [] ? [] : [implode("\n", $utama)];
+    $bagian = $utama === [] ? [] : [implode("\n\n", $utama)];
     if ($ewallet !== []) {
         $bagian[] = "Pembayaran bulanan bisa melalui e-wallet seperti:\n" . implode("\n", $ewallet);
     }
@@ -515,7 +573,7 @@ function salamSimpanConfigWilayah(string $wilayah, array $values): bool
         return false;
     }
 
-    return file_put_contents(salamPathConfigWilayah(), $json . PHP_EOL, LOCK_EX) !== false;
+    return salamTulisConfigWilayah($json . PHP_EOL);
 }
 
 function salamPastikanConfigWilayah(string $wilayah): bool

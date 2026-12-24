@@ -17,6 +17,11 @@ if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
     exit;
 }
 
+if (!$_POST && !$_FILES && (int)($_SERVER['CONTENT_LENGTH'] ?? 0) > 0) {
+    http_response_code(413);
+    echo json_encode(['success'=>false, 'message'=>'Ukuran formulir melebihi batas server. Pilih foto lebih kecil.']);
+    exit;
+}
 $idPelanggan = trim($_POST['id_pelanggan'] ?? '');
 $kodePelanggan = trim($_POST['kode_pelanggan'] ?? '');
 $nama = trim($_POST['nama'] ?? '');

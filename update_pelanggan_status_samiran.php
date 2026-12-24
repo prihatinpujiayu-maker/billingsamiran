@@ -76,61 +76,34 @@ try {
             if ($tarifAktif <= 0) $tarifAktif = (float) ($pelanggan['tagihan'] ?? 0);
             $anchor = salamBillingAnchorDate($pelanggan);
             $bulanSiklus = salamBillingPeriodMonth($periodeTerakhir)->modify('first day of next month');
+            $tanggalAktifKembali = null;
             $iterasi = 0;
-            $buatSiklusSekarang = false;
-
-            while (true) {
-                if (++$iterasi > 120) {
-                    throw new RuntimeException('Periode berhenti sementara melebihi batas 120 bulan.');
+            while (++$iterasi <= 120) {
+                $mulai = salamBillingAnniversary($anchor, $bulanSiklus)->format('Y-m-d');
+                if ($mulai >= $today || $bulanSiklus->format('Y-m') === date('Y-m')) {
+                    $tanggalAktifKembali = $bulanSiklus;
+                    break;
                 }
-
-                // Siklus yang belum dimulai tidak dibuat lebih awal.
-                $tanggalMulai = salamBillingAnniversary($anchor, $bulanSiklus)->format('Y-m-d');
-                if ($tanggalMulai > $today) break;
-
-                $periode = $bulanSiklus->format('Y-m-01');
-                $akhirMasaAktif = salamBillingEndDate($pelanggan, $periode);
-                $kodeInvoice = salamBillingInvoiceCode($pelanggan, $periode);
-
-                if ($bulanSiklus->format('Y-m') < date('Y-m')) {
-                    $insert = $koneksi->prepare("INSERT IGNORE INTO tagihan_samiran
-                        (pelanggan_id, periode, id_pelanggan_snapshot, nama_snapshot, alamat_snapshot,
-                         paket_snapshot, tarif_snapshot, nominal_tagihan, status_bayar,
-                         tanggal_jatuh_tempo, nomor_invoice)
-                        VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'Belum Lunas', ?, ?)");
-                    if (!$insert) throw new RuntimeException($koneksi->error);
-                    $idPelanggan = (string) ($pelanggan['id_pelanggan'] ?? '');
-                    $nama = (string) ($pelanggan['nama'] ?? '');
-                    $alamat = (string) ($pelanggan['alamat'] ?? '');
-                    $paket = (string) ($pelanggan['paket'] ?? '');
-                    $insert->bind_param('isssssddss', $id, $periode, $idPelanggan, $nama, $alamat, $paket, $tarifAktif, $tarifAktif, $akhirMasaAktif, $kodeInvoice);
-                    if (!$insert->execute()) throw new RuntimeException($insert->error);
-                    $insert->close();
-                } else {
-                    $stmt = $koneksi->prepare("UPDATE pelanggan_samiran
-                        SET status_pelanggan='Aktif', waktu=?, langganan_selesai=?,
-                            status_bayar='Belum Lunas', tagihan=?, tanggal_bayar=NULL,
-                            nominal_dibayar=NULL, nomor_invoice=?
-                        WHERE id=?");
-                    if (!$stmt) throw new RuntimeException($koneksi->error);
-                    $stmt->bind_param('ssdsi', $periode, $akhirMasaAktif, $tarifAktif, $kodeInvoice, $id);
-                    if (!$stmt->execute()) throw new RuntimeException($stmt->error);
-                    $stmt->close();
-                    salamTerapkanUangMuka($koneksi,$id,$periode);
-                    $buatSiklusSekarang = true;
-                    $tagihanSiklusDibuat = true;
-                }
-
                 $bulanSiklus = $bulanSiklus->modify('first day of next month');
             }
-
-            if (!$buatSiklusSekarang) {
-                $stmt = $koneksi->prepare("UPDATE pelanggan_samiran SET status_pelanggan='Aktif' WHERE id=?");
-                if (!$stmt) throw new RuntimeException($koneksi->error);
-                $stmt->bind_param('i', $id);
-                if (!$stmt->execute()) throw new RuntimeException($stmt->error);
-                $stmt->close();
+            if (!$tanggalAktifKembali) {
+                throw new RuntimeException('Periode aktivasi kembali tidak dapat ditentukan.');
             }
+
+            $periode = $tanggalAktifKembali->format('Y-m-01');
+            $akhirMasaAktif = salamBillingEndDate($pelanggan, $periode);
+            $kodeInvoice = salamBillingInvoiceCode($pelanggan, $periode);
+            $stmt = $koneksi->prepare("UPDATE pelanggan_samiran
+                SET status_pelanggan='Aktif', waktu=?, langganan_selesai=?,
+                    status_bayar='Belum Lunas', tagihan=?, tanggal_bayar=NULL,
+                    nominal_dibayar=NULL, nomor_invoice=?
+                WHERE id=?");
+            if (!$stmt) throw new RuntimeException($koneksi->error);
+            $stmt->bind_param('ssdsi', $periode, $akhirMasaAktif, $tarifAktif, $kodeInvoice, $id);
+            if (!$stmt->execute()) throw new RuntimeException($stmt->error);
+            $stmt->close();
+            salamTerapkanUangMuka($koneksi, $id, $periode);
+            $tagihanSiklusDibuat = true;
 
             $summary = $koneksi->prepare("SELECT COUNT(*) AS jumlah, COALESCE(SUM(GREATEST(0,nominal_tagihan-COALESCE(nominal_dibayar,0))), 0) AS total
                 FROM tagihan_samiran
@@ -147,9 +120,8 @@ try {
             ? 'Pelanggan diaktifkan dan tagihan periode aktif dibuat sesuai tanggal pendaftarannya.'
             : 'Pelanggan diaktifkan kembali. Tagihan yang masih berlaku tetap dipertahankan.';
         if ($jumlahTunggakanJeda > 0) {
-            $message = $jumlahTunggakanJeda . ' periode jeda dicatat sebagai tunggakan ('
-                . salamRupiah($totalTunggakanJeda) . '). '
-                . ($tagihanSiklusDibuat ? 'Tagihan periode aktif juga dibuat.' : 'Tagihan yang masih berlaku tetap dipertahankan.');
+            $message = $jumlahTunggakanJeda . ' tunggakan dari periode sebelum nonaktif tetap tersimpan ('
+                . salamRupiah($totalTunggakanJeda) . '). Periode nonaktif tidak ditagihkan.';
         }
     }
 

@@ -84,7 +84,13 @@ function salamFotoRumahUpload(array $file, string $idPelanggan = 'pelanggan'): ?
     }
 
     if ($error !== UPLOAD_ERR_OK) {
-        throw new RuntimeException('Upload foto rumah gagal. Kode upload: ' . $error);
+        throw new RuntimeException(match ($error) {
+            UPLOAD_ERR_INI_SIZE, UPLOAD_ERR_FORM_SIZE => 'Foto melebihi batas unggahan server (' . ini_get('upload_max_filesize') . '). Pilih foto lebih kecil.',
+            UPLOAD_ERR_PARTIAL => 'Foto hanya terunggah sebagian. Pilih ulang foto dan coba lagi.',
+            UPLOAD_ERR_NO_TMP_DIR => 'Folder sementara PHP tidak tersedia di server.',
+            UPLOAD_ERR_CANT_WRITE => 'PHP gagal menulis file sementara. Periksa izin dan ruang disk server.',
+            default => 'Unggah foto rumah gagal. Kode PHP: ' . $error,
+        });
     }
 
     $size = (int) ($file['size'] ?? 0);
@@ -97,12 +103,9 @@ function salamFotoRumahUpload(array $file, string $idPelanggan = 'pelanggan'): ?
         throw new RuntimeException('File foto rumah tidak valid.');
     }
 
-    $mime = '';
-    if (class_exists('finfo')) {
-        $finfo = new finfo(FILEINFO_MIME_TYPE);
-        $mime = (string) $finfo->file($tmp);
-    } elseif (function_exists('mime_content_type')) {
-        $mime = (string) mime_content_type($tmp);
+    $mime = @getimagesize($tmp)['mime'] ?? '';
+    if (class_exists('finfo') && (new finfo(FILEINFO_MIME_TYPE))->file($tmp) !== $mime) {
+        throw new RuntimeException('Isi foto tidak sesuai dengan format gambar.');
     }
 
     $extensions = [
@@ -115,34 +118,50 @@ function salamFotoRumahUpload(array $file, string $idPelanggan = 'pelanggan'): ?
         throw new RuntimeException('Foto rumah harus berformat JPG, PNG, atau WEBP.');
     }
 
-    $uploadDir = __DIR__ . '/uploads/foto_rumah';
-    if (!is_dir($uploadDir) && !mkdir($uploadDir, 0755, true) && !is_dir($uploadDir)) {
-        throw new RuntimeException('Folder penyimpanan foto rumah tidak dapat dibuat.');
+    $filename = bin2hex(random_bytes(16)) . '.' . $extensions[$mime];
+    foreach (salamFolderFotoRumah() as $folder) {
+        $dir = __DIR__ . '/' . $folder;
+        if (is_link($dir)) continue;
+        if (!is_dir($dir)) {
+            if (!is_dir(dirname($dir)) && $folder !== 'uploads/foto_rumah') continue;
+            if (!@mkdir($dir, 0755, true) && !is_dir($dir)) continue;
+        }
+        if (!is_writable($dir)) continue;
+        $target = $dir . '/' . $filename;
+        if (!@move_uploaded_file($tmp, $target)) {
+            error_log('Gagal menyimpan foto rumah di ' . $folder);
+            continue;
+        }
+        clearstatcache(true, $target);
+        if (!is_readable($target) || filesize($target) !== $size) {
+            @unlink($target);
+            throw new RuntimeException('Foto tidak tersimpan lengkap. Periksa ruang disk server.');
+        }
+        return $folder . '/' . $filename;
     }
+    throw new RuntimeException('Foto diterima PHP, tetapi tidak bisa disimpan. Periksa izin tulis folder uploads/foto_rumah dan ruang disk server.');
+}
 
-    $safeId = preg_replace('/[^A-Za-z0-9_-]+/', '-', $idPelanggan) ?: 'pelanggan';
-    $filename = $safeId . '-' . date('YmdHis') . '-' . bin2hex(random_bytes(5)) . '.' . $extensions[$mime];
-    $destination = $uploadDir . '/' . $filename;
+function salamFolderFotoRumah(): array
+{
+    return ['uploads/foto_rumah', 'uploads/foto_rumah_billing', 'uploads/bukti_bagi_hasil/foto_rumah', 'uploads/qris/foto_rumah'];
+}
 
-    if (!move_uploaded_file($tmp, $destination)) {
-        throw new RuntimeException('Foto rumah gagal disimpan ke server.');
-    }
-
-    return 'uploads/foto_rumah/' . $filename;
+function salamPathFotoRumah(string $relativePath): string
+{
+    $folder = dirname($relativePath);
+    $name = basename($relativePath);
+    if (!in_array($folder, salamFolderFotoRumah(), true)
+        || $relativePath !== $folder . '/' . $name
+        || !preg_match('/^[a-zA-Z0-9_-]+[.](?:jpe?g|png|webp)$/iD', $name)) return '';
+    $path = __DIR__ . '/' . $relativePath;
+    return !is_link(dirname($path)) && !is_link($path) && is_file($path) ? $path : '';
 }
 
 function salamHapusFotoRumah(?string $relativePath): void
 {
-    $relativePath = trim((string) $relativePath);
-
-    if ($relativePath === '' || !str_starts_with($relativePath, 'uploads/foto_rumah/')) {
-        return;
-    }
-
-    $fullPath = __DIR__ . '/uploads/foto_rumah/' . basename($relativePath);
-    if (is_file($fullPath)) {
-        @unlink($fullPath);
-    }
+    $path = salamPathFotoRumah(trim((string) $relativePath));
+    if ($path !== '') @unlink($path);
 }
 
 function salamUpsertPelangganDetailBilling(

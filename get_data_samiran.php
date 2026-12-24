@@ -6,6 +6,7 @@ require_once __DIR__ . '/db_samiran.php';
 require_once __DIR__ . '/samiran_bootstrap.php';
 require_once __DIR__ . '/config_samiran.php';
 require_once __DIR__ . '/tagihan_periode_helper.php';
+require_once __DIR__ . '/riwayat_status_pelanggan_helper.php';
 require_once __DIR__ . '/riwayat_paket_helper.php';
 require_once __DIR__ . '/diskon_helper.php';
 header('Content-Type: application/json; charset=utf-8');
@@ -21,6 +22,8 @@ $filter = strtolower(trim((string) ($_GET['filter'] ?? 'all')));
 $wilayahFilter = trim((string) ($_GET['wilayah'] ?? 'all'));
 $periodeRange = salamPeriodeRange($_GET['periode'] ?? date('Y-m'));
 $periode = $periodeRange['value'];
+$statusSql = salamStatusPeriodeSql($koneksi, $periodeRange);
+$periodeLampau = $periodeRange['end'] <= date('Y-m-d');
 $periodeMulai = $koneksi->real_escape_string($periodeRange['start']);
 $periodeSelesai = $koneksi->real_escape_string($periodeRange['end']);
 $periodeEsc = $koneksi->real_escape_string($periode);
@@ -61,7 +64,7 @@ $sourceSql = "
         GREATEST(0, {$nominalTagihan} - COALESCE(p.nominal_dibayar, 0)) AS tagihan,
         CASE WHEN GREATEST(0, {$nominalTagihan} - COALESCE(p.nominal_dibayar, 0)) <= 0.0001
             THEN 'Lunas' ELSE 'Belum Lunas' END AS status_bayar,
-        p.status_pelanggan,
+        {$statusSql} AS status_pelanggan,
         p.waktu,
         p.langganan_selesai,
         p.tanggal_bayar,
@@ -90,7 +93,7 @@ $sourceSql = "
         GREATEST(0, {$nominalTagihanRiwayat} - COALESCE(t.nominal_dibayar, 0)) AS tagihan,
         CASE WHEN GREATEST(0, {$nominalTagihanRiwayat} - COALESCE(t.nominal_dibayar, 0)) <= 0.0001
             THEN 'Lunas' ELSE 'Belum Lunas' END AS status_bayar,
-        COALESCE(p.status_pelanggan,'Aktif') AS status_pelanggan,
+        {$statusSql} AS status_pelanggan,
         t.periode AS waktu,
         t.tanggal_jatuh_tempo AS langganan_selesai,
         t.tanggal_bayar,
@@ -111,6 +114,7 @@ $sourceSql = "
 // Pilih tagihan untuk periode yang aktif; jika tidak ada, tampilkan arsip terakhir
 // dalam rentang tersebut agar jumlah baris tetap sama dengan jumlah pelanggan.
 if ($isCustomerDirectoryFilter) {
+    $terdaftar = salamTerdaftarPadaPeriodeSql($koneksi, $periodeRange);
     $directoryStart = $periodeRange['start'];
     $directoryEnd = $periodeRange['end'];
     $directoryStartEsc = $koneksi->real_escape_string($directoryStart);
@@ -134,7 +138,7 @@ if ($isCustomerDirectoryFilter) {
             {$sisaTagihanTerpilih} AS tagihan,
             CASE WHEN NOT {$hasRunningRecord} AND t.id IS NULL THEN 'Tidak Ada Tagihan'
                  WHEN {$sisaTagihanTerpilih} <= 0.0001 THEN 'Lunas' ELSE 'Belum Lunas' END AS status_bayar,
-            p.status_pelanggan, {$waktuTerpilih} AS waktu,
+            {$statusSql} AS status_pelanggan, {$waktuTerpilih} AS waktu,
             CASE WHEN {$hasRunningRecord} THEN p.langganan_selesai WHEN t.id IS NOT NULL THEN t.tanggal_jatuh_tempo ELSE NULL END AS langganan_selesai,
             CASE WHEN {$hasRunningRecord} THEN p.tanggal_bayar WHEN t.id IS NOT NULL THEN t.tanggal_bayar ELSE NULL END AS tanggal_bayar,
             {$nominalDibayarTerpilih} AS nominal_dibayar,
@@ -149,6 +153,7 @@ if ($isCustomerDirectoryFilter) {
               AND NOT {$hasRunningRecord}
             ORDER BY t2.periode DESC, t2.id DESC LIMIT 1
         )
+        WHERE {$terdaftar}
     ";
 }
 
@@ -192,10 +197,8 @@ if ($filter === 'lunas') {
 } elseif ($filter === 'kurang bayar') {
     $conditions[] = "q.status_bayar='Belum Lunas' AND q.nominal_dibayar>0";
 } elseif ($filter === 'aktif') {
-    $conditions[] = "LOWER(TRIM(COALESCE(q.status_pelanggan,'')))='aktif'";
+    $conditions[] = "LOWER(TRIM(q.status_pelanggan)) IN ('aktif','aktif*')";
 } elseif ($filter === 'tidak aktif') {
-    // Kartu status menghitung semua pelanggan dari tabel pelanggan_samiran,
-    // jadi daftar ini juga harus lintas periode dan menormalkan spasi/huruf.
     $conditions[] = "LOWER(TRIM(COALESCE(q.status_pelanggan,'')))='tidak aktif'";
 } elseif ($filter === 'diskon') {
     $conditions[] = "EXISTS (SELECT 1 FROM diskon_pelanggan_samiran dps WHERE dps.pelanggan_id = q.pelanggan_id AND " . ($isYearFilter ? "dps.periode LIKE '{$periodeYear}%'" : "dps.periode = '{$periodeEsc}'") . ")";
@@ -307,7 +310,7 @@ ob_start();
         $row['status_bayar'] = $row['tagihan'] <= 0.0001 ? 'Lunas' : 'Belum Lunas';
     }
     $wa = salamNormalisasiWhatsApp($row['nomor_pelanggan'] ?? '');
-    $statusPelanggan = ($row['status_pelanggan'] ?? 'Aktif') === 'Tidak Aktif' ? 'Tidak Aktif' : 'Aktif';
+    $statusPelanggan = trim($row['status_pelanggan'] ?? 'Tidak tercatat');
     $rowHasBill = (float) ($row['nominal_tagihan'] ?? 0) > 0 || (float) ($row['nominal_dibayar'] ?? 0) > 0;
     $row['status_bayar'] = $rowHasBill
         ? ((float) ($row['tagihan'] ?? 0) <= 0.0001 ? 'Lunas' : 'Belum Lunas')
@@ -380,7 +383,19 @@ ob_start();
 <td><?= esc(salamNamaWilayahTampilan($alamatPelanggan['alamat'] ?: '-')); ?></td>
 <td class="address-detail"><?= esc($alamatPelanggan['detail_alamat'] ?: '-'); ?></td>
 <td><?= esc($row['tanggal_pasang'] ?: '-'); ?></td>
-<td><div class="status-cell"><button type="button" class="badge <?= $statusPelanggan === 'Aktif' ? 'badge-success' : 'badge-danger'; ?>" onclick="updateStatusPelanggan(<?= $pelangganId; ?>, '<?= $statusPelanggan; ?>')" title="Klik untuk mengubah status pelanggan" style="border:0;cursor:pointer;"><?= esc($statusPelanggan); ?></button></div></td>
+<td><div class="status-cell">
+<?php if ($periodeLampau || !$pelangganId): ?>
+    <?php if ($statusPelanggan === 'Aktif*'): ?>
+        <span class="badge badge-warning" title="Ada tagihan tanpa riwayat perubahan status">Perkiraan aktif</span>
+    <?php elseif ($statusPelanggan === 'Tidak tercatat'): ?>
+        <span class="muted">Tidak tercatat</span>
+    <?php else: ?>
+        <span class="badge <?= $statusPelanggan === 'Aktif' ? 'badge-success' : 'badge-danger'; ?>"><?= esc($statusPelanggan); ?></span>
+    <?php endif; ?>
+<?php else: ?>
+    <button type="button" class="badge <?= $statusPelanggan === 'Aktif' ? 'badge-success' : 'badge-danger'; ?>" onclick="updateStatusPelanggan(<?= $pelangganId; ?>, '<?= $statusPelanggan === 'Aktif' ? 'Aktif' : 'Tidak Aktif'; ?>')" title="Klik untuk mengubah status pelanggan" style="border:0;cursor:pointer;"><?= esc($statusPelanggan); ?></button>
+<?php endif; ?>
+</div></td>
 <td>
     <div class="paket-cell">
         <span class="paket-name"><?= esc($displayPaket); ?></span>
@@ -474,9 +489,9 @@ ob_start();
 <?php if ($statusBayar !== 'Lunas' && !$isCurrentUnpaid): ?>
     <?php
     $alasanTagihan = $row['sumber_data'] === 'tanpa_tagihan'
-        ? 'Periode ini: Tidak tercatat'
+        ? 'Pelanggan sudah terdaftar, tetapi tidak ada tagihan yang tercatat untuk periode ini.'
         : 'Tagihan periode ini: Rp0';
-    $alasanTagihan .= "\nLayanan: " . $statusPelanggan;
+    $alasanTagihan .= "\nLayanan: " . ($statusPelanggan === 'Aktif*' ? 'Perkiraan aktif' : $statusPelanggan);
     $alasanTagihan .= "\nTunggakan lama: " . ($jumlahTunggakanSebelumnya > 0
         ? salamRupiah($totalTunggakanSebelumnya) . ' (' . $jumlahTunggakanSebelumnya . ' periode)'
         : 'Tidak ada');

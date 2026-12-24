@@ -3228,7 +3228,7 @@ body.mode-biaya-instalasi #biaya-instalasi {
     <div class="container">
 
         <div class="stats-cards billing-summary">
-            <div class="stat-card" data-filter="all" onclick="filterByStatus('all')">
+            <div class="stat-card" data-filter="all" onclick="filterByStatus('all')" title="Semua pelanggan yang sudah terdaftar sampai akhir periode, termasuk yang tidak aktif">
                 <div class="icon bg-primary"><i class="fas fa-users"></i></div>
                 <div class="stat-info">
                     <h3 id="total-pelanggan">...</h3>
@@ -3276,6 +3276,10 @@ body.mode-biaya-instalasi #biaya-instalasi {
             </div>
         </div>
 
+        <p id="status-periode-info" class="muted" hidden>
+            Status mengikuti akhir periode. Angka Aktif mencakup perkiraan dari tagihan jika riwayat status belum tersedia.
+            Pelanggan tanpa catatan status maupun tagihan hanya dihitung di Total. Ubah status layanan di bulan berjalan.
+        </p>
        <div class="table-header">
     <h2><i class="fas fa-list"></i> Daftar Billing Pelanggan</h2>
     
@@ -3925,7 +3929,7 @@ window.pulihkanBiayaInstalasi = async function(id) {
         let currentPage = 1;
         const itemsPerPage = 10;
         let currentSearch = "";
-        let currentFilter = "all"; // Filter status
+        let currentFilter = "aktif";
         let currentWilayah = "all"; // Khusus Super Admin
         let currentPeriode = <?= json_encode(date('Y-m')); ?>; // Periode tagihan yang sedang dikelola
         let arrearsTarget = null;
@@ -4047,7 +4051,7 @@ window.pulihkanBiayaInstalasi = async function(id) {
                 .catch(err => console.error('Error loading payment stats:', err));
 
             // Statistik Aktif/Tidak Aktif dipisahkan agar get_stats_samiran.php lama tidak perlu diganti.
-            fetch(`get_status_pelanggan_stats_samiran.php?wilayah=${encodeURIComponent(currentWilayah)}`)
+            fetch(`get_status_pelanggan_stats_samiran.php?wilayah=${encodeURIComponent(currentWilayah)}&periode=${encodeURIComponent(currentPeriode)}`)
                 .then(response => response.json())
                 .then(data => {
                     if (!data.success) {
@@ -4907,6 +4911,8 @@ window.pulihkanBiayaInstalasi = async function(id) {
             }
 
             currentPeriode = periode.value;
+            document.getElementById('status-periode-info').hidden =
+                currentPeriode >= '<?= date('Y-m') ?>'.slice(0, currentPeriode.length);
             document.getElementById('periode-picker-trigger').textContent = formatPeriodPickerValue(currentPeriode);
             if (currentPeriode.startsWith('2025-')) {
                 document.getElementById('label-lunas-periode').parentElement.parentElement.title = 'Lunas Sisa Tagihan 2025';
@@ -5061,7 +5067,7 @@ window.pulihkanBiayaInstalasi = async function(id) {
                 loadData(currentPage, currentSearch, currentFilter);
                 loadStats();
             }
-            document.querySelector('.stat-card[data-filter="all"]').classList.add('active-filter');
+            document.querySelector(`.stat-card[data-filter="${currentFilter}"]`).classList.add('active-filter');
         });
 
         function confirmLogout(event) {
@@ -5481,6 +5487,7 @@ window.pulihkanBiayaInstalasi = async function(id) {
                 body: formData
             })
             .then(async response => {
+                if (response.status === 413) throw new Error('Ukuran unggahan ditolak server. Pilih foto lebih kecil.');
                 const text = await response.text();
                 let data = null;
                 try { data = JSON.parse(text); } catch(e) { data = null; }

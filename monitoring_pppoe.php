@@ -99,7 +99,6 @@ let firstLoad = true;
 let currentSearch = '';
 
 function esc(value){return String(value ?? '').replace(/[&<>'"]/g, c=>({'&':'&amp;','<':'&lt;','>':'&gt;',"'":'&#039;','"':'&quot;'}[c]));}
-function validPhoto(path){return /^uploads\/foto_rumah\/[A-Za-z0-9._-]+$/.test(String(path||''));}
 function markerIcon(status){const s=String(status||'').toUpperCase();const cls=s==='ONLINE'?'online':(s==='OFFLINE'?'offline':'unknown');return L.divIcon({className:'',html:`<div class="pppoe-marker ${cls}"><i class="fas fa-wifi"></i></div>`,iconSize:[28,28],iconAnchor:[14,14],popupAnchor:[0,-14]});}
 function popupHtml(item){
     const b=item.billing;
@@ -109,7 +108,7 @@ function popupHtml(item){
     const x=item.longitude;
     const y=item.latitude;
     let photo='';
-    if(b && validPhoto(b.foto_rumah)) photo=`<img class="house-photo" src="${esc(b.foto_rumah)}" alt="Foto rumah pelanggan">`;
+    if(b?.foto_rumah) photo=`<img class="house-photo" src="foto_rumah.php?file=${encodeURIComponent(b.foto_rumah)}" alt="Foto rumah pelanggan">`;
     else photo=`<div class="photo-empty"><span><i class="fas fa-house"></i> Foto rumah belum tersedia</span></div>`;
     let detail='';
     if(b){

@@ -30,7 +30,12 @@ if ($wilayah === '' || salamIsWilayahSemua($wilayah)) {
 if ($method === 'check') {
     $stmt = $koneksi->prepare("SELECT COUNT(*) AS count FROM message_send_log WHERE wilayah = ? AND DATE(created_at) = CURDATE()");
     $stmt->bind_param('s', $wilayah); $stmt->execute(); $result = $stmt->get_result()->fetch_assoc(); $stmt->close();
-    $count = (int) ($result['count'] ?? 0); echo json_encode(['count'=>$count,'limit'=>40,'reached_limit'=>$count>=40,'wilayah'=>$wilayah]);
+    echo json_encode([
+        'count' => (int) ($result['count'] ?? 0),
+        'limit' => null,
+        'reached_limit' => false,
+        'wilayah' => $wilayah,
+    ]);
 } elseif ($method === 'increment') {
     $type = 'tagihan';
     $stmt = $koneksi->prepare("INSERT INTO message_send_log (wilayah, id_pelanggan, message_type, created_at) VALUES (?, ?, ?, CURRENT_TIMESTAMP)");

@@ -2,6 +2,8 @@
 session_start();
 require_once __DIR__ . '/db_samiran.php';
 require_once __DIR__ . '/helpers_samiran.php';
+require_once __DIR__ . '/tagihan_periode_helper.php';
+require_once __DIR__ . '/riwayat_status_pelanggan_helper.php';
 header('Content-Type: application/json; charset=utf-8');
 salamRequireLogin();
 $wilayahFilter = trim((string) ($_GET['wilayah'] ?? 'all'));
@@ -10,7 +12,12 @@ if (salamCanAccessAllWilayah() && $wilayahFilter !== '' && strtolower($wilayahFi
     $conditions[] = salamWilayahFilterCondition($koneksi, $wilayahFilter, 'alamat');
 }
 $scope = implode(' AND ', $conditions);
-$sql = "SELECT SUM(CASE WHEN LOWER(TRIM(COALESCE(status_pelanggan,'')))='aktif' THEN 1 ELSE 0 END) pelanggan_aktif, SUM(CASE WHEN LOWER(TRIM(COALESCE(status_pelanggan,'')))='tidak aktif' THEN 1 ELSE 0 END) pelanggan_tidak_aktif FROM pelanggan_samiran WHERE {$scope}";
+$range = salamPeriodeRange($_GET['periode'] ?? date('Y-m'));
+$status = salamStatusPeriodeSql($koneksi, $range);
+$terdaftar = salamTerdaftarPadaPeriodeSql($koneksi, $range);
+$sql = "SELECT SUM(LOWER(TRIM(s)) IN ('aktif','aktif*')) pelanggan_aktif,
+               SUM(LOWER(TRIM(s))='tidak aktif') pelanggan_tidak_aktif
+        FROM (SELECT {$status} AS s FROM pelanggan_samiran p WHERE ({$scope}) AND {$terdaftar}) q";
 $result = $koneksi->query($sql);
 if (!$result) { http_response_code(500); echo json_encode(['success'=>false,'message'=>'Gagal mengambil statistik status pelanggan.']); exit; }
 $row = $result->fetch_assoc();

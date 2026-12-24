@@ -292,11 +292,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         }
 
         $configLama = salamConfigPembayaranBilling();
-        $configPath = salamPathConfigWilayah();
-        if (!is_writable(is_file($configPath) ? $configPath : dirname($configPath))) {
-            kelolaSetFlash('error', 'PHP tidak dapat menulis config_wilayah.json. Pengaturan lama tetap digunakan.');
-            kelolaRedirect('#config-wilayah');
-        }
         $namaQrisBaru = kelolaNamaFileQrisValid($configLama['qris_image'] ?? '');
         $uploadQrisBaru = '';
         $uploadQris = $_FILES['qris_image'] ?? null;
@@ -336,7 +331,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             if ($uploadQrisBaru !== '') {
                 kelolaHapusFileQris($uploadQrisBaru);
             }
-            kelolaSetFlash('error', 'Config gagal disimpan. Pastikan file config_wilayah.json dapat ditulis oleh aplikasi.');
+            kelolaSetFlash('error', 'Pengaturan gagal disimpan. Periksa izin tulis PHP pada penyimpanan pengaturan dan ruang disk server.');
             kelolaRedirect('#config-wilayah');
         }
 
@@ -1629,10 +1624,10 @@ document.addEventListener('DOMContentLoaded', function () {
         if (banks.length) info.push('Untuk transfer bisa melalui:\n' + banks.join('\n'));
         const note = byId('catatan_pembayaran').value.trim();
         if (note) info.push(note);
-        if (qr) info.push('Pembayaran QRIS (buka tautan untuk melihat kode):\n' +
+        if (qr) info.push('*Bayar via QRIS*\n' +
             (draftUrl ? '[Tautan tersedia setelah disimpan]' : savedUrl || '[Tautan QRIS belum tersedia]'));
         if (contact) info.push('Konfirmasikan pembayaran ke nomor wa.me/' + contact);
-        const parts = info.length ? [info.join('\n')] : [];
+        const parts = info.length ? [info.join('\n\n')] : [];
         if (wallets.length) parts.push('Pembayaran bulanan bisa melalui e-wallet seperti:\n' + wallets.join('\n'));
         const values = {
             nama: 'Budi (contoh)', layanan: byId('nama_layanan').value.trim() || 'Reguler CLEON',
