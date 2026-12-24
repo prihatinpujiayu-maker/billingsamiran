@@ -508,7 +508,7 @@ ob_start();
     data-receipts="<?= esc(json_encode($pilihanResi, JSON_THROW_ON_ERROR | JSON_INVALID_UTF8_SUBSTITUTE)) ?>"
     onclick="kirimResi(<?= esc($args) ?>, '<?= esc($wa) ?>', <?= $isCurrentUnpaid && !$partial ? (float)$row['tagihan'] : 0 ?>, this.dataset.receipts)">Kirim Resi</button>
 <?php endif; ?>
-<button class="action-btn btn-print" title="<?= $partial ? 'Cetak bukti cicilan' : 'Cetak nota pembayaran' ?>" onclick="window.open('nota_samiran.php?id=<?= $pelangganId; ?>&periode=<?= esc($rowPeriode); ?>&history_id=<?= $historyId; ?>', '_blank')"><?= $statusBayar === 'Lunas' ? 'Cetak Resi' : 'Cetak Nota' ?></button>
+<button class="action-btn btn-print" title="<?= $partial ? 'Cetak bukti cicilan' : 'Cetak nota pembayaran' ?>" onclick="window.open('nota_samiran.php?id=<?= $pelangganId; ?>&periode=<?= esc($rowPeriode); ?>&history_id=<?= $historyId; ?>', '_blank')">Cetak Nota</button>
 <button class="action-btn btn-edit icon-only" onclick="openEditModal(<?= $pelangganId; ?>, '<?= esc($rowPeriode); ?>', <?= $historyId; ?>)" title="Edit"><i class="fas fa-edit"></i></button>
 <?php if (salamIsSuperAdmin() && !$partial && $statusBayar === 'Belum Lunas'): ?>
 <button class="action-btn btn-delete icon-only" onclick="confirmDelete(<?= $pelangganId; ?>, '<?= esc($rowPeriode); ?>', '<?= $row['sumber_data'] === 'riwayat' ? 'riwayat' : 'pelanggan'; ?>')" title="Hapus"><i class="fas fa-trash-alt"></i></button>
